@@ -1,16 +1,18 @@
 import { useStore } from '@nanostores/react'
 import { atom } from 'nanostores'
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { isElementInHiddenPane, PANE_HIDDEN_ATTR } from '@/components/pane-shell/pane-visibility'
 import { $layoutTree } from '@/components/pane-shell/tree/store'
 import { markRightPanePerf } from '@/debug/right-pane-events'
+import { browserUiScale } from '@/lib/browser-zoom'
 import { createRendererLoopPauseController } from '@/lib/renderer-loop-pause'
 import { $paneStates } from '@/store/panes'
 
 import { $terminalTakeover } from '../store'
 
 import { ensureTerminal } from './terminals'
-import { TerminalWorkspace } from './workspace'
+const TerminalWorkspace = lazy(async () => ({ default: (await import('./workspace')).TerminalWorkspace }))
 
 /**
  * One xterm Terminal mounted at the layout root and CSS-overlayed onto
@@ -50,6 +52,7 @@ interface PersistentTerminalProps {
 }
 
 interface Rect {
+  hidden: boolean
   top: number
   left: number
   width: number
@@ -57,7 +60,7 @@ interface Rect {
 }
 
 const sameRect = (a: Rect | null, b: Rect) =>
-  !!a && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height
+  !!a && a.hidden === b.hidden && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height
 
 export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalProps) {
   const slot = useStore($slot)
@@ -101,18 +104,48 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
       }
     }
 
+    // Visibility is CORRECTNESS, not perf. The rect chase below forces layout,
+    // so it stays gated on the renderer pause — but `hidden` is a cheap
+    // attribute walk, and skipping it while paused strands the overlay over a
+    // tab the user has already switched away from: the terminal keeps covering
+    // the chat, opaque and pointer-interactive, until something refocuses the
+    // window. Sample it on every wake, paused or not.
+    const syncHidden = () => {
+      const hidden = isElementInHiddenPane(slot)
+
+      if (prev && prev.hidden !== hidden) {
+        prev = { ...prev, hidden }
+        setRect(prev)
+      }
+    }
+
     const measure = (reason: string): boolean => {
       if (rendererPaused()) {
+        syncHidden()
+
         return false
       }
 
       markRightPanePerf('terminal-measure', reason)
       const r = slot.getBoundingClientRect()
-      // floor top/left + ceil right/bottom: overlay always covers the slot's
-      // full pixel footprint, so half-pixel rects can't leak page bg through.
-      const top = Math.floor(r.top)
-      const left = Math.floor(r.left)
-      const next: Rect = { top, left, width: Math.ceil(r.right) - left, height: Math.ceil(r.bottom) - top }
+      const scale = browserUiScale(slot, r)
+      // floor top/left + ceil right/bottom in layout (CSS) px: overlay always
+      // covers the slot's full pixel footprint without double-scaling under
+      // Webapp CSS zoom. A tiny epsilon absorbs IEEE-754 division jitter
+      // (e.g. 110 / 1.1 = 99.99999999999999) while keeping half-pixel coverage.
+      const eps = 1e-4
+      const top = Math.floor(r.top / scale + eps)
+      const left = Math.floor(r.left / scale + eps)
+
+      // Inactive keep-alive panes deliberately retain the same rect as the
+      // foreground pane, so visibility must be sampled independently.
+      const next: Rect = {
+        hidden: isElementInHiddenPane(slot),
+        top,
+        left,
+        width: Math.max(0, Math.ceil(r.right / scale - eps) - left),
+        height: Math.max(0, Math.ceil(r.bottom / scale - eps) - top)
+      }
 
       if (!sameRect(prev, next)) {
         prev = next
@@ -129,7 +162,25 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
     }
 
     const scheduleMeasure = (reason = 'unknown') => {
-      if (stopped || rendererPaused() || frame !== 0) {
+      if (stopped) {
+        return
+      }
+
+      // Paused: no frame is coming (and none is wanted — the rect chase is the
+      // expensive half). Still settle visibility synchronously so a tab switch
+      // while the window is unfocused can't leave the overlay stranded.
+      if (rendererPaused()) {
+        syncHidden()
+
+        return
+      }
+
+      if (frame !== 0) {
+        // A zoom that lands behind a queued frame keeps its settle pass below.
+        if (reason === 'zoom') {
+          pendingReason = reason
+        }
+
         return
       }
 
@@ -138,7 +189,10 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
         frame = 0
         const reason = pendingReason
 
-        if (measure(reason)) {
+        // Blink lags `currentCSSZoom` and `getBoundingClientRect()` by one
+        // frame after `documentElement.style.zoom` changes, so a zoom trigger
+        // always takes a settle pass even when the first frame matches `prev`.
+        if (measure(reason) || reason === 'zoom') {
           scheduleMeasure('settle')
         }
       })
@@ -147,6 +201,7 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
     const handleVisibilityChange = () => {
       if (rendererPaused()) {
         cancelFrame()
+        syncHidden()
 
         return
       }
@@ -168,7 +223,7 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
             scheduleMeasure('ancestor-mutation')
           })
 
-    pauseController = createRendererLoopPauseController(handleVisibilityChange)
+    pauseController = createRendererLoopPauseController(handleVisibilityChange, { pauseWhenUnfocused: true })
 
     if (measure('initial')) {
       scheduleMeasure('settle')
@@ -182,7 +237,7 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
 
     for (let node: HTMLElement | null = slot; node; node = node.parentElement) {
       positionObserver?.observe(node, {
-        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'data-state'],
+        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'data-state', PANE_HIDDEN_ATTR],
         attributes: true,
         childList: true,
         subtree: false
@@ -200,6 +255,7 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
     // and file-tree updates are unrelated and used to wake this tracker).
     const unsubscribeLayout = $layoutTree.listen(() => scheduleMeasure('layout-tree'))
     const unsubscribePanes = $paneStates.listen(() => scheduleMeasure('pane-state'))
+    const unsubscribeZoom = window.ulnclawDesktop?.zoom?.onChanged?.(() => scheduleMeasure('zoom'))
 
     const handleResize = () => scheduleMeasure('window-resize')
 
@@ -212,13 +268,14 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
       positionObserver?.disconnect()
       unsubscribeLayout()
       unsubscribePanes()
+      unsubscribeZoom?.()
       window.removeEventListener('resize', handleResize)
       scrollTargets.forEach(target => target.removeEventListener('scroll', handleScroll))
       pauseController?.dispose()
     }
   }, [slot])
 
-  const visible = Boolean(rect && rect.width > 0 && rect.height > 0)
+  const visible = Boolean(terminalTakeover && rect && !rect.hidden && rect.width > 0 && rect.height > 0)
 
   const style: CSSProperties = {
     position: 'fixed',
@@ -229,6 +286,10 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
     display: 'flex',
     flexDirection: 'column',
     visibility: visible ? 'visible' : 'hidden',
+    // Electron may keep xterm's WebGL canvas visually composited after an
+    // ancestor becomes visibility:hidden. Opacity clears that compositor layer
+    // while preserving the mounted DOM, terminal dimensions, and live PTY.
+    opacity: visible ? 1 : 0,
     pointerEvents: visible ? 'auto' : 'none',
     zIndex: 4,
     // Match the live skin surface so the header strip (transparent) and body
@@ -241,8 +302,12 @@ export function PersistentTerminal({ onAddSelectionToChat }: PersistentTerminalP
   // booting xterm/node-pty at 0×0 starts the shell at 80×24 and spawns a visible
   // conhost on Windows. After that `mounted` latches: shells persist while hidden.
   return (
-    <div aria-hidden={!visible} data-persistent-terminal="" style={style}>
-      {mounted && <TerminalWorkspace onAddSelectionToChat={onAddSelectionToChat} />}
+    <div aria-hidden={!visible} data-persistent-terminal="" inert={!visible} style={style}>
+      {mounted && (
+        <Suspense fallback={null}>
+          <TerminalWorkspace onAddSelectionToChat={onAddSelectionToChat} />
+        </Suspense>
+      )}
     </div>
   )
 }

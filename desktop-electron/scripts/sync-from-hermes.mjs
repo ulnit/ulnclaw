@@ -151,13 +151,6 @@ async function normalizeLint(rel, text) {
 // Each entry: exact-string replacements applied after the brand rename.
 // ---------------------------------------------------------------------------
 const FUNCTIONAL_PATCHES = {
-  // The gateway subcommand in ulnclaw is `gateway`, not hermes' `serve`.
-  'electron/backend-command.ts': [
-    {
-      find: "return [...head, 'serve', '--host', '127.0.0.1', '--port', '0']",
-      replace: "return [...head, 'gateway', '--host', '127.0.0.1', '--port', '0']",
-    },
-  ],
   // The ulnclaw gateway announces readiness with a "listening on http://…"
   // line; keep hermes' ULNCLAW_BACKEND_READY marker as a second arm.
   'electron/backend-ready.ts': [
@@ -195,41 +188,67 @@ const FUNCTIONAL_PATCHES = {
 
 function findOnPath(command) {`,
     },
+    // v0.23.x backend ladder: the bundled binary (resources/binaries/)
+    // wins over any PATH-resolved CLI. Self-contained installers ship the
+    // gateway next to the app so a clean machine boots straight into the
+    // shell; injected right after findOnPath resolves a candidate.
     {
-      find: "      ulnclawCommand = findOnPath('ulnclaw')",
-      replace: `      // Self-contained installers ship the gateway binary next to the app
-      // (resources/binaries/). Prefer it over whatever is on PATH so a clean
-      // machine without a ulnclaw install still boots straight into the shell.
-      const bundled = bundledulnclawBinary()
-      ulnclawCommand = bundled ?? findOnPath('ulnclaw')`,
+      find: `        const shellForProbe: boolean = isCommandScript(ulnclawCommand)`,
+      replace: `        const bundledulnclaw = bundledulnclawBinary()
+        if (bundledulnclaw) ulnclawCommand = bundledulnclaw
+        const shellForProbe: boolean = isCommandScript(ulnclawCommand)`,
     },
   ],
   // Vendored layout: shared/ lives INSIDE desktop-electron/ (hermes keeps it
   // as a sibling at ../shared), and node_modules is one level closer.
+  // v0.23.x resolves react through requireFromApp (no relative aliases).
   'vite.config.ts': [
     { find: "'../shared/src/billing-types.ts'", replace: "'./shared/src/billing-types.ts'" },
     { find: "'../shared/src'", replace: "'./shared/src'" },
-    { find: "'../../node_modules/react'", replace: "'./node_modules/react'" },
-    { find: "'../../node_modules/react-dom'", replace: "'./node_modules/react-dom'" },
-    {
-      find: "'../../node_modules/react/jsx-dev-runtime.js'",
-      replace: "'./node_modules/react/jsx-dev-runtime.js'",
-    },
-    {
-      find: "'../../node_modules/react/jsx-runtime.js'",
-      replace: "'./node_modules/react/jsx-runtime.js'",
-    },
+  ],
+  'tsconfig.electron.json': [
+    { find: /"\.\.\/shared\/src\//g, replace: '"./shared/src/' },
   ],
   'tsconfig.json': [
     { find: '"../shared/src/billing-types.ts"', replace: '"./shared/src/billing-types.ts"' },
     { find: '"../shared/src/index.ts"', replace: '"./shared/src/index.ts"' },
     { find: '"../shared/src"', replace: '"./shared/src"' },
+    { find: '"../shared/src/ansi.ts"', replace: '"./shared/src/ansi.ts"' },
+    { find: '"../shared/src/color.ts"', replace: '"./shared/src/color.ts"' },
+    { find: '"../shared/src/i18n.ts"', replace: '"./shared/src/i18n.ts"' },
+    { find: '"../shared/src/translucency.ts"', replace: '"./shared/src/translucency.ts"' },
   ],
   // desktop-electron/ sits at the repo root (hermes is nested two deeper).
   'scripts/assert-root-install.mjs': [
     {
-      find: 'const root = resolve(import.meta.dirname, "..", "..", "..")',
-      replace: 'const root = resolve(import.meta.dirname, "..")',
+      find: 'const root = resolve(app, "..", "..")',
+      replace: 'const root = resolve(app, "..")',
+    },
+  ],
+  // The shared lint config is vendored into this directory (see
+  // ROOT_EXTRA_FILES), so the monorepo-root relative import flattens.
+  'oxlint.config.ts': [
+    { find: "'../../oxlint.config.shared.mts'", replace: "'./oxlint.config.shared.mts'" },
+  ],
+  // Self-contained installers ship the statically linked ulnclaw gateway
+  // binary next to the app (resources/binaries/). Upstream v0.23.x moved
+  // extraResources out of package.json into electron-builder.config.cjs.
+  'electron-builder.config.cjs': [
+    {
+      find: `    {
+      from: 'assets/icon.ico',
+      to: 'icon.ico'
+    }
+  ],`,
+      replace: `    {
+      from: 'assets/icon.ico',
+      to: 'icon.ico'
+    },
+    {
+      from: 'resources/binaries',
+      to: 'binaries'
+    }
+  ],`,
     },
   ],
 }
@@ -239,31 +258,36 @@ function findOnPath(command) {`,
 // upstream version bumps never overwrite ours.
 const PACKAGE_JSON_PATCHES = ({ version }) => [
   { find: '"name": "ulnclaw",', replace: '"name": "ulnclaw-desktop",' },
-  { find: '"productName": "ulnclaw",\n  "private"', replace: '"productName": "ulnclaw desktop",\n  "private"' },
+  { find: '"productName": "ulnclaw",', replace: '"productName": "ulnclaw desktop",' },
   { find: /"version": "[^"]*",/, replace: `"version": "${version}",` },
   {
     find: '"description": "Native desktop shell for ulnclaw Agent.",',
     replace: '"description": "Native desktop shell for the ulnclaw gateway.",',
   },
   { find: '"author": "Nous Research",', replace: '"author": "ulnclaw",' },
-  { find: '"@ulnclaw/shared": "file:../shared"', replace: '"@ulnclaw/shared": "file:./shared"' },
-  { find: '"productName": "ulnclaw",', replace: '"productName": "ulnclaw desktop",' },
-  { find: '"executableName": "ulnclaw",', replace: '"executableName": "ulnclaw-desktop",' },
+  { find: '"@ulnclaw/shared": "workspace:*"', replace: '"@ulnclaw/shared": "file:./shared"' },
+  // The fork is a standalone package, not a workspace member: the scripts
+  // that proxy to hermes' monorepo-root tooling (tsrs launcher, CI oxlint
+  // ratchet, Python bundle staging) resolve through the vendored
+  // upstream-scripts/ copy instead.
+  // Swap the four quality gates to direct tool invocations; packaging-only
+  // commands (payload/dist:bundled/update:*) stay upstream-verbatim and are
+  // documented as unsupported in the vendored layout.
   {
-    find: `      {
-        "from": "assets/icon.ico",
-        "to": "icon.ico"
-      }
-    ],`,
-    replace: `      {
-        "from": "assets/icon.ico",
-        "to": "icon.ico"
-      },
-      {
-        "from": "resources/binaries",
-        "to": "binaries"
-      }
-    ],`,
+    find: '"typecheck": "node scripts/typecheck.mjs",',
+    replace:
+      '"typecheck": "tsc -p . --noEmit && tsc -p tsconfig.electron.json --noEmit",',
+  },
+  {
+    find: '"lint": "node ../../scripts/ci/oxlint-check.mjs src/ electron/ e2e/",',
+    replace: '"lint": "oxlint src/ electron/ e2e/",',
+  },
+  // oxlint lives in hermes' workspace-root devDependencies; the standalone
+  // fork has to carry it itself (pinned to the same versions the ratchet runs).
+  {
+    find: '"typescript": "6.0.3",',
+    replace:
+      '"oxlint": "1.94.0",\n    "oxlint-tsgolint": "7.0.2007",\n    "typescript": "6.0.3",',
   },
 ]
 
@@ -304,6 +328,47 @@ function isTestFile(rel) {
   return TEST_EXCLUDES.some(pattern => pattern.test(rel))
 }
 
+// ---------------------------------------------------------------------------
+// Vendored-layout import rewriting.
+//
+// Upstream's renderer lives at apps/web/src/**, so its source imports the
+// shared package through `../../../shared/src/...` (depth-dependent). This
+// fork flattens that tree: the renderer sits at the repo root and shared/
+// is a sibling directory, so every one of those specifiers points one level
+// too high. Rather than patching each importing file (the depth varies per
+// file), rewrite any relative specifier that ends in `shared/src/...` to the
+// correct depth for THIS file's location — deterministic, and re-sync-safe.
+// ---------------------------------------------------------------------------
+function normalizeSharedImports(rel, text) {
+  if (!/\.m?[jt]sx?$/.test(rel) && !/\.cjs$/.test(rel) && rel !== 'package.json') return text
+  const fileDir = path.posix.dirname(rel)
+  // Depth this file needs to reach the vendored shared/src sibling.
+  const correct = path.posix.relative(fileDir, 'shared/src')
+  return text.replace(
+    /((?:\.\.\/)+)shared\/src\//g,
+    (match, upsegment) => {
+      const target = `${upsegment}shared/src/`
+      const resolved = path.posix.normalize(path.posix.join(fileDir, target))
+      if (resolved === 'shared/src') return match
+      return `${correct}/`
+    }
+  )
+}
+
+// Monorepo-root scripts are vendored under upstream-scripts/ (see
+// ROOT_EXTRA_FILES); every `../../scripts/` reference from the desktop tree
+// resolves there instead. Depth-corrected per file like shared imports.
+function normalizeRootScriptRefs(rel, text) {
+  if (!/\.m?[jt]sx?$/.test(rel) && !/\.[cm]?js$/.test(rel) && rel !== 'package.json') return text
+  const fileDir = path.posix.dirname(rel)
+  // Only monorepo-ROOT references (`../../scripts/...`, two or more levels
+  // up) are rewritten; a sibling reference from inside scripts/ (one level,
+  // `../scripts/...` from a test) stays untouched.
+  const prefix = path.posix.relative(fileDir, 'upstream-scripts')
+  const base = prefix.startsWith('.') ? `${prefix}/` : `./${prefix}/`
+  return text.replace(/(?:\.\.\/){2,}scripts\//g, base)
+}
+
 async function transform(rel, sourcePath) {
   const ext = path.extname(rel).toLowerCase()
   const raw = fs.readFileSync(sourcePath)
@@ -336,6 +401,8 @@ async function transform(rel, sourcePath) {
       }
     }
   }
+  text = normalizeSharedImports(rel, text)
+  text = normalizeRootScriptRefs(rel, text)
   // 🔴 Deterministic re-sort AFTER rename + functional patches, so the
   // expectation on disk equals `npm run lint:fix` output byte-for-byte.
   text = await normalizeLint(rel, text)
@@ -348,6 +415,7 @@ async function transform(rel, sourcePath) {
 const args = process.argv.slice(2)
 const apply = args.includes('--apply')
 const withTests = args.includes('--with-tests')
+const withPrune = args.includes('--prune')
 const checkout = args.find(arg => !arg.startsWith('--'))
 
 if (!checkout) {
@@ -370,6 +438,37 @@ for (const rel of walk(desktopRoot)) {
 for (const rel of walk(sharedRoot)) {
   if (!withTests && isTestFile(rel)) continue
   jobs.push({ rel: `shared/${rel}`, sourcePath: path.join(sharedRoot, rel) })
+}
+// Monorepo-root files the vendored tree needs but that live OUTSIDE
+// apps/desktop (sync copies apps/desktop + apps/shared only). Each entry:
+// [target-relative path, upstream path relative to the checkout root].
+// Vendored under upstream-scripts/ and referenced from there.
+const ROOT_EXTRA_FILES = [
+  ['oxlint.config.shared.mts', 'oxlint.config.shared.mts'],
+  ['upstream-scripts/build/electron-runtime.mjs', 'scripts/build/electron-runtime.mjs'],
+  ['upstream-scripts/build/pnpm-lock.mjs', 'scripts/build/pnpm-lock.mjs'],
+  ['upstream-scripts/build/frontend-common.mjs', 'scripts/build/frontend-common.mjs'],
+  ['upstream-scripts/build/freshness.mjs', 'scripts/build/freshness.mjs'],
+  ['upstream-scripts/build/node-deps.mjs', 'scripts/build/node-deps.mjs'],
+  ['upstream-scripts/build/node-deps-lock.mjs', 'scripts/build/node-deps-lock.mjs'],
+  ['upstream-scripts/build/node-deps-heartbeat.mjs', 'scripts/build/node-deps-heartbeat.mjs'],
+  ['upstream-scripts/build/transient-failures.mjs', 'scripts/build/transient-failures.mjs'],
+  ['upstream-scripts/build/transient-failures.json', 'scripts/build/transient-failures.json'],
+  ['upstream-scripts/build/webapp.mjs', 'scripts/build/webapp.mjs'],
+  ['upstream-scripts/build/python.mjs', 'scripts/build/python.mjs'],
+  ['upstream-scripts/build/run-tsrs.mjs', 'scripts/build/run-tsrs.mjs'],
+  ['upstream-scripts/msix-shared.mjs', 'scripts/msix-shared.mjs'],
+  ['upstream-scripts/release-content-types.json', 'scripts/release-content-types.json'],
+  ['upstream-scripts/vitest-worker-slots.mjs', 'scripts/vitest-worker-slots.mjs'],
+  ['upstream-scripts/ci/oxlint-check.mjs', 'scripts/ci/oxlint-check.mjs'],
+  ['upstream-scripts/bundles/payload.py', 'scripts/bundles/payload.py'],
+  ['upstream-scripts/bundles/stage.py', 'scripts/bundles/stage.py'],
+]
+for (const [targetRel, upstreamRel] of ROOT_EXTRA_FILES) {
+  const sourcePath = path.resolve(checkout, upstreamRel)
+  if (fs.existsSync(sourcePath)) {
+    jobs.push({ rel: targetRel, sourcePath })
+  }
 }
 
 let identical = 0
@@ -439,6 +538,58 @@ function matchEol(buf, reference) {
   return Buffer.from(out, 'utf8')
 }
 
+// ---------------------------------------------------------------------------
+// Orphan pruning (--prune): delete target files inside the vendored trees
+// (src/, electron/, shared/) whose upstream source no longer exists. Without
+// this the copy-only pipeline leaves stale modules behind (upstream refactors
+// delete/rename files), and the stale copies shadow the new layout at
+// typecheck time (an old `lib/chat-messages.ts` next to the new
+// `lib/chat-messages/` directory). Everything else — fork build config,
+// lockfiles, docs, test harness configs, brand-named fork files — is out of
+// scope and never touched.
+// ---------------------------------------------------------------------------
+const PRUNE_DIRS = ['src', 'electron', 'shared']
+// Fork-owned or build-config files inside the vendored trees.
+const PRUNE_PROTECTED = new Set([
+  'scripts/sync-from-hermes.mjs', // this script itself (outside PRUNE_DIRS anyway)
+])
+
+async function pruneOrphans() {
+  const candidates = []
+  const walkTarget = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (ALWAYS_EXCLUDE_DIRS.has(entry.name)) continue
+        walkTarget(full)
+      } else {
+        candidates.push(path.relative(SELF_DIR, full).split(path.sep).join('/'))
+      }
+    }
+  }
+  for (const dir of PRUNE_DIRS) {
+    if (fs.existsSync(path.join(SELF_DIR, dir))) walkTarget(path.join(SELF_DIR, dir))
+  }
+  const upstreamRels = new Set(jobs.map(job => renameText(job.rel)))
+  const removed = []
+  for (const rel of candidates) {
+    if (PRUNE_PROTECTED.has(rel)) continue
+    if (upstreamRels.has(rel)) continue
+    // Test files are only in the upstream set under --with-tests; without
+    // that flag they are invisible to this sync and must never be pruned.
+    if (!withTests && isTestFile(rel)) continue
+    // Brand-named files are fork-owned by construction (renameText output).
+    if (/ulnclaw/i.test(rel)) continue
+    if (!apply) {
+      removed.push(rel)
+      continue
+    }
+    fs.rmSync(path.join(SELF_DIR, rel))
+    removed.push(rel)
+  }
+  return removed
+}
+
 console.log(`upstream files scanned : ${jobs.length}`)
 console.log(`identical              : ${identical}`)
 console.log(`${apply ? 'updated' : 'would update'}        : ${changed.length}`)
@@ -451,5 +602,10 @@ if (errors.length) {
 }
 if (!apply && (changed.length || added.length)) {
   console.log('\ncheck mode: re-run with --apply to write these changes')
+}
+if (withPrune) {
+  const removed = await pruneOrphans()
+  console.log(`${apply ? 'pruned' : 'would prune'}            : ${removed.length}`)
+  for (const rel of removed) console.log(`  - ${rel}`)
 }
 process.exit(errors.length ? 1 : 0)

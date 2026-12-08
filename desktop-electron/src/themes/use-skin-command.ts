@@ -2,12 +2,15 @@ import { useCallback } from 'react'
 
 import { useTheme } from './context'
 
-// Retired skin names land on the canonical Nous skin so old muscle memory works.
+// Old names land on a shipped theme so muscle memory works. `gold`/`ulnclaw`
+// only ever meant the classic gold look, so they reach Classic ulnclaw; `default`
+// stays Nous because it is also the stock config value, which Desktop reads as
+// "the Desktop default" everywhere else (boot, backend sync, setTheme).
 const ALIASES: Record<string, string> = {
   ares: 'ember',
   default: 'nous',
-  gold: 'nous',
-  ulnclaw: 'nous',
+  gold: 'classic',
+  ulnclaw: 'classic',
   'nous-light': 'nous'
 }
 

@@ -5,6 +5,7 @@
  * dark), so callers resolve an id against the rendered mode at the moment of
  * the pick. `custom:#rrggbb` names a colour that is not a swatch.
  */
+
 export const NOUS_ACCENT = '#0053fd'
 
 export const CUSTOM_ACCENT_PREFIX = 'custom:'

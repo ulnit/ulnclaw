@@ -3,10 +3,30 @@ import { closeActiveTerminal } from '@/app/right-sidebar/terminal/terminals'
 import { $workspaceIsPage } from '@/app/routes'
 import { closeFocusedSessionTab, closeFocusedToolTab } from '@/components/pane-shell/tree/store'
 import { isFocusWithin } from '@/lib/keybinds/combo'
-import { $previewTabs, closeActiveRightRailTab } from '@/store/preview'
 import { requestFreshSession } from '@/store/profile'
 import { $activeSessionId, $selectedStoredSessionId } from '@/store/session'
-import { closeSessionTile, nextSessionTileForWorkspace } from '@/store/session-states'
+import { type SessionOwnerRoute, sessionOwnerRouteFromScope } from '@/store/session-request-router'
+import {
+  $sessionTiles,
+  closeSessionTile,
+  nextSessionTileForWorkspace,
+  runtimeSessionOwner
+} from '@/store/session-states'
+
+export type LoadPromotedSession = (storedSessionId: string, ownerRoute?: SessionOwnerRoute) => void
+
+function promotedTileOwnerRoute(storedSessionId: string): SessionOwnerRoute | undefined {
+  const tile = $sessionTiles.get().find(item => item.storedSessionId === storedSessionId)
+
+  if (!tile) {
+    return undefined
+  }
+
+  return (
+    tile.ownerRoute ??
+    sessionOwnerRouteFromScope(tile.runtimeId ? runtimeSessionOwner(tile.runtimeId) : undefined)
+  )
+}
 
 /**
  * Close the MAIN tab. The workspace pane itself can't leave the tree, so
@@ -28,15 +48,21 @@ import { closeSessionTile, nextSessionTileForWorkspace } from '@/store/session-s
  * `loadSessionIntoWorkspace` carries the app's route-based "load this session
  * into main"; omitting it disables the promotion half.
  */
-export function closeWorkspaceTab(loadSessionIntoWorkspace?: (storedSessionId: string) => void): boolean {
+export function closeWorkspaceTab(loadSessionIntoWorkspace?: LoadPromotedSession): boolean {
   // Order matters — close the tile FIRST so the selection homes to the
   // workspace instead of re-fronting the tile.
   if (loadSessionIntoWorkspace) {
     const next = nextSessionTileForWorkspace()
 
     if (next) {
+      const ownerRoute = promotedTileOwnerRoute(next)
       closeSessionTile(next)
-      loadSessionIntoWorkspace(next)
+
+      if (ownerRoute) {
+        loadSessionIntoWorkspace(next, ownerRoute)
+      } else {
+        loadSessionIntoWorkspace(next)
+      }
 
       return true
     }
@@ -54,29 +80,30 @@ export function closeWorkspaceTab(loadSessionIntoWorkspace?: (storedSessionId: s
 /**
  * ⌘W — close the tab of the context you're in, by precedence:
  *   1. a focused terminal → its active terminal tab,
- *   2. right-rail tabs (live preview and/or file peeks),
- *   3. the FOCUSED chat zone → its active tab (a session tile stacked into it).
- *   4. a focused TOOL PANEL zone (terminal / logs) → its active tab.
- *   5. the workspace tab itself — see `closeWorkspaceTab`.
+ *   2. the FOCUSED chat zone → its active tab (a session tile stacked into it).
+ *   3. a focused TOOL PANEL zone (terminal / logs) → its active tab.
+ *   4. the workspace tab itself — see `closeWorkspaceTab`.
  * Returns false when nothing closes, so ⌘W is a no-op — it never closes the
  * window. Shared by the keyboard path (Win/Linux) and the macOS
  * menu-accelerator IPC.
  *
- * Steps 3-5 follow the same focused zone ⌘1…⌘9 indexes, so a second chat zone
+ * Preview tabs need no rung of their own: they are layout-tree panes like any
+ * other tab, so the focused-zone rungs close them through `closeTabPane`.
+ *
+ * Steps 2-4 follow the same focused zone ⌘1…⌘9 indexes, so a second chat zone
  * with its own tab strip closes ITS tab instead of main's.
  */
-export function closeActiveTab(loadSessionIntoWorkspace?: (storedSessionId: string) => void): boolean {
+export function closeActiveTab(loadSessionIntoWorkspace?: LoadPromotedSession): boolean {
+  // A remote bot screen borrows the terminal's keyboard ownership marker so bare keys reach it; ⌘W
+  // there belongs to the remote desktop, never to a local terminal tab or the session tab behind it.
+  if (isFocusWithin('[data-remote-screen]')) {
+    return true
+  }
+
   if (isFocusWithin('[data-terminal]')) {
     closeActiveTerminal()
 
     return true
-  }
-
-  // Gate on tab *presence*, not on the selection: a stale `$rightRailActiveTabId`
-  // would otherwise make ⌘W fall through to closeFocusedSessionTab() and look
-  // broken with a tab still on screen. The store resolves which tab that is.
-  if ($previewTabs.get().length > 0) {
-    return closeActiveRightRailTab()
   }
 
   // A closeable tab in the focused chat zone (a session tile that's the active

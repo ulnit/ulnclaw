@@ -1,8 +1,13 @@
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
-// Match the POSIX fallback surface used by the Python terminal environment.
-// macOS apps launched from Finder/Dock often inherit only /usr/bin:/bin:/usr/sbin:/sbin,
-// which misses Apple Silicon Homebrew and user-installed CLI tools such as codex.
+import { resolveDesktopulnclawHome } from './data-paths'
+
+// macOS apps launched from Finder/Dock inherit only /usr/bin:/bin:/usr/sbin:/sbin,
+// which misses Homebrew and user-installed CLI tools (codex, git credential
+// helpers). ulnclaw' own managed tools need no PATH help — the backend composes
+// their environment in-process via pm — but user tools on PATH do.
 const POSIX_SANE_PATH_ENTRIES = Object.freeze([
   '/opt/homebrew/bin',
   '/opt/homebrew/sbin',
@@ -30,15 +35,9 @@ function pathEnvKey(env = process.env, platform = process.platform) {
   return Object.keys(env || {}).find(key => key.toUpperCase() === 'PATH') || 'PATH'
 }
 
-function currentPathValue(env = process.env, platform = process.platform) {
-  const key = pathEnvKey(env, platform)
-
-  return env?.[key] || ''
-}
-
 function appendUniquePathEntries(entries, { delimiter = path.delimiter } = {}) {
   const seen = new Set()
-  const ordered = []
+  const ordered: string[] = []
 
   for (const entry of entries) {
     if (!entry) {
@@ -60,78 +59,182 @@ function appendUniquePathEntries(entries, { delimiter = path.delimiter } = {}) {
   return ordered.join(delimiter)
 }
 
-/**
- * ulnclaw-managed Node.js directories, in preferred lookup order.
- *
- * There are two on-disk layouts. `scripts/install.ps1` unpacks portable Node
- * straight into `%LOCALAPPDATA%\ulnclaw\node` (node.exe at the root, no `bin\`);
- * `scripts/install.sh` and the node-bootstrap helper use the POSIX
- * `$ULNCLAW_HOME/node/bin`. Emit BOTH on every platform so mixed and migrated
- * installs resolve, leading with the layout native to the current platform.
- *
- * This is the single source of truth for the ordering rule on the Node side —
- * `main.ts` imports it rather than keeping its own copy. Mirrors
- * `iter_ulnclaw_node_dirs()` in ulnclaw_constants.py, which the Electron main
- * process cannot import.
- */
-function ulnclawManagedNodePathEntries(
-  ulnclawHome,
-  { platform = process.platform, pathModule = pathModuleForPlatform(platform) }: any = {}
-) {
-  if (!ulnclawHome) {
-    return []
+function resolveulnclawHomePath(ulnclawHome, { pathModule, homedir = os.homedir() }: any) {
+  // fish (and any shell when the value is quoted) hands a literal `~` through; path.resolve()
+  // would pin it under cwd and the Python backend inherits that absolute path via ULNCLAW_HOME.
+  let raw = String(ulnclawHome)
+
+  if (raw === '~' || raw.startsWith('~/') || (pathModule === path.win32 && raw.startsWith('~\\'))) {
+    raw = pathModule.join(homedir, raw.slice(1))
   }
 
-  const root = pathModule.join(ulnclawHome, 'node')
-  const bin = pathModule.join(root, 'bin')
-
-  return platform === 'win32' ? [root, bin] : [bin, root]
+  return pathModule.resolve(raw)
 }
 
-function buildDesktopBackendPath({
+function isProfileHome(resolved, pathModule) {
+  return pathModule.basename(pathModule.dirname(resolved)).toLowerCase() === 'profiles'
+}
+
+function normalizeulnclawHomeRoot(
   ulnclawHome,
-  venvRoot,
-  currentPath = '',
-  platform = process.platform,
-  pathModule = pathModuleForPlatform(platform)
-}: any = {}) {
-  const delimiter = delimiterForPlatform(platform)
-  const ulnclawNodeDirs = ulnclawManagedNodePathEntries(ulnclawHome, { platform, pathModule })
-  const venvBin = venvRoot ? pathModule.join(venvRoot, platform === 'win32' ? 'Scripts' : 'bin') : null
-  const saneEntries = platform === 'win32' ? [] : POSIX_SANE_PATH_ENTRIES
-
-  return appendUniquePathEntries([ulnclawNodeDirs, venvBin, currentPath, saneEntries], { delimiter })
-}
-
-function normalizeulnclawHomeRoot(ulnclawHome, { pathModule = pathModuleForPlatform(process.platform) }: any = {}) {
+  { pathModule = pathModuleForPlatform(process.platform), homedir = os.homedir() }: any = {}
+) {
   if (!ulnclawHome) {
     return ulnclawHome
   }
 
-  const resolved = pathModule.resolve(String(ulnclawHome))
-  const parent = pathModule.dirname(resolved)
+  const resolved = resolveulnclawHomePath(ulnclawHome, { pathModule, homedir })
 
-  if (pathModule.basename(parent).toLowerCase() === 'profiles') {
-    return pathModule.dirname(parent)
-  }
-
-  return resolved
+  return isProfileHome(resolved, pathModule) ? pathModule.dirname(pathModule.dirname(resolved)) : resolved
 }
 
-function buildDesktopBackendEnv({
+// OS/interpreter names a dotenv may redeclare that no child can run without, plus the launch-only
+// ulnclaw keys (ulnclaw_constants.LAUNCH_ONLY_ENV_KEYS): the loader never takes those from a .env.
+const PROCESS_ENV_NAMES = new Set([
+  'APPDATA',
+  'COMSPEC',
+  'ULNCLAW_HOME',
+  'ULNCLAW_MANAGED_DIR',
+  'HOME',
+  'LANG',
+  'LC_ALL',
+  'LOCALAPPDATA',
+  'PATH',
+  'PWD',
+  'PYTHONPATH',
+  'SHELL',
+  'SSL_CERT_FILE',
+  'SYSTEMROOT',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'TZ',
+  'USER',
+  'USERPROFILE',
+  'VIRTUAL_ENV'
+])
+
+function dotenvKeyNames(contents = '') {
+  return String(contents)
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .flatMap(line => line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/)?.slice(1, 2) ?? [])
+}
+
+function readTextOrEmpty(fsModule, file) {
+  try {
+    return String(fsModule.readFileSync(file, 'utf8'))
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Parent env for a local `ulnclaw serve` child of `profile` (#68367).
+ *
+ * `ulnclaw desktop` loads its launch profile's `.env`/`.op.env` into os.environ
+ * before exec'ing Electron, so `process.env` carries that profile's platform
+ * credentials. A child for ANOTHER profile would inherit them ahead of its own
+ * dotenv (`.op.env` is even skipped once OP_SERVICE_ACCOUNT_TOKEN is set) and,
+ * e.g., connect the same Tlon ship as the default gateway. Drop every name the
+ * launch profile's dotenv declares, as `_profile_action_environment` does for
+ * dashboard actions; the child reloads its own scope. The launch profile's own
+ * backend keeps the env unchanged, and shell exports the launch dotenv never
+ * declared pass through everywhere.
+ *
+ * `profile` null/empty means no `--profile` flag: the child follows the sticky
+ * `active_profile` like a bare `ulnclaw serve` (`_apply_profile_override`).
+ */
+function profileBackendParentEnv({
   ulnclawHome,
-  pythonPathEntries = [],
-  venvRoot,
+  profile,
   currentEnv = process.env,
   platform = process.platform,
+  fsModule = fs,
   pathModule = pathModuleForPlatform(platform)
 }: any = {}) {
+  const env = { ...(currentEnv || {}) }
+
+  if (!ulnclawHome) {
+    return env
+  }
+
+  const fold = platform === 'win32' ? (value: string) => value.toUpperCase() : (value: string) => value
+  const inheritedHome = currentEnv?.ULNCLAW_HOME ? resolveulnclawHomePath(currentEnv.ULNCLAW_HOME, { pathModule }) : null
+  const launchHome = inheritedHome && isProfileHome(inheritedHome, pathModule) ? inheritedHome : ulnclawHome
+  const name = profile || readTextOrEmpty(fsModule, pathModule.join(ulnclawHome, 'active_profile')).trim()
+  const targetHome = !name || name === 'default' ? ulnclawHome : pathModule.join(ulnclawHome, 'profiles', name)
+
+  if (fold(pathModule.resolve(launchHome)) === fold(pathModule.resolve(targetHome))) {
+    return env
+  }
+
+  const launchOwned = new Set(
+    ['.env', '.op.env']
+      .flatMap(file => dotenvKeyNames(readTextOrEmpty(fsModule, pathModule.join(launchHome, file))))
+      .filter(key => !PROCESS_ENV_NAMES.has(key.toUpperCase()))
+      .map(fold)
+  )
+
+  for (const key of Object.keys(env)) {
+    if (launchOwned.has(fold(key))) {
+      delete env[key]
+    }
+  }
+
+  return env
+}
+
+/**
+ * PATH with the entries under the PM store (ULNCLAW_RUNTIME_DIR, else
+ * <ulnclaw home>/tools, as pm.environments.store_root resolves it) moved to the
+ * front, every other entry kept in order. ulnclaw's own children must run the
+ * store's uv/node/npm, but shell-path.ts puts the user's login-shell entries
+ * (nvm, Homebrew, ~/.local/bin) ahead of the inherited PATH, which is where
+ * `ulnclaw desktop` put the store dirs.
+ */
+function storeFirstPath(
+  pathValue: string,
+  { currentEnv = process.env, platform = process.platform, homedir = os.homedir() }: any = {}
+) {
+  const pathModule = pathModuleForPlatform(platform)
   const delimiter = delimiterForPlatform(platform)
-  const currentPythonPath = currentEnv?.PYTHONPATH || ''
+  const ulnclawHome = resolveDesktopulnclawHome({ home: homedir, env: currentEnv, platform })
+  const roots = [currentEnv?.ULNCLAW_RUNTIME_DIR, pathModule.join(ulnclawHome, 'tools')].filter(Boolean)
+
+  const owned = (entry: string) =>
+    roots.some(root => {
+      const relative = pathModule.relative(pathModule.resolve(root), pathModule.resolve(entry))
+
+      return !relative.startsWith('..') && !pathModule.isAbsolute(relative)
+    })
+
+  const entries = String(pathValue || '').split(delimiter)
+
+  return appendUniquePathEntries([entries.filter(entry => entry && owned(entry)), entries], { delimiter })
+}
+
+/**
+ * The environment for the spawned Python backend. Electron knows ONE thing:
+ * where the interpreter is (by convention). Everything else — managed tool
+ * PATHs, browser paths, node — is composed in-process by pm when the backend
+ * spawns tools. PYTHONPATH/PYTHONHOME are scrubbed so an inherited value
+ * can't make the backend import modules from another checkout. Store dirs
+ * already on the inherited PATH stay first (storeFirstPath).
+ */
+function buildDesktopBackendEnv({
+  currentEnv = process.env,
+  platform = process.platform,
+  homedir = os.homedir()
+}: any = {}) {
+  const delimiter = delimiterForPlatform(platform)
   const key = pathEnvKey(currentEnv, platform)
+  const saneEntries = platform === 'win32' ? [] : POSIX_SANE_PATH_ENTRIES
+  const inherited = storeFirstPath(currentEnv?.[key] || '', { currentEnv, platform, homedir })
 
   return {
-    PYTHONPATH: appendUniquePathEntries([...pythonPathEntries, currentPythonPath], { delimiter }),
+    PYTHONPATH: '',
+    PYTHONHOME: '',
     // Force PEP 540 UTF-8 mode in the spawned Python backend so its stdio and
     // subprocess defaults are UTF-8 even on non-UTF-8 Windows locales (GBK,
     // cp1252, ...). ulnclaw_bootstrap sets this inside the child too, but only
@@ -139,23 +242,17 @@ function buildDesktopBackendEnv({
     // pre-bootstrap tracebacks) still decodes with the locale default without
     // this. User's explicit setting wins. Re-port of PR #56499 (echoriver89).
     PYTHONUTF8: currentEnv?.PYTHONUTF8 ?? '1',
-    [key]: buildDesktopBackendPath({
-      ulnclawHome,
-      venvRoot,
-      currentPath: currentPathValue(currentEnv, platform),
-      platform,
-      pathModule
-    })
+    [key]: appendUniquePathEntries([inherited, saneEntries], { delimiter })
   }
 }
 
 export {
   appendUniquePathEntries,
   buildDesktopBackendEnv,
-  buildDesktopBackendPath,
   delimiterForPlatform,
   normalizeulnclawHomeRoot,
   pathEnvKey,
   POSIX_SANE_PATH_ENTRIES,
-  ulnclawManagedNodePathEntries
+  profileBackendParentEnv,
+  storeFirstPath
 }
