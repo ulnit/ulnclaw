@@ -2196,6 +2196,37 @@ async fn fast_set(State(state): State<Arc<GatewayState>>, Json(body): Json<Value
 /// --replace` on the same host/port; the replacement terminates this
 /// instance through the pidfile takeover (hermes `/api/gateway/restart`
 /// parity). The desktop child is not respawned automatically.
+/// `POST /api/gateway/start` — spawn a detached gateway (hermes
+/// `_spawn_hermes_action(_gateway_subcommand(profile, "start"))`; no
+/// multiplexed profiles in this build so no 409 refusal path).
+async fn gateway_start(State(state): State<Arc<GatewayState>>) -> Response {
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return server_error(&format!("current exe: {e}")),
+    };
+    let gateway = state.agent.context().config.gateway.resolved();
+    let child = std::process::Command::new(&exe)
+        .args([
+            "gateway",
+            "--host",
+            &gateway.host,
+            "--port",
+            &gateway.port.to_string(),
+        ])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    match child {
+        Ok(child) => {
+            let pid = child.id();
+            std::mem::forget(child);
+            Json(json!({ "ok": true, "pid": pid, "name": "gateway-start" })).into_response()
+        }
+        Err(e) => server_error(&format!("failed to spawn gateway: {e}")),
+    }
+}
+
 async fn gateway_restart(State(state): State<Arc<GatewayState>>) -> Response {
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
@@ -12499,6 +12530,7 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/update/check", get(update_check_api))
         .route("/api/update", post(update_apply_api))
         .route("/api/gateway/restart", post(gateway_restart))
+        .route("/api/gateway/start", post(gateway_start))
         .route("/api/gateway/stop", post(gateway_stop))
         .route("/api/health", get(api_health))
         .route("/api/ssh/ownership", get(ssh_ownership))
