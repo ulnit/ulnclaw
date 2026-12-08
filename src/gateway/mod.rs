@@ -4218,6 +4218,99 @@ async fn whatsapp_onboarding_cancel(Path(pairing_id): Path<String>) -> Response 
     Json(crate::messaging_onboarding::whatsapp_cancel(&pairing_id)).into_response()
 }
 
+// ---- final parity sweep: fs rename/stat, skills content/lock, mcp tools ----
+
+async fn fs_rename_api(Json(body): Json<Value>) -> Response {
+    let path = body["path"].as_str().unwrap_or("");
+    let name = body["name"].as_str().unwrap_or("");
+    match crate::final_sweep::fs_rename(path, name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn fs_stat_api(Query(q): Query<std::collections::HashMap<String, String>>) -> Response {
+    let path = q.get("path").map(|s| s.as_str()).unwrap_or("");
+    match crate::final_sweep::fs_stat(path) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn skills_content_get(Query(q): Query<std::collections::HashMap<String, String>>) -> Response {
+    let name = q.get("name").map(|s| s.as_str()).unwrap_or("");
+    match crate::final_sweep::get_skill_content(name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn skills_content_put(Json(body): Json<Value>) -> Response {
+    let name = body["name"].as_str().unwrap_or("");
+    let content = body["content"].as_str().unwrap_or("");
+    match crate::final_sweep::put_skill_content(name, content) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn skills_lock_put(Json(body): Json<Value>) -> Response {
+    let name = body["name"].as_str().unwrap_or("");
+    let locked = body["locked"].as_bool().unwrap_or(false);
+    match crate::final_sweep::set_skill_lock(name, locked) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+/// `GET /api/mcp/servers/:name/tools` — cached live tools when connected,
+/// else a fresh connect+list (desktop `mcp.ts` shape: `{name, ok, tools}`).
+async fn mcp_server_tools(
+    State(state): State<Arc<GatewayState>>,
+    Path(name): Path<String>,
+) -> Response {
+    let config = state.agent.context().config.clone();
+    let Some(server) = config
+        .mcp
+        .servers
+        .iter()
+        .find(|server| server.name == name)
+        .cloned()
+    else {
+        return not_found(&format!("no MCP server named '{name}'"));
+    };
+    match crate::mcp::test_server(&server).await {
+        Ok(tools) => Json(json!({"name": name, "ok": true, "tools": tools})).into_response(),
+        Err(e) => Json(json!({"name": name, "ok": false, "error": e.to_string(), "tools": []})).into_response(),
+    }
+}
+
+/// `POST /api/cron/jobs/:id/cancel` — stop the job's live run;
+/// `cancelled: false` when nothing is in flight. Schedule untouched.
+async fn cron_job_cancel(State(state): State<Arc<GatewayState>>, Path(id): Path<String>) -> Response {
+    let mut runs = state.runs.lock().await;
+    let mut cancelled = false;
+    for run in runs.values_mut() {
+        if run.job_id.as_deref() == Some(id.as_str())
+            && matches!(run.status.as_str(), "running" | "queued")
+        {
+            run.stop_requested = true;
+            cancelled = true;
+        }
+    }
+    Json(json!({
+        "ok": true,
+        "job_id": id,
+        "cancelled": cancelled,
+        "note": if cancelled {
+            "stop requested; the run books a 'cancelled' attempt at its next cancel point"
+        } else {
+            "no live run in flight"
+        },
+    }))
+    .into_response()
+}
+
 async fn local_models_activate(Json(body): Json<Value>) -> Response {
     let model_id = body.get("model_id").and_then(|m| m.as_str()).unwrap_or("").to_string();
     match crate::local_models::activate_model(&model_id) {
@@ -12301,6 +12394,12 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/fs/download", get(fs_download))
         .route("/api/fs/mkdir", post(fs_mkdir))
         .route("/api/fs/git-root", get(fs_git_root))
+        .route("/api/fs/rename", post(fs_rename_api))
+        .route("/api/fs/stat", get(fs_stat_api))
+        .route("/api/skills/content", get(skills_content_get).put(skills_content_put))
+        .route("/api/skills/lock", put(skills_lock_put))
+        .route("/api/mcp/servers/:name/tools", get(mcp_server_tools))
+        .route("/api/cron/jobs/:id/cancel", post(cron_job_cancel))
         .route("/api/fs/git-diff", get(fs_git_diff))
         .route("/api/chat/file-upload", post(chat_file_upload))
         .route("/api/chat/image-upload", post(chat_image_upload))
