@@ -3933,6 +3933,134 @@ async fn gateway_connections_test(Path(id): Path<String>) -> Response {
     }
 }
 
+fn review_target(path: &Option<String>) -> std::result::Result<PathBuf, Response> {
+    let path = path.clone().or_else(|| Some(".".to_string()));
+    fs_query_path(&FsPathQuery { path })
+}
+
+/// `GET /api/git/review/list` — changed files for a scope
+/// (working | staged | branch | lastTurn).
+async fn git_review_list(Query(query): Query<HashMap<String, String>>) -> Response {
+    let target = match review_target(&query.get("path").cloned()) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let scope = query.get("scope").map(|s| s.as_str()).unwrap_or("working");
+    let base_ref = query.get("base_ref").cloned();
+    Json(crate::git_review::review_list(&target, scope, base_ref.as_deref())).into_response()
+}
+
+/// `GET /api/git/review/diff` — one file's diff for a scope.
+async fn git_review_diff(Query(query): Query<HashMap<String, String>>) -> Response {
+    let target = match review_target(&query.get("path").cloned()) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let file = query.get("file").cloned().unwrap_or_default();
+    let scope = query.get("scope").map(|s| s.as_str()).unwrap_or("working");
+    let base_ref = query.get("base_ref").cloned();
+    let staged = query.get("staged").map(|v| v == "1" || v == "true").unwrap_or(false);
+    match crate::git_review::review_diff(&target, &file, scope, base_ref.as_deref(), staged) {
+        Ok(diff) => Json(json!({"diff": diff})).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+/// `GET /api/git/review/commit-context` — the diff that WILL commit + recent subjects.
+async fn git_review_commit_context(Query(query): Query<FsPathQuery>) -> Response {
+    let query = FsPathQuery { path: query.path.or_else(|| Some(".".to_string())) };
+    let target = match fs_query_path(&query) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    Json(crate::git_review::review_commit_context(&target)).into_response()
+}
+
+/// `GET /api/git/review/rev-parse` — resolve a ref (default HEAD) to a SHA.
+async fn git_review_rev_parse(Query(query): Query<HashMap<String, String>>) -> Response {
+    let target = match review_target(&query.get("path").cloned()) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let ref_name = query.get("ref").cloned();
+    Json(crate::git_review::review_rev_parse(&target, ref_name.as_deref()).unwrap_or(Value::Null)).into_response()
+}
+
+/// `GET /api/git/review/ship-info` — gh readiness + this branch's PR.
+async fn git_review_ship_info(Query(query): Query<FsPathQuery>) -> Response {
+    let query = FsPathQuery { path: query.path.or_else(|| Some(".".to_string())) };
+    let target = match fs_query_path(&query) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    Json(crate::git_review::review_ship_info(&target)).into_response()
+}
+
+/// `GET /api/git/gh-auth` — `{"available", "authenticated"}` for the gh CLI.
+async fn git_gh_auth() -> Response {
+    Json(crate::git_review::gh_auth_status()).into_response()
+}
+
+async fn git_review_stage(Json(body): Json<GitActionBody>) -> Response {
+    let target = match git_action_target(&body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let file = body.paths.as_ref().and_then(|p| p.first()).cloned();
+    match crate::git_review::review_stage(&target, file.as_deref()) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn git_review_unstage(Json(body): Json<GitActionBody>) -> Response {
+    let target = match git_action_target(&body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let file = body.paths.as_ref().and_then(|p| p.first()).cloned();
+    match crate::git_review::review_unstage(&target, file.as_deref()) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn git_review_revert(Json(body): Json<GitActionBody>) -> Response {
+    let target = match git_action_target(&body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let file = body.paths.as_ref().and_then(|p| p.first()).cloned();
+    match crate::git_review::review_revert(&target, file.as_deref()) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn git_review_commit(Json(body): Json<GitActionBody>) -> Response {
+    let target = match git_action_target(&body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let message = body.message.clone().unwrap_or_default();
+    let push = body.confirm.unwrap_or(false);
+    match crate::git_review::review_commit(&target, &message, push) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn git_review_push(Json(body): Json<GitActionBody>) -> Response {
+    let target = match git_action_target(&body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    match crate::git_review::review_push(&target) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
 async fn fs_read_text(Query(query): Query<FsPathQuery>) -> Response {
     let target = match fs_query_path(&query) {
         Ok(target) => target,
@@ -11962,6 +12090,17 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/gateway-connections/{id}", delete(gateway_connections_remove))
         .route("/api/gateway-connections/{id}/primary", post(gateway_connections_primary))
         .route("/api/gateway-connections/{id}/test", post(gateway_connections_test))
+        .route("/api/git/review/list", get(git_review_list))
+        .route("/api/git/review/diff", get(git_review_diff))
+        .route("/api/git/review/commit-context", get(git_review_commit_context))
+        .route("/api/git/review/rev-parse", get(git_review_rev_parse))
+        .route("/api/git/review/ship-info", get(git_review_ship_info))
+        .route("/api/git/review/stage", post(git_review_stage))
+        .route("/api/git/review/unstage", post(git_review_unstage))
+        .route("/api/git/review/revert", post(git_review_revert))
+        .route("/api/git/review/commit", post(git_review_commit))
+        .route("/api/git/review/push", post(git_review_push))
+        .route("/api/git/gh-auth", get(git_gh_auth))
         .route("/api/git/file-diff", get(git_file_diff))
         .route("/api/git/worktrees", get(git_worktrees))
         .route("/api/git/worktree/add", post(git_worktree_add))
