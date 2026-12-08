@@ -244,6 +244,7 @@ pub mod turn_lease;
 pub mod uninstall;
 pub mod chat_uploads;
 pub mod delegation_routes;
+pub mod gateway_connections;
 pub mod update;
 pub mod url_safety;
 pub mod vault;

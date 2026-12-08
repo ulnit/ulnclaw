@@ -3873,6 +3873,66 @@ async fn delegation_profile_routes_put(
     }
 }
 
+fn gc_error_response(e: crate::gateway_connections::StoreError) -> Response {
+    let (status, message) = match e {
+        crate::gateway_connections::StoreError::Refused(m) => (StatusCode::BAD_REQUEST, m),
+        crate::gateway_connections::StoreError::Busy(m) => (StatusCode::SERVICE_UNAVAILABLE, m),
+        crate::gateway_connections::StoreError::NoSuch(m) => (StatusCode::NOT_FOUND, m),
+    };
+    (status, Json(json!({"error": message}))).into_response()
+}
+
+async fn gateway_connections_list() -> Response {
+    match crate::gateway_connections::read_registry() {
+        Ok(reg) => Json(crate::gateway_connections::public_registry(&reg)).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_save(Json(body): Json<Value>) -> Response {
+    match crate::gateway_connections::save_connection(&body) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_remove(Path(id): Path<String>) -> Response {
+    match crate::gateway_connections::remove_connection(&id) {
+        Ok(v) => Json(json!({"ok": true, "registry": v})).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_launch_mode(Json(body): Json<Value>) -> Response {
+    let mode = body.get("mode").map(|m| crate::gateway_connections::js_string(m)).unwrap_or_default();
+    match crate::gateway_connections::set_launch_mode(&mode) {
+        Ok(v) => Json(json!({"ok": true, "registry": v})).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_last_used(Json(body): Json<Value>) -> Response {
+    let id = body.get("id").map(|m| crate::gateway_connections::js_string(m)).unwrap_or_default();
+    match crate::gateway_connections::set_last_used(&id) {
+        Ok(v) => Json(json!({"ok": true, "registry": v})).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_primary(Path(id): Path<String>) -> Response {
+    match crate::gateway_connections::set_primary(&id) {
+        Ok(v) => Json(json!({"ok": true, "registry": v})).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
+async fn gateway_connections_test(Path(id): Path<String>) -> Response {
+    match crate::gateway_connections::probe_connection(&id).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => gc_error_response(e),
+    }
+}
+
 async fn fs_read_text(Query(query): Query<FsPathQuery>) -> Response {
     let target = match fs_query_path(&query) {
         Ok(target) => target,
@@ -11896,6 +11956,12 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/delegation/backend", put(delegation_backend_select))
         .route("/api/delegation/backends/model_map", put(delegation_model_map_put))
         .route("/api/delegation/backends/profile_routes", put(delegation_profile_routes_put))
+        .route("/api/gateway-connections", get(gateway_connections_list).post(gateway_connections_save))
+        .route("/api/gateway-connections/launch-mode", post(gateway_connections_launch_mode))
+        .route("/api/gateway-connections/last-used", post(gateway_connections_last_used))
+        .route("/api/gateway-connections/{id}", delete(gateway_connections_remove))
+        .route("/api/gateway-connections/{id}/primary", post(gateway_connections_primary))
+        .route("/api/gateway-connections/{id}/test", post(gateway_connections_test))
         .route("/api/git/file-diff", get(git_file_diff))
         .route("/api/git/worktrees", get(git_worktrees))
         .route("/api/git/worktree/add", post(git_worktree_add))
