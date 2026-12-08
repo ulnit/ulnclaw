@@ -429,15 +429,24 @@ enum Commands {
         #[command(subcommand)]
         action: Option<WebhookAction>,
     },
-    /// Launch the desktop GUI — Electron "ulnclaw desktop" (hermes gui/desktop)
-    #[command(visible_alias = "desktop")]
-    Gui {
+    /// Build and launch the native desktop app (hermes `desktop`; `gui` kept as alias)
+    #[command(alias = "gui")]
+    Desktop {
+        /// Launch via `npm start` against desktop-electron instead of the packaged app
+        #[arg(long)]
+        source: bool,
+        /// Build the desktop app but do not launch it (installer --update flow)
+        #[arg(long)]
+        build_only: bool,
+        /// Skip the build and launch the existing unpacked app from desktop-electron/release
+        #[arg(long)]
+        skip_build: bool,
+        /// Force a full rebuild even if the content stamp matches
+        #[arg(long)]
+        force_build: bool,
         /// Explicit path to the ulnclaw-desktop executable
         #[arg(long)]
         binary: Option<std::path::PathBuf>,
-        /// Run the unpackaged app (`npm start` in desktop-electron) instead
-        #[arg(long)]
-        dev: bool,
     },
     /// OAuth device-flow login (alias for `auth login`; hermes login)
     Login,
@@ -3569,20 +3578,33 @@ async fn dispatch(cli: Cli, config: UlncLawConfig) -> Result<(), String> {
                 }
             }
         }
-        Commands::Gui { binary, dev } => {
-            if dev {
-                let pid = ulnclaw::gui_cmd::launch_dev(&ulnclaw::gui_cmd::repo_root())?;
+        Commands::Desktop {
+            source,
+            build_only,
+            skip_build,
+            force_build,
+            binary,
+        } => {
+            use ulnclaw::gui_cmd as gui;
+            let root = gui::repo_root();
+            if source {
+                let pid = gui::launch_dev(&root)?;
                 println!("✓ Desktop dev server starting (pid {pid}).");
-                Ok(())
-            } else {
-                let bin = ulnclaw::gui_cmd::resolve_binary(
-                    binary.as_deref(),
-                    &ulnclaw::gui_cmd::repo_root(),
-                )?;
-                let pid = ulnclaw::gui_cmd::launch(&bin)?;
-                println!("✓ Desktop GUI launched: {} (pid {pid})", bin.display());
-                Ok(())
+                return Ok(());
             }
+            if !skip_build && gui::build_needed(&root, force_build) {
+                println!("Building desktop app…");
+                gui::build(&root)?;
+                println!("✓ Desktop built.");
+            }
+            if build_only {
+                println!("✓ Desktop built (not launched).");
+                return Ok(());
+            }
+            let bin = gui::resolve_binary(binary.as_deref(), &root)?;
+            let pid = gui::launch(&bin)?;
+            println!("✓ Desktop GUI launched: {} (pid {pid})", bin.display());
+            Ok(())
         }
         Commands::Login => auth_cmd(&config, AuthAction::Login).await,
         Commands::Logout => auth_cmd(&config, AuthAction::Logout).await,

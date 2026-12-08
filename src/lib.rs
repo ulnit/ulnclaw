@@ -246,6 +246,8 @@ pub mod update;
 pub mod url_safety;
 pub mod vault;
 pub mod vault_cmd;
+pub mod loops;
+pub mod chat_mute;
 pub mod video_gen;
 pub mod video_gen_backends;
 pub mod video_gen_xai;

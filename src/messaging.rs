@@ -1781,6 +1781,19 @@ impl Dispatcher {
                 transcript_echoes: Vec::new(),
             });
         }
+        // hermes /mute gate (`_mute_drops`): while this chat is muted, a
+        // person's ordinary message is dropped deterministically — no
+        // agent turn, no tokens, no reply. Slash commands always pierce
+        // the mute so a second /mute keeps working; a turn the session
+        // FIFO already admitted is never re-judged (this gate only sees
+        // fresh inbound events).
+        if !event.text.trim().starts_with('/') && crate::chat_mute::is_muted(&key, None) {
+            tracing::debug!("dropping message for muted chat {key}");
+            return Ok(DispatchOutcome {
+                reply: String::new(),
+                transcript_echoes: Vec::new(),
+            });
+        }
         // P737: command hooks (hermes `command:<canonical>`
         // emit_collect with the decision protocol): fired after access
         // control, before core handling; deny/handled/rewrite intercept

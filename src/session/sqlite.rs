@@ -3484,6 +3484,32 @@ impl SqliteSessionStore {
         .map_err(|e| AgentError::session(e.to_string()))
     }
 
+    /// Every `state_meta` row whose key starts with `prefix`
+    /// (hermes `state_meta.list_prefix`).
+    pub fn list_meta_prefix(&self, prefix: &str) -> Result<Vec<(String, String)>> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|e| AgentError::session(e.to_string()))?;
+        let mut stmt = conn
+            .prepare("SELECT key, value FROM state_meta WHERE key LIKE ?1 ESCAPE '\\' ORDER BY key")
+            .map_err(|e| AgentError::session(e.to_string()))?;
+        let pattern = format!(
+            "{}%",
+            prefix.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+        );
+        let rows = stmt
+            .query_map(params![pattern], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|e| AgentError::session(e.to_string()))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| AgentError::session(e.to_string()))?);
+        }
+        Ok(out)
+    }
+
     // --- prune / archive (hermes sessions prune) -------------------------
 
     /// Sessions a matching `prune_sessions` / `archive_sessions` call would

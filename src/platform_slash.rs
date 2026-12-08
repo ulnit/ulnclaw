@@ -8,6 +8,7 @@
 //! session-chat endpoints do.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::agent::Agent;
 use crate::session::sqlite::SqliteSessionStore;
@@ -26,6 +27,8 @@ const PLATFORM_SLASH_HELP: &str = "Commands you can send as chat messages:
   /whoami          your identity as the gateway sees it
   /skills          list skills (invoke one: /<skill-name> [instruction])
   /tools           list enabled tools
+  /loop [interval] <prompt>  recurring wakeups (/loop help for details)
+  /mute [30m|2h|1d]          silence this chat (bare /mute = unmute)
   /recap           recap this chat's session
   /title [text]    show or set the session title
   /resume [name]   list or switch to a previous session
@@ -40,13 +43,35 @@ const PLATFORM_SLASH_HELP: &str = "Commands you can send as chat messages:
   /approve, /deny  resolve a pending approval
   /<bundle>        invoke a skill bundle";
 
+/// The `(bot, chat)` mute key for a platform session id: the session key
+/// itself (`platform-<name>-<chat>`) already carries the chat identity.
+fn mute_key_for_session(session_id: &str) -> String {
+    session_id.to_string()
+}
+
+/// Routing captured for a new loop so the idle wakeup watcher can inject
+/// ticks into this chat after a restart (hermes passes the event's source;
+/// the platform session key is the stable equivalent here).
+fn loop_route(session_id: &str) -> Option<std::collections::HashMap<String, String>> {
+    let mut route = std::collections::HashMap::new();
+    route.insert("session_key".to_string(), session_id.to_string());
+    if let Some(platform) = session_id
+        .strip_prefix("platform-")
+        .map(|rest| rest.split('-').next().unwrap_or(""))
+        .filter(|s| !s.is_empty())
+    {
+        route.insert("platform".to_string(), platform.to_string());
+    }
+    Some(route)
+}
+
 /// Resolve a platform chat message as a slash command, if it is one.
 /// Returns `None` when the text is not a recognized command — unknown
 /// `/…` text stays an ordinary agent message (users legitimately send
 /// paths and other slash-prefixed text in chat).
 pub async fn resolve(
     agent: &Agent,
-    store: &SqliteSessionStore,
+    store: &Arc<SqliteSessionStore>,
     home: &Path,
     session_id: &str,
     text: &str,
@@ -79,6 +104,42 @@ pub async fn resolve(
             }
         }
         "/tools" => Some(PlatformSlashOutcome::Direct(agent.tool_names().join(", "))),
+        "/loop" => {
+            // hermes /loop — recurring in-session wakeups. The gateway's
+            // idle watcher (or a CLI driver) fires due ticks; this command
+            // only edits the stored loop state.
+            let mut mgr = crate::loops::LoopManager::new(session_id, Some(store.clone()));
+            let route = loop_route(session_id);
+            let result = crate::loops::dispatch_loop_command(&mut mgr, rest, route);
+            Some(PlatformSlashOutcome::Direct(result.output))
+        }
+        "/mute" => {
+            // hermes /mute — a harness-level toggle that silences this
+            // chat. Slash commands always pierce the mute; ordinary
+            // messages are dropped by the gateway's mute gate.
+            let key = mute_key_for_session(session_id);
+            let arg = rest.trim().to_ascii_lowercase();
+            if arg.is_empty() && crate::chat_mute::clear_chat_mute(&key, None) {
+                return Some(PlatformSlashOutcome::Direct(
+                    "Unmuted — I'll respond again.".to_string(),
+                ));
+            }
+            let (ok, seconds) = crate::chat_mute::parse_mute_duration(&arg);
+            if !ok {
+                return Some(PlatformSlashOutcome::Direct(
+                    "Usage: /mute [30m|2h|1d] — bare number = minutes".to_string(),
+                ));
+            }
+            let (_, expires) = crate::chat_mute::set_chat_mute(&key, seconds, None);
+            let reply = match expires {
+                Some(at) => format!(
+                    "Muted for {}.",
+                    crate::chat_mute::format_remaining(Some(at), None)
+                ),
+                None => "Muted until you send /mute again.".to_string(),
+            };
+            Some(PlatformSlashOutcome::Direct(reply))
+        }
         "/recap" => {
             let row = store.get_session_row(session_id).ok().flatten();
             let messages = store.load_messages(session_id).unwrap_or_default();
