@@ -8,6 +8,28 @@ Totals: hermes 280 routes / ulnclaw 296 registered / 193 missing (path-exact).
 Of the missing, desktop references 89; minus browser/Webapp-only
 (relay/ui-preferences/webapp-*) => ~83 to port for desktop parity.
 
+## Port status (2026-12-09, commits 60dafdf..e763345 on ulnclaw-mobile)
+
+Ported in p1-rpc-port batches 1-8 + final sweep (~70 routes, all tested,
+full suite 2818/2818 green):
+
+- audio (3/3): voice-config, stt-lease, tts-lease — `voice_config.rs`
+- chat (3/3): file-upload, image-upload, workspaces — `chat_uploads.rs`
+- delegation (4/4): routing, backend, model_map, profile_routes — `delegation_routes.rs`
+- gateway-connections (6/6): list/save/delete/primary/test/launch-mode/last-used — `gateway_connections.rs`
+- git-review (11): list/diff/commit-context/rev-parse/ship-info/stage/unstage/revert/commit/push + gh-auth — `git_review.rs`
+- local-models (8): status/hardware/catalog/download/job/delete/activate — `local_models.rs` (embedded catalog + estimator)
+- profiles (8): active RW, soul, description, model, describe-auto, setup-command, open-terminal — `profile_routes.rs`
+- messaging onboarding (8): telegram pairing full relay flow; whatsapp honest-unsupported (no baileys runtime) — `messaging_onboarding.rs`
+- ops (1): POST /api/gateway/start
+- sweep (7): fs rename/stat, skills content GET/PUT + lock, mcp servers :name/tools, cron jobs :id/cancel — `final_sweep.rs`
+
+Deliberately NOT ported (not desktop-referenced, or needs infra this
+build lacks): providers oauth/custom-endpoints (8), files ticket/stream
+(under /api/fs instead), mcp oauth flows, cloud agents/machines,
+desktop-plugins, pty, media proxy, linear, host-terminal, display ws,
+cron fire webhook (chronos JWT), memory provider setup.
+
 ## Missing by feature area (count, route)
 
 ### local-models
