@@ -10677,6 +10677,13 @@ async fn vault_remove_api(Json(body): Json<Value>) -> Response {
     }
 }
 
+/// `GET /api/connections` — connector/MCP status snapshot (hermes
+/// `connections.status` RPC): MCP servers with enabled/authorized state.
+async fn connections_status_api() -> Response {
+    let snapshot = crate::tools::manage_connections::status_snapshot();
+    Json(Value::Object(snapshot.into_iter().collect())).into_response()
+}
+
 /// `POST /api/sync/push` — P802: on-demand skills-sync push (hermes
 /// `ulnclaw sync push` parity): uploads the opted-in skills. Empty
 /// `skills` means nothing is opted in. Response: `{ok, skills|error}`.
@@ -12006,6 +12013,7 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/vault", get(vault_list_api))
         .route("/api/vault/add", post(vault_add_api))
         .route("/api/vault/remove", post(vault_remove_api))
+        .route("/api/connections", get(connections_status_api))
         .route("/api/sync", get(sync_status))
         .route("/api/sync/pull", post(sync_pull_api))
         .route("/api/sync/push", post(sync_push_api))

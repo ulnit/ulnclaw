@@ -10,6 +10,7 @@ pub mod builtin;
 pub mod context;
 pub mod fuzzy;
 pub mod hints;
+pub mod manage_connections;
 
 pub use context::ToolContext;
 
