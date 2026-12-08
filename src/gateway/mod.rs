@@ -4043,6 +4043,72 @@ async fn local_models_delete(Path(model_id): Path<String>) -> Response {
     }
 }
 
+// ---- profile routes (desktop profile switcher) ----
+
+async fn profile_soul_get(Path(name): Path<String>) -> Response {
+    match crate::profile_routes::get_soul(&name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_soul_put(Path(name): Path<String>, Json(body): Json<Value>) -> Response {
+    let content = body["content"].as_str().unwrap_or("");
+    match crate::profile_routes::put_soul(&name, content) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_description_put(Path(name): Path<String>, Json(body): Json<Value>) -> Response {
+    let desc = body["description"].as_str().unwrap_or("");
+    match crate::profile_routes::put_description(&name, desc) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_model_put(Path(name): Path<String>, Json(body): Json<Value>) -> Response {
+    let provider = body["provider"].as_str().unwrap_or("");
+    let model = body["model"].as_str().unwrap_or("");
+    match crate::profile_routes::put_model(&name, provider, model) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => {
+            let status = if e.contains("required") { StatusCode::BAD_REQUEST } else { StatusCode::NOT_FOUND };
+            (status, Json(json!({"error": e}))).into_response()
+        }
+    }
+}
+
+async fn profile_describe_auto(Path(name): Path<String>) -> Response {
+    match crate::profile_routes::describe_auto(&name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_setup_command(Path(name): Path<String>) -> Response {
+    match crate::profile_routes::setup_command(&name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::NOT_FOUND, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_open_terminal(Path(name): Path<String>) -> Response {
+    match crate::profile_routes::open_terminal(&name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn profile_active_set(Json(body): Json<Value>) -> Response {
+    let name = body["name"].as_str().unwrap_or("");
+    match crate::profile_routes::set_active(name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
 async fn local_models_activate(Json(body): Json<Value>) -> Response {
     let model_id = body.get("model_id").and_then(|m| m.as_str()).unwrap_or("").to_string();
     match crate::local_models::activate_model(&model_id) {
@@ -12523,7 +12589,13 @@ pub fn router(state: Arc<GatewayState>) -> Router {
             "/api/profiles/sessions/sidebar",
             get(profiles_sessions_sidebar),
         )
-        .route("/api/profiles/active", get(profiles_active))
+        .route("/api/profiles/active", get(profiles_active).post(profile_active_set))
+        .route("/api/profiles/:name/soul", get(profile_soul_get).put(profile_soul_put))
+        .route("/api/profiles/:name/description", put(profile_description_put))
+        .route("/api/profiles/:name/model", put(profile_model_put))
+        .route("/api/profiles/:name/describe-auto", post(profile_describe_auto))
+        .route("/api/profiles/:name/setup-command", get(profile_setup_command))
+        .route("/api/profiles/:name/open-terminal", post(profile_open_terminal))
         // v0.7 desktop parity — hermes renderer views against ulnclaw.
         .route("/api/status", get(parity::get_status))
         .route("/api/analytics/usage", get(parity::analytics_usage))
