@@ -12,7 +12,7 @@ const OP_DOCS_URL: &str = "https://developer.1password.com/docs/cli/get-started/
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-fn prompt(label: &str) -> Result<String, String> {
+pub(crate) fn prompt(label: &str) -> Result<String, String> {
     print!("{label}");
     std::io::stdout().flush().map_err(|e| e.to_string())?;
     let mut line = String::new();
@@ -25,7 +25,7 @@ fn prompt(label: &str) -> Result<String, String> {
 /// Masked secret prompt (hermes `masked_secret_prompt`): terminal echo
 /// is disabled while the line is read. Falls back to the plain prompt
 /// when stdin is not a terminal or termios is unavailable.
-fn prompt_masked(label: &str) -> Result<String, String> {
+pub(crate) fn prompt_masked(label: &str) -> Result<String, String> {
     if !std::io::stdin().is_terminal() {
         return prompt(label);
     }

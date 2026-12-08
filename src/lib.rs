@@ -244,6 +244,8 @@ pub mod turn_lease;
 pub mod uninstall;
 pub mod update;
 pub mod url_safety;
+pub mod vault;
+pub mod vault_cmd;
 pub mod video_gen;
 pub mod video_gen_backends;
 pub mod video_gen_xai;

@@ -917,7 +917,7 @@ fn register_kanban(registry: &mut ToolRegistry) {
 // Browser tools — registered with faithful schemas, gated on CDP endpoint
 // ---------------------------------------------------------------------------
 
-fn browser_configured() -> ToolAvailability {
+pub(crate) fn browser_configured() -> ToolAvailability {
     if crate::browser::camofox::is_camofox_mode() {
         return ToolAvailability::available();
     }

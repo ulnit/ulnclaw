@@ -250,6 +250,11 @@ enum Commands {
         #[command(subcommand)]
         action: SecretsAction,
     },
+    /// Manage the local encrypted autofill vault (hermes `hermes vault`)
+    Vault {
+        #[command(subcommand)]
+        action: ulnclaw::vault_cmd::VaultAction,
+    },
     /// Computer Use (cua-driver): status / doctor / install (hermes computer-use)
     ComputerUse {
         #[command(subcommand)]
@@ -3210,6 +3215,7 @@ async fn dispatch(cli: Cli, config: UlncLawConfig) -> Result<(), String> {
             Ok(())
         }
         Commands::Secrets { action } => secrets_cmd(&config, action),
+        Commands::Vault { action } => ulnclaw::vault_cmd::vault_cmd(action),
         Commands::ComputerUse { action } => computer_use_cmd(&config, action).await,
         Commands::Plugins { action } => {
             plugins_cmd(&config, action.unwrap_or(PluginsAction::List)).await

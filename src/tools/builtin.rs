@@ -38,6 +38,7 @@ pub fn register_builtin_tools(registry: &mut ToolRegistry) {
     cronjob::register(registry);
     media::register(registry);
     platform::register(registry);
+    crate::tools::browser_vault::register(registry);
     tool_search::register(registry);
     desktop::register(registry);
     project::register(registry);
@@ -99,6 +100,7 @@ pub fn builtin_tool_names() -> Vec<&'static str> {
         "browser_cdp",
         "browser_dialog",
         "computer_use",
+        "browser_vault",
         "tool_search",
         "discord",
         "discord_admin",

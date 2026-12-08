@@ -10615,6 +10615,68 @@ async fn sync_pull_api() -> Response {
     sync_transfer_api(true).await
 }
 
+/// `GET /api/vault` — vault item metadata (labels, kinds, origins, handles).
+/// Secret VALUES never appear in the response (hermes `vault.list` RPC).
+async fn vault_list_api() -> Response {
+    let store = crate::vault::VaultStore::new(None);
+    match store.list_items() {
+        Ok(items) => {
+            let rows: Vec<Value> = items
+                .iter()
+                .map(|item| {
+                    json!({
+                        "id": item.id,
+                        "kind": item.kind,
+                        "label": item.label,
+                        "origin": item.origin,
+                        "identifier_type": item.identifier_type,
+                        "identifier": item.identifier,
+                        "has_otp": item.has_otp,
+                    })
+                })
+                .collect();
+            Json(json!({ "ok": true, "items": rows, "count": rows.len() })).into_response()
+        }
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })).into_response(),
+    }
+}
+
+/// `POST /api/vault/add` — store a new vault item. Secret fields are
+/// write-only: the response carries only the new item's metadata.
+async fn vault_add_api(Json(body): Json<Value>) -> Response {
+    let kind = body.get("kind").and_then(Value::as_str).unwrap_or("login").to_string();
+    let label = body.get("label").and_then(Value::as_str).unwrap_or("").to_string();
+    let origin = body.get("origin").and_then(Value::as_str);
+    let mut secret: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    if let Some(obj) = body.get("secret").and_then(Value::as_object) {
+        for (key, value) in obj {
+            if let Some(value) = value.as_str() {
+                secret.insert(key.clone(), value.to_string());
+            }
+        }
+    }
+    let store = crate::vault::VaultStore::new(None);
+    match store.add_item(&kind, &label, &secret, origin) {
+        Ok(item) => Json(json!({
+            "ok": true,
+            "item": { "id": item.id, "kind": item.kind, "label": item.label, "origin": item.origin }
+        }))
+        .into_response(),
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })).into_response(),
+    }
+}
+
+/// `POST /api/vault/remove` — delete a vault item by id.
+async fn vault_remove_api(Json(body): Json<Value>) -> Response {
+    let id = body.get("id").and_then(Value::as_str).unwrap_or("");
+    let store = crate::vault::VaultStore::new(None);
+    match store.remove_item(id) {
+        Ok(true) => Json(json!({ "ok": true, "removed": id })).into_response(),
+        Ok(false) => Json(json!({ "ok": false, "error": format!("no vault item with id {id:?}") })).into_response(),
+        Err(e) => Json(json!({ "ok": false, "error": e.to_string() })).into_response(),
+    }
+}
+
 /// `POST /api/sync/push` — P802: on-demand skills-sync push (hermes
 /// `ulnclaw sync push` parity): uploads the opted-in skills. Empty
 /// `skills` means nothing is opted in. Response: `{ok, skills|error}`.
@@ -11941,6 +12003,9 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         )
         .route("/api/secrets", get(secrets_status))
         .route("/api/secrets/sync", post(secrets_sync_api))
+        .route("/api/vault", get(vault_list_api))
+        .route("/api/vault/add", post(vault_add_api))
+        .route("/api/vault/remove", post(vault_remove_api))
         .route("/api/sync", get(sync_status))
         .route("/api/sync/pull", post(sync_pull_api))
         .route("/api/sync/push", post(sync_push_api))

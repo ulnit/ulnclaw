@@ -5,6 +5,7 @@
 //! requirements for dangerous operations.
 
 pub mod approval;
+pub mod browser_vault;
 pub mod builtin;
 pub mod context;
 pub mod fuzzy;
