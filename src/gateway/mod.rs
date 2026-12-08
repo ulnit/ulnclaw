@@ -4001,6 +4001,56 @@ async fn git_gh_auth() -> Response {
     Json(crate::git_review::gh_auth_status()).into_response()
 }
 
+/// `GET /api/local-models/status`.
+async fn local_models_status() -> Response {
+    Json(crate::local_models::status_payload()).into_response()
+}
+
+/// `GET /api/local-models/hardware`.
+async fn local_models_hardware() -> Response {
+    Json(crate::local_models::hardware_payload()).into_response()
+}
+
+/// `GET /api/local-models/catalog`.
+async fn local_models_catalog() -> Response {
+    Json(crate::local_models::catalog_payload()).into_response()
+}
+
+/// `GET /api/local-models/jobs` + `/jobs/{job_id}`.
+async fn local_models_jobs() -> Response {
+    Json(crate::local_models::jobs_payload()).into_response()
+}
+
+async fn local_models_job(Path(job_id): Path<String>) -> Response {
+    match crate::local_models::job_payload(&job_id) {
+        Some(v) => Json(v).into_response(),
+        None => (StatusCode::NOT_FOUND, Json(json!({"error": "no such job"}))).into_response(),
+    }
+}
+
+async fn local_models_download(Json(body): Json<Value>) -> Response {
+    let model_id = body.get("model_id").and_then(|m| m.as_str()).unwrap_or("").to_string();
+    match crate::local_models::start_download(&model_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn local_models_delete(Path(model_id): Path<String>) -> Response {
+    match crate::local_models::delete_model(&model_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
+async fn local_models_activate(Json(body): Json<Value>) -> Response {
+    let model_id = body.get("model_id").and_then(|m| m.as_str()).unwrap_or("").to_string();
+    match crate::local_models::activate_model(&model_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => bad_request(&e, None),
+    }
+}
+
 async fn git_review_stage(Json(body): Json<GitActionBody>) -> Response {
     let target = match git_action_target(&body) {
         Ok(t) => t,
@@ -12101,6 +12151,14 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/git/review/commit", post(git_review_commit))
         .route("/api/git/review/push", post(git_review_push))
         .route("/api/git/gh-auth", get(git_gh_auth))
+        .route("/api/local-models/status", get(local_models_status))
+        .route("/api/local-models/hardware", get(local_models_hardware))
+        .route("/api/local-models/catalog", get(local_models_catalog))
+        .route("/api/local-models/jobs", get(local_models_jobs))
+        .route("/api/local-models/jobs/{job_id}", get(local_models_job))
+        .route("/api/local-models/download", post(local_models_download))
+        .route("/api/local-models/models/{model_id}", delete(local_models_delete))
+        .route("/api/local-models/activate", post(local_models_activate))
         .route("/api/git/file-diff", get(git_file_diff))
         .route("/api/git/worktrees", get(git_worktrees))
         .route("/api/git/worktree/add", post(git_worktree_add))

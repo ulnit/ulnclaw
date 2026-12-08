@@ -246,6 +246,7 @@ pub mod chat_uploads;
 pub mod delegation_routes;
 pub mod gateway_connections;
 pub mod git_review;
+pub mod local_models;
 pub mod update;
 pub mod url_safety;
 pub mod vault;
