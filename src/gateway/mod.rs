@@ -4109,6 +4109,84 @@ async fn profile_active_set(Json(body): Json<Value>) -> Response {
     }
 }
 
+// ---- messaging onboarding (telegram pairing / whatsapp) ----
+
+async fn telegram_onboarding_start(Json(body): Json<Value>) -> Response {
+    let bot_name = body["bot_name"].as_str().unwrap_or("");
+    match crate::messaging_onboarding::telegram_start(bot_name) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn telegram_onboarding_status(Path(pairing_id): Path<String>) -> Response {
+    match crate::messaging_onboarding::telegram_status(&pairing_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => {
+            let status = if e.contains("no longer available") {
+                StatusCode::GONE
+            } else if e.contains("not found") {
+                StatusCode::NOT_FOUND
+            } else {
+                StatusCode::BAD_GATEWAY
+            };
+            (status, Json(json!({"error": e}))).into_response()
+        }
+    }
+}
+
+async fn telegram_onboarding_apply(
+    Path(pairing_id): Path<String>,
+    Json(body): Json<Value>,
+) -> Response {
+    let ids: Vec<String> = body["allowed_user_ids"]
+        .as_array()
+        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    match crate::messaging_onboarding::telegram_apply(&pairing_id, &ids) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => {
+            let status = if e.contains("not ready") {
+                StatusCode::CONFLICT
+            } else if e.contains("not found") {
+                StatusCode::NOT_FOUND
+            } else {
+                StatusCode::BAD_REQUEST
+            };
+            (status, Json(json!({"error": e}))).into_response()
+        }
+    }
+}
+
+async fn telegram_onboarding_cancel(Path(pairing_id): Path<String>) -> Response {
+    Json(crate::messaging_onboarding::telegram_cancel(&pairing_id)).into_response()
+}
+
+async fn whatsapp_onboarding_start() -> Response {
+    match crate::messaging_onboarding::whatsapp_start() {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn whatsapp_onboarding_status(Path(pairing_id): Path<String>) -> Response {
+    match crate::messaging_onboarding::whatsapp_status(&pairing_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn whatsapp_onboarding_apply(Path(pairing_id): Path<String>) -> Response {
+    match crate::messaging_onboarding::whatsapp_apply(&pairing_id) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn whatsapp_onboarding_cancel(Path(pairing_id): Path<String>) -> Response {
+    Json(crate::messaging_onboarding::whatsapp_cancel(&pairing_id)).into_response()
+}
+
 async fn local_models_activate(Json(body): Json<Value>) -> Response {
     let model_id = body.get("model_id").and_then(|m| m.as_str()).unwrap_or("").to_string();
     match crate::local_models::activate_model(&model_id) {
@@ -12596,6 +12674,31 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/profiles/:name/describe-auto", post(profile_describe_auto))
         .route("/api/profiles/:name/setup-command", get(profile_setup_command))
         .route("/api/profiles/:name/open-terminal", post(profile_open_terminal))
+        .route(
+            "/api/messaging/telegram/onboarding/start",
+            post(telegram_onboarding_start),
+        )
+        .route(
+            "/api/messaging/telegram/onboarding/:pairing_id",
+            get(telegram_onboarding_status)
+                .delete(telegram_onboarding_cancel),
+        )
+        .route(
+            "/api/messaging/telegram/onboarding/:pairing_id/apply",
+            post(telegram_onboarding_apply),
+        )
+        .route(
+            "/api/messaging/whatsapp/onboarding/start",
+            post(whatsapp_onboarding_start),
+        )
+        .route(
+            "/api/messaging/whatsapp/onboarding/:pairing_id",
+            get(whatsapp_onboarding_status).delete(whatsapp_onboarding_cancel),
+        )
+        .route(
+            "/api/messaging/whatsapp/onboarding/:pairing_id/apply",
+            post(whatsapp_onboarding_apply),
+        )
         // v0.7 desktop parity — hermes renderer views against ulnclaw.
         .route("/api/status", get(parity::get_status))
         .route("/api/analytics/usage", get(parity::analytics_usage))
