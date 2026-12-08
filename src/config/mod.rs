@@ -1056,6 +1056,9 @@ pub struct UlncLawConfig {
     /// Dashboard theme/font persistence (hermes `dashboard:`).
     #[serde(default)]
     pub dashboard: DashboardConfig,
+    /// Browser-hosted Webapp listener (hermes `webapp:`).
+    #[serde(default)]
+    pub webapp: crate::webapp::WebappConfig,
     /// X (Twitter) search via xAI (hermes `x_search:`).
     #[serde(default)]
     pub x_search: XSearchConfig,

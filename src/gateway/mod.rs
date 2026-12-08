@@ -13401,6 +13401,21 @@ pub async fn serve_multiplex(
     crate::systemd_notify::notify_ready(&format!(
         "ulnclaw gateway listening on http://{bound_display}"
     ));
+    // Browser-hosted Webapp (hermes `webapp:` listener): a separate
+    // host:port serving the renderer bundle, gated on the browser session
+    // token. A block that cannot be used keeps the Webapp off and logs the
+    // reason (a typo never exposes the listener).
+    {
+        let settings = crate::webapp::resolve(&state.agent.context().config.webapp);
+        if settings.enabled {
+            match crate::webapp::spawn(&state.agent.context().config.webapp, crate::config::ulnclaw_home()).await {
+                Some(_handle) => {}
+                None => {}
+            }
+        } else if let Some(reason) = settings.reason {
+            tracing::warn!("Webapp stays off: {reason}");
+        }
+    }
     // Raft bridge spawn (hermes `_spawn_bridge`) — the wake endpoint
     // rides this listener, so the bridge gets its URL from the bound
     // address.

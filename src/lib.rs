@@ -249,6 +249,7 @@ pub mod vault_cmd;
 pub mod video_gen;
 pub mod video_gen_backends;
 pub mod video_gen_xai;
+pub mod webapp;
 pub mod webhook_platforms;
 pub mod webhook_subscriptions;
 pub mod wecom;
