@@ -149,7 +149,7 @@ pub fn parse_scalar(raw: &str) -> Value {
 
 /// Convert a TOML value into a JSON value (manual walk — the toml crate's
 /// Serialize impl cannot target serde_json for all variants).
-fn toml_to_json(value: &Value) -> serde_json::Value {
+pub(crate) fn toml_to_json(value: &Value) -> serde_json::Value {
     match value {
         Value::String(text) => serde_json::Value::String(text.clone()),
         Value::Integer(int) => serde_json::Value::Number((*int).into()),

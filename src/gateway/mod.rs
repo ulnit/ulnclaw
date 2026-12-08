@@ -781,7 +781,7 @@ fn looks_like_secret_key(key: &str) -> bool {
 
 /// Recursive serde_json → toml::Value conversion (toml 0.8 has no
 /// TryFrom<serde_json::Value>); objects must stay string-keyed tables.
-fn json_to_toml(value: Value) -> std::result::Result<toml::Value, String> {
+pub(crate) fn json_to_toml(value: Value) -> std::result::Result<toml::Value, String> {
     Ok(match value {
         Value::Null => toml::Value::String(String::new()),
         Value::Bool(b) => toml::Value::Boolean(b),
@@ -2938,6 +2938,90 @@ fn audio_extension_for_mime(mime: &str) -> &'static str {
 /// configured `[tts]` provider and answer a base64 data URL (hermes
 /// `/api/audio/speak` parity; P344). Desktop voice-playback surface:
 /// the audio bytes never touch disk here.
+/// `GET /api/audio/voice-config` — the active profile's STT/TTS config for
+/// CLIENT-DIRECT voice (hermes `get_client_voice_config` parity). Lets the
+/// desktop cut the audio relay hop: mic audio goes straight to the profile's
+/// STT provider and reply text is synthesized client-side; the
+/// desktop↔gateway link carries only text. Providers that can only run on
+/// this host (local whisper, edge-tts, command providers) resolve to
+/// `{"mode": "relay"}` and the desktop keeps the /api/audio/* relay
+/// endpoints. Keys ride the body and are held in client memory only — same
+/// trust boundary as every profile-scoped route (the caller is an
+/// authenticated client that can already drive the agent).
+async fn audio_voice_config() -> Response {
+    let value = crate::voice_config::resolve_client_voice_config().await;
+    let mut out = json!({ "ok": true });
+    if let (Some(out_map), Some(value_map)) = (out.as_object_mut(), value.as_object()) {
+        for (key, item) in value_map {
+            out_map.insert(key.clone(), item.clone());
+        }
+    }
+    Json(out).into_response()
+}
+
+/// `POST /api/audio/stt-lease` — desktop voice-input sessions as STT
+/// warm-up signals (hermes `stt_lease` parity). `active: true` pre-loads
+/// the configured local STT model so the transcription request doesn't pay
+/// the cold cost inside its timeout; `active: false` is acknowledged and
+/// does nothing (the model stays resident). Warm-up failures are reported
+/// in the body, never as an HTTP error — recording must start even when
+/// preload fails.
+async fn audio_stt_lease(Json(body): Json<Value>) -> Response {
+    let lease = body["lease"].as_str().unwrap_or_default().trim().to_string();
+    if lease.is_empty() {
+        return bad_request("lease is required", None);
+    }
+    let active = body["active"].as_bool().unwrap_or(false);
+    // The static binary has no embedded local STT runtime to warm (the
+    // command escape hatches run whole-blob on demand). The lease is
+    // acknowledged with the neutral warm-up result, mirroring hermes'
+    // active=false no-op shape.
+    let result = if active {
+        json!({ "action": "none", "reason": "static binary: no resident local STT model" })
+    } else {
+        json!({})
+    };
+    let mut out = json!({
+        "ok": true,
+        "lease": lease,
+        "active": active,
+    });
+    if let (Some(out_map), Some(result_map)) = (out.as_object_mut(), result.as_object()) {
+        for (key, item) in result_map {
+            out_map.insert(key.clone(), item.clone());
+        }
+    }
+    Json(out).into_response()
+}
+
+/// `POST /api/audio/tts-lease` — desktop TTS-output toggles as warm-up /
+/// release signals (hermes `tts_lease` parity). Mirrors the STT lease: no
+/// resident local model to manage in the static binary, so both directions
+/// are acknowledged no-ops.
+async fn audio_tts_lease(Json(body): Json<Value>) -> Response {
+    let lease = body["lease"].as_str().unwrap_or_default().trim().to_string();
+    if lease.is_empty() {
+        return bad_request("lease is required", None);
+    }
+    let active = body["active"].as_bool().unwrap_or(false);
+    let result = if active {
+        json!({ "action": "none", "reason": "static binary: no resident local TTS model" })
+    } else {
+        json!({})
+    };
+    let mut out = json!({
+        "ok": true,
+        "lease": lease,
+        "active": active,
+    });
+    if let (Some(out_map), Some(result_map)) = (out.as_object_mut(), result.as_object()) {
+        for (key, item) in result_map {
+            out_map.insert(key.clone(), item.clone());
+        }
+    }
+    Json(out).into_response()
+}
+
 async fn audio_speak(Json(body): Json<Value>) -> Response {
     use base64::Engine as _;
     let text = body["text"].as_str().unwrap_or_default().trim().to_string();
@@ -3685,6 +3769,110 @@ async fn fs_list(Query(query): Query<FsPathQuery>) -> Response {
 
 /// `GET /api/fs/read-text` — capped UTF-8 preview with binary sniffing
 /// and extension-based language hints (hermes `/api/fs/read-text` parity).
+/// `POST /api/chat/file-upload` — authenticated browser-to-host attachment
+/// staging (hermes `upload_chat_file` parity). The client never chooses a
+/// server path; a unique 0600 file under `$ULNCLAW_HOME/uploads` is
+/// returned for the existing `file.attach` flow. Cap: 16 MiB.
+async fn chat_file_upload(mut multipart: axum::extract::Multipart) -> Response {
+    let mut bytes: Option<Vec<u8>> = None;
+    let mut filename = String::new();
+    loop {
+        match multipart.next_field().await {
+            Ok(Some(field)) => {
+                let name = field.name().unwrap_or_default().to_string();
+                if name != "file" {
+                    continue;
+                }
+                filename = field
+                    .file_name()
+                    .map(|f| f.to_string())
+                    .unwrap_or_else(|| "attachment".into());
+                let mut buffer = Vec::new();
+                let mut field = field;
+                loop {
+                    match field.chunk().await {
+                        Ok(Some(chunk)) => buffer.extend_from_slice(&chunk),
+                        Ok(None) => break,
+                        Err(e) => return bad_request(&format!("upload read failed: {e}"), None),
+                    }
+                    if buffer.len() as u64 > crate::chat_uploads::WEBAPP_ATTACHMENT_MAX_BYTES {
+                        return (
+                            StatusCode::PAYLOAD_TOO_LARGE,
+                            Json(json!({
+                                "detail": format!("File is too large; cap is {} MiB", crate::chat_uploads::WEBAPP_ATTACHMENT_MAX_BYTES / (1024 * 1024))
+                            })),
+                        )
+                            .into_response();
+                    }
+                }
+                bytes = Some(buffer);
+            }
+            Ok(None) => break,
+            Err(e) => return bad_request(&format!("invalid multipart body: {e}"), None),
+        }
+    }
+    let Some(bytes) = bytes else {
+        return bad_request("file field is required", None);
+    };
+    match crate::chat_uploads::stage_file_upload(bytes, &filename).await {
+        Ok(staged) => Json(json!({
+            "ok": true,
+            "path": staged.path.to_string_lossy(),
+            "size": staged.size,
+        }))
+        .into_response(),
+        Err((status, message)) => (status, Json(json!({ "detail": message }))).into_response(),
+    }
+}
+
+/// `POST /api/chat/image-upload` — persist a browser clipboard image where
+/// the agent can read it (hermes `upload_chat_image` parity). Browser
+/// clipboard bytes aren't visible to the server-side clipboard, so the
+/// composer uploads a data URL and drives the attach flow with the returned
+/// gateway-visible path under `$ULNCLAW_HOME/images/`.
+async fn chat_image_upload(Json(body): Json<Value>) -> Response {
+    let data_url = body["data_url"].as_str().unwrap_or_default();
+    let filename = body["filename"].as_str().unwrap_or_default();
+    match crate::chat_uploads::stage_image_upload(data_url, filename).await {
+        Ok(value) => Json(value).into_response(),
+        Err((status, message)) => (status, Json(json!({ "detail": message }))).into_response(),
+    }
+}
+
+/// `GET /api/chat/workspaces` — projects + discovered repos a fresh chat
+/// may start in (hermes `get_chat_workspaces` parity).
+async fn chat_workspaces_api(Query(params): Query<HashMap<String, String>>) -> Response {
+    let scan = params.get("scan").map(|v| v == "1" || v == "true").unwrap_or(false);
+    Json(crate::chat_uploads::chat_workspaces(scan).await).into_response()
+}
+
+async fn delegation_routing() -> Response {
+    Json(crate::delegation_routes::routing_payload()).into_response()
+}
+
+async fn delegation_backend_select(Json(body): Json<crate::delegation_routes::DelegationBackendSelect>) -> Response {
+    match crate::delegation_routes::select_backend(&body) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn delegation_model_map_put(Json(body): Json<crate::delegation_routes::DelegationModelMapUpdate>) -> Response {
+    match crate::delegation_routes::save_model_routes(&body) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
+async fn delegation_profile_routes_put(
+    Json(body): Json<crate::delegation_routes::DelegationProfileRoutesUpdate>,
+) -> Response {
+    match crate::delegation_routes::save_profile_routes(&body) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
+    }
+}
+
 async fn fs_read_text(Query(query): Query<FsPathQuery>) -> Response {
     let target = match fs_query_path(&query) {
         Ok(target) => target,
@@ -11701,6 +11889,13 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/fs/mkdir", post(fs_mkdir))
         .route("/api/fs/git-root", get(fs_git_root))
         .route("/api/fs/git-diff", get(fs_git_diff))
+        .route("/api/chat/file-upload", post(chat_file_upload))
+        .route("/api/chat/image-upload", post(chat_image_upload))
+        .route("/api/chat/workspaces", get(chat_workspaces_api))
+        .route("/api/delegation/routing", get(delegation_routing))
+        .route("/api/delegation/backend", put(delegation_backend_select))
+        .route("/api/delegation/backends/model_map", put(delegation_model_map_put))
+        .route("/api/delegation/backends/profile_routes", put(delegation_profile_routes_put))
         .route("/api/git/file-diff", get(git_file_diff))
         .route("/api/git/worktrees", get(git_worktrees))
         .route("/api/git/worktree/add", post(git_worktree_add))
@@ -12180,6 +12375,9 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/audio/speak", post(audio_speak))
         .route("/api/audio/speak-stream", get(audio_speak_stream))
         .route("/api/audio/elevenlabs/voices", get(elevenlabs_voices_list))
+        .route("/api/audio/voice-config", get(audio_voice_config))
+        .route("/api/audio/stt-lease", post(audio_stt_lease))
+        .route("/api/audio/tts-lease", post(audio_tts_lease))
         .route("/api/learning/graph", get(learning_graph))
         .route(
             "/api/learning/node",
