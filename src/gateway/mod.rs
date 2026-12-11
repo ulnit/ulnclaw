@@ -20914,7 +20914,8 @@ async fn spawn_job_run(
             );
             if !summary.trim().is_empty() {
                 delivery_error =
-                    deliver_job_result(&session_store, &job_snapshot, &summary, wrap_response, Some(&deliver_session_id))
+                    // A failure notice is not the agent's transcript (#165500).
+                    deliver_job_result(&session_store, &job_snapshot, &summary, wrap_response, None)
                         .await;
             }
         }
@@ -30480,6 +30481,10 @@ iQ1Jvuo5E1/jLi2hE0FmBV0laMZHtsQ/6bC/bAyXFmTmMCi+nf3pVpA9T5Qh4iRz
 
     #[async_trait::async_trait]
     impl crate::messaging::PlatformSender for RecordingSender {
+        async fn send_text_meta(&self, chat_id: &str, text: &str, run_session_id: Option<&str>) {
+            assert!(run_session_id.is_none(), "a failure notice must not link the run transcript");
+            self.send_text(chat_id, text).await;
+        }
         async fn send_text(&self, chat_id: &str, text: &str) {
             self.texts
                 .lock()

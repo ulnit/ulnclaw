@@ -219,6 +219,13 @@ impl ToolRegistry {
             }
         }
 
+        // Never execute an explicitly user-device operation on the agent host.
+        // Until this dispatcher has a consent-bound device route, fail closed.
+        if crate::user_device::DEVICE_TOOL_NAMES.contains(&canonical)
+            && arguments.get("device").and_then(|v| v.as_str()) == Some("user")
+        {
+            return Err(AgentError::Tool("No authorized user-device execution route is available for this call".into()));
+        }
         debug!("Dispatching tool: {}", name);
         let mut result = (tool.handler)(arguments, context).await?;
         // Enforce max result size (hermes truncates oversized tool output).
@@ -498,6 +505,18 @@ mod tests {
         }
         assert_eq!(r.names(), vec!["cronjob_manage", "process_manage", "todo_list"]);
         assert_eq!(r.len(), 3, "aliases must not inflate the registry");
+    }
+
+    #[tokio::test]
+    async fn explicit_user_device_never_falls_through_to_local_handler() {
+        let mut r = ToolRegistry::new();
+        let ctx = Arc::new(ToolContext::new());
+        for name in crate::user_device::DEVICE_TOOL_NAMES {
+            r.register(stub_tool(name, "test"));
+            let err = r.dispatch(name, json!({"device":"user"}), ctx.clone()).await.unwrap_err();
+            assert!(err.to_string().contains("user-device"));
+            assert_eq!(r.dispatch(name, json!({}), ctx.clone()).await.unwrap()["ok"], true);
+        }
     }
 
     #[tokio::test]
