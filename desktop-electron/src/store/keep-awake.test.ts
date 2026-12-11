@@ -6,7 +6,7 @@ import { storedString, writeKey } from '@/lib/storage'
 const KEY = 'ulnclaw.desktop.keepAwakeMode.v1'
 const LEGACY_KEY = 'ulnclaw.desktop.keepAwake.v1'
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 const setKeepAwakeBridge = vi.fn()
 
 /** The atom reads storage at import time, so migration tests need a fresh module. */
@@ -24,7 +24,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  desktopWindow.ulnclawDesktop = initialUlnclawDesktop
 })
 
 describe('keep-awake store', () => {

@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import {
   captureDescriptors,
   clearTrackedTimers,
-  clearulnclawGlobalKeys,
+  clearUlnclawGlobalKeys,
   createTrackedTimerState,
   flushNanostoresBatchQueue,
   installTrackedTimers,
@@ -151,7 +151,7 @@ export function resetDesktopNodeFileState(): void {
     }
   }
 
-  clearulnclawGlobalKeys(globalThis)
+  clearUlnclawGlobalKeys(globalThis)
   resetSharedDesktopTestCaches()
   flushNanostoresBatchQueue()
   vi.resetModules()

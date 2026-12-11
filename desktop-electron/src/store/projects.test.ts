@@ -73,7 +73,7 @@ vi.mock('@/lib/desktop-git', async importOriginal => ({
 }))
 
 vi.mock('@/ulnclaw', () => ({
-  getulnclawConfig: vi.fn(),
+  getUlnclawConfig: vi.fn(),
   getProfiles: vi.fn(),
   ulnclawApi: vi.fn(),
   setApiRequestProfile: vi.fn(),
@@ -94,7 +94,7 @@ const git = await import('@/lib/desktop-git')
 const desktopGit = vi.mocked(git.desktopGit)
 
 const ulnclaw = await import('@/ulnclaw')
-const getulnclawConfig = vi.mocked(ulnclaw.getulnclawConfig)
+const getUlnclawConfig = vi.mocked(ulnclaw.getUlnclawConfig)
 const ulnclawApi = vi.mocked(ulnclaw.ulnclawApi)
 const notifications = await import('@/store/notifications')
 const notify = vi.mocked(notifications.notify)
@@ -849,7 +849,7 @@ describe('repository discovery policy', () => {
     gatewayWith(request)
     const scanRepos = vi.fn()
     desktopGit.mockReturnValue({ scanRepos } as never)
-    getulnclawConfig.mockResolvedValue({
+    getUlnclawConfig.mockResolvedValue({
       desktop: {
         repo_scan_enabled: false,
         repo_scan_exclude_paths: [],
@@ -877,7 +877,7 @@ describe('repository discovery policy', () => {
     gatewayWith(request)
     const scanRepos = vi.fn().mockResolvedValue([{ label: 'repo', root: '/work/repo' }])
     desktopGit.mockReturnValue({ scanRepos } as never)
-    getulnclawConfig.mockResolvedValue({
+    getUlnclawConfig.mockResolvedValue({
       desktop: {
         repo_scan_enabled: true,
         repo_scan_exclude_paths: ['/work/vendor'],
@@ -887,7 +887,7 @@ describe('repository discovery policy', () => {
 
     await scanAndRecordRepos()
 
-    expect(getulnclawConfig).toHaveBeenCalledWith('default')
+    expect(getUlnclawConfig).toHaveBeenCalledWith('default')
     expect(scanRepos).toHaveBeenCalledWith(['/work'], {
       enabled: true,
       excludePaths: ['/work/vendor']
@@ -940,7 +940,7 @@ describe('repository discovery policy', () => {
     await scanAndRecordRepos(true)
 
     expect(scanRepos).not.toHaveBeenCalled()
-    expect(getulnclawConfig).not.toHaveBeenCalled()
+    expect(getUlnclawConfig).not.toHaveBeenCalled()
     expect(ulnclawApi).toHaveBeenCalledWith({
       path: '/api/chat/workspaces?scan=1',
       profile: 'default'
@@ -1019,7 +1019,7 @@ describe('repository discovery policy', () => {
     await scanAndRecordRepos(true)
 
     expect(scanRepos).not.toHaveBeenCalled()
-    expect(getulnclawConfig).not.toHaveBeenCalled()
+    expect(getUlnclawConfig).not.toHaveBeenCalled()
     expect(request).toHaveBeenCalledWith('projects.discover_repos', { profile: 'default', scan: true })
     expect(request).toHaveBeenCalledWith(
       'projects.tree',
@@ -1196,7 +1196,7 @@ describe('repository discovery policy', () => {
           : { accepted: true, repos: [] }
       )
     )
-    getulnclawConfig.mockResolvedValue({
+    getUlnclawConfig.mockResolvedValue({
       desktop: { repo_scan_enabled: true, repo_scan_exclude_paths: [], repo_scan_roots: ['/work'] }
     })
     type Repos = Array<{ label: string; root: string }>
@@ -1250,7 +1250,7 @@ describe('repository discovery policy', () => {
     })
 
     desktopGit.mockReturnValue({ scanRepos } as never)
-    getulnclawConfig.mockResolvedValue({
+    getUlnclawConfig.mockResolvedValue({
       desktop: {
         repo_scan_enabled: true,
         repo_scan_exclude_paths: [],

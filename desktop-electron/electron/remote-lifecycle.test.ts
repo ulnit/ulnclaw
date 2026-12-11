@@ -20,7 +20,7 @@ import {
   fingerprintToken,
   isForwardBindCollision,
   isLockfileSkew,
-  listRemoteulnclawProfiles,
+  listRemoteUlnclawProfiles,
   locateulnclaw,
   LOCKFILE_SCHEMA_VERSION,
   lockfilePath,
@@ -29,7 +29,7 @@ import {
   ownershipDirectory,
   pidIsOurDashboard,
   probeRemotePlatform,
-  probeulnclawVersion,
+  probeUlnclawVersion,
   PROTOCOL_VERSION,
   readLockfile,
   readRemoteInstallId,
@@ -289,24 +289,24 @@ test('readRemoteInstallId reports no id rather than a bad one', async () => {
   }
 })
 
-test('listRemoteulnclawProfiles inventories Mini-style profile dirs without spawning a dashboard', async () => {
+test('listRemoteUlnclawProfiles inventories Mini-style profile dirs without spawning a dashboard', async () => {
   const ssh = fakeSsh([
     [/ULNCLAW_HOME/, '/Users/zillajr/.ulnclaw\n'],
     [/ls -1/, 'bob\ndixie\ngoose\nrambo\nbob.rollback-old\n']
   ])
 
-  assert.deepEqual(await listRemoteulnclawProfiles(ssh), ['default', 'bob', 'dixie', 'goose', 'rambo'])
+  assert.deepEqual(await listRemoteUlnclawProfiles(ssh), ['default', 'bob', 'dixie', 'goose', 'rambo'])
   assert.equal(
     ssh.calls.some(cmd => cmd.includes('serve') || cmd.includes('dashboard')),
     false
   )
 })
 
-test('listRemoteulnclawProfiles rejects a hostile ULNCLAW_HOME', async () => {
+test('listRemoteUlnclawProfiles rejects a hostile ULNCLAW_HOME', async () => {
   const ssh = fakeSsh([[/ULNCLAW_HOME/, '/tmp/x; echo pwned\n']])
 
   await assert.rejects(
-    () => listRemoteulnclawProfiles(ssh),
+    () => listRemoteUlnclawProfiles(ssh),
     (err: any) => {
       assert.equal(err.kind, 'unsafe-path')
 
@@ -373,8 +373,8 @@ test('locateulnclaw preserves an installer wrapper instead of resolving its inte
   )
 })
 
-test('locateulnclaw returns an explicit remoteulnclawPath unchanged', async () => {
-  // The override half of #74411: an explicit remoteulnclawPath pointing at a
+test('locateulnclaw returns an explicit remoteUlnclawPath unchanged', async () => {
+  // The override half of #74411: an explicit remoteUlnclawPath pointing at a
   // wrapper was also canonicalized to its interpreter, so overriding to
   // ~/.local/bin/ulnclaw changed nothing for affected users.
   const ssh = fakeSsh([
@@ -383,7 +383,7 @@ test('locateulnclaw returns an explicit remoteulnclawPath unchanged', async () =
   ])
 
   assert.equal(await locateulnclaw(ssh, '~/.local/bin/ulnclaw'), '~/.local/bin/ulnclaw')
-  assert.ok(!ssh.calls.some(cmd => cmd.includes('python3 -c')), 'an explicit remoteulnclawPath must never be rewritten')
+  assert.ok(!ssh.calls.some(cmd => cmd.includes('python3 -c')), 'an explicit remoteUlnclawPath must never be rewritten')
 })
 
 test('locateulnclaw falls back to ~/.local/bin/ulnclaw when the login-shell probe misses', async () => {
@@ -1278,7 +1278,7 @@ test('connect() respawns when the lockfile ulnclawPath differs from the resolved
   ])
 
   const result = await connect(
-    connectDeps(ssh, { reuseToken, remoteulnclawPath: '/new/ulnclaw', adoptServedToken: async () => 'fresh' })
+    connectDeps(ssh, { reuseToken, remoteUlnclawPath: '/new/ulnclaw', adoptServedToken: async () => 'fresh' })
   )
 
   assert.equal(result.reused, false, 'must respawn, not reuse the old-path dashboard')
@@ -1986,7 +1986,7 @@ test('probes run under the remote watchdog so a hung CLI cannot orphan (#110478)
     ]
   ])
 
-  assert.equal(await probeulnclawVersion(versionSsh, '/x/ulnclaw'), 'ulnclaw Agent v0.18.2 (abc123)')
+  assert.equal(await probeUlnclawVersion(versionSsh, '/x/ulnclaw'), 'ulnclaw Agent v0.18.2 (abc123)')
   assert.ok(versionProbe.includes('kill -9'), 'version probe wrapped in the remote watchdog')
 
   let helpProbe = ''

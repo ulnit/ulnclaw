@@ -30,7 +30,7 @@ export function resolveVenvDir(updateRoot: string): string {
 }
 
 import { resolveProbeTimeoutMs } from './backend-probes'
-import { platformDefaultulnclawHome } from './data-paths'
+import { platformDefaultUlnclawHome } from './data-paths'
 import { hiddenWindowsChildOptions } from './windows-child-options'
 
 /** Exact installation identity; PATH may refer to another checkout. */
@@ -146,7 +146,7 @@ const CMD_UNSAFE_PATH: RegExp = /["%&|<>^\r\n]/
 /** Published user-bin launchers, at fixed locations: a GUI launch's PATH may omit them. */
 function userBinLaunchers(isWindows: boolean, ulnclawHome: string, extraDirs: string[] = []): string[] {
   const names: string[] = isWindows ? ['ulnclaw.exe', 'ulnclaw.cmd'] : ['ulnclaw']
-  const defaultHome: string = platformDefaultulnclawHome(os.homedir(), process.env, isWindows ? 'win32' : 'linux')
+  const defaultHome: string = platformDefaultUlnclawHome(os.homedir(), process.env, isWindows ? 'win32' : 'linux')
 
   const dirs: string[] = isWindows
     ? [path.join(ulnclawHome || defaultHome, 'bin'), path.join(defaultHome, 'bin'), ...extraDirs]

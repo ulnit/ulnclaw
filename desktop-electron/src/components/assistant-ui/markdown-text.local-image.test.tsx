@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MarkdownImage, MarkdownTextContent } from './markdown-text'
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 afterEach(() => {
   vi.restoreAllMocks()
   cleanup()
 
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

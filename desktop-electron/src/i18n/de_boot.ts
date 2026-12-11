@@ -11,7 +11,7 @@ export const deBoot = {
       loadingSessions: 'Letzte Sessions werden geladen',
       retryingRemoteBackend: 'Wird mit dem Remote-ulnclaw-Backend neu verbunden…',
       startingDesktopConnection: 'Desktop-Verbindung wird gestartet',
-      startingulnclawDesktop: 'ulnclaw Desktop wird gestartet…'
+      startingUlnclawDesktop: 'ulnclaw Desktop wird gestartet…'
     },
     // Die Boot-Texte der Webapp: ein Browser-Tab nennt nicht die Desktop-App (lib/boot-copy).
     webapp: {

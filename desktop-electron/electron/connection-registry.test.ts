@@ -251,7 +251,7 @@ test('primary SSH reuse rejects a descriptor with different effective dialing co
 test('primary SSH reuse rejects a descriptor with a different remote ulnclaw path', async () => {
   const registry = migrateV1ToRegistry({
     mode: 'ssh',
-    remote: { mode: 'ssh', host: 'build-host', remoteulnclawPath: '/srv/ulnclaw', user: 'alice' },
+    remote: { mode: 'ssh', host: 'build-host', remoteUlnclawPath: '/srv/ulnclaw', user: 'alice' },
     profiles: {}
   })
 
@@ -267,7 +267,7 @@ test('primary SSH reuse rejects a descriptor with a different remote ulnclaw pat
         ssh: {
           effectiveConfigFingerprint: 'same-effective-config',
           host: 'build-host',
-          remoteulnclawPath: '/opt/ulnclaw',
+          remoteUlnclawPath: '/opt/ulnclaw',
           remoteProfile: '',
           user: 'alice'
         }
@@ -570,7 +570,7 @@ test('resolvedConnectionId keeps same-host SSH routes distinct by port, key, pat
     host: 'work-host',
     keyPath: '/keys/a',
     kind: 'ssh' as const,
-    remoteulnclawPath: '/srv/ulnclaw',
+    remoteUlnclawPath: '/srv/ulnclaw',
     remoteProfile: 'alpha',
     user: 'root'
   }
@@ -585,7 +585,7 @@ test('resolvedConnectionId keeps same-host SSH routes distinct by port, key, pat
       { ...base, id: 'ssh-base', label: 'SSH base' },
       { ...base, id: 'ssh-port', label: 'SSH port', port: 2222 },
       { ...base, id: 'ssh-key', keyPath: '/keys/b', label: 'SSH key' },
-      { ...base, id: 'ssh-path', label: 'SSH path', remoteulnclawPath: '/opt/ulnclaw' },
+      { ...base, id: 'ssh-path', label: 'SSH path', remoteUlnclawPath: '/opt/ulnclaw' },
       { ...base, id: 'ssh-profile', label: 'SSH profile', remoteProfile: 'beta' }
     ]
   }
@@ -596,7 +596,7 @@ test('resolvedConnectionId keeps same-host SSH routes distinct by port, key, pat
   assert.equal(resolve(base), 'ssh-base')
   assert.equal(resolve({ ...base, port: 2222 }), 'ssh-port')
   assert.equal(resolve({ ...base, keyPath: '/keys/b' }), 'ssh-key')
-  assert.equal(resolve({ ...base, remoteulnclawPath: '/opt/ulnclaw' }), 'ssh-path')
+  assert.equal(resolve({ ...base, remoteUlnclawPath: '/opt/ulnclaw' }), 'ssh-path')
   assert.equal(resolve({ ...base, remoteProfile: 'beta' }), 'ssh-profile')
   assert.equal(
     resolvedConnectionId(registry, {
@@ -1285,14 +1285,14 @@ test('merge preserves fields the editor does not carry (org, ssh extras)', () =>
     kind: 'ssh' as const,
     label: 'Box',
     port: 2222,
-    remoteulnclawPath: '/opt/ulnclaw',
+    remoteUlnclawPath: '/opt/ulnclaw',
     remoteProfile: 'research',
     user: 'k'
   }
 
   const labelOnly = mergeConnectionInput({ id: 's', kind: 'ssh', label: 'Renamed box' }, ssh)
 
-  assert.equal(labelOnly.remoteulnclawPath, '/opt/ulnclaw')
+  assert.equal(labelOnly.remoteUlnclawPath, '/opt/ulnclaw')
   assert.equal(labelOnly.remoteProfile, 'research')
   assert.equal(labelOnly.host, 'homelab.lan')
   assert.equal(labelOnly.user, 'k')

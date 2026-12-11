@@ -1,6 +1,6 @@
 // Unit tests for the pure Windows `ulnclaw` resolution helpers extracted from
 // main.ts's findOnPath(), handOffWindowsBootstrapRecovery(), and
-// unwrapWindowsVenvulnclawCommand(). These pin the two Windows resolution bugs
+// unwrapWindowsVenvUlnclawCommand(). These pin the two Windows resolution bugs
 // that caused desktop reinstall loops:
 //   1. buildPathExtCandidates() — PATHEXT extensions must be tried BEFORE the
 //      empty extension, or an extensionless Git-Bash `ulnclaw` shim shadows
@@ -8,15 +8,15 @@
 //   2. chooseUpdaterArgs() — must distinguish a runnable updater from stale
 //      install provenance. The bootstrap marker can outlive the venv, and a
 //      partial venv cannot run the updater; those states require --repair.
-//   3. resolveVenvulnclawCommand() — must probe the venv python via
-//      canImportulnclawCli() before trusting it, or a broken venv gets
+//   3. resolveVenvUlnclawCommand() — must probe the venv python via
+//      canImportUlnclawCli() before trusting it, or a broken venv gets
 //      re-selected forever instead of falling through to bootstrap.
 
 import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { buildPathExtCandidates, chooseUpdaterArgs, resolveVenvulnclawCommand } from './windows-ulnclaw-path'
+import { buildPathExtCandidates, chooseUpdaterArgs, resolveVenvUlnclawCommand } from './windows-ulnclaw-path'
 
 test('buildPathExtCandidates: Windows tries PATHEXT extensions before the empty extension', () => {
   const extensions = buildPathExtCandidates('.COM;.EXE;.BAT;.CMD', true)
@@ -44,13 +44,13 @@ test('chooseUpdaterArgs preserves the target and requires a usable runtime, not 
   assert.deepEqual(chooseUpdaterArgs({ runtimeUsable: false }, 'release/1.2'), ['--repair', '--branch', 'release/1.2'])
 })
 
-function makeDeps(overrides: Partial<Parameters<typeof resolveVenvulnclawCommand>[2]> = {}) {
+function makeDeps(overrides: Partial<Parameters<typeof resolveVenvUlnclawCommand>[2]> = {}) {
   return {
     isWindows: true,
     isCommandScript: () => false,
     fileExists: () => true,
     directoryExists: () => false,
-    canImportulnclawCli: async () => true,
+    canImportUlnclawCli: async () => true,
     getVenvPython: (venvRoot: string) => `${venvRoot}/Scripts/python.exe`,
     buildDesktopBackendEnv: () => ({ FAKE_ENV: '1' }),
     resolvePath: (...segments: string[]) => segments.join('/').replace(/\/+/g, '/'),
@@ -61,41 +61,41 @@ function makeDeps(overrides: Partial<Parameters<typeof resolveVenvulnclawCommand
   }
 }
 
-test('resolveVenvulnclawCommand: returns null off Windows', async () => {
+test('resolveVenvUlnclawCommand: returns null off Windows', async () => {
   const deps = makeDeps({ isWindows: false })
 
-  assert.equal(await resolveVenvulnclawCommand('/root/venv/Scripts/ulnclaw.exe', [], deps), null)
+  assert.equal(await resolveVenvUlnclawCommand('/root/venv/Scripts/ulnclaw.exe', [], deps), null)
 })
 
-test('resolveVenvulnclawCommand: returns null for a .cmd/.bat script command', async () => {
+test('resolveVenvUlnclawCommand: returns null for a .cmd/.bat script command', async () => {
   const deps = makeDeps({ isCommandScript: () => true })
 
-  assert.equal(await resolveVenvulnclawCommand('/root/venv/Scripts/ulnclaw.cmd', [], deps), null)
+  assert.equal(await resolveVenvUlnclawCommand('/root/venv/Scripts/ulnclaw.cmd', [], deps), null)
 })
 
-test('resolveVenvulnclawCommand: returns null when the basename is not ulnclaw/ulnclaw.exe', async () => {
+test('resolveVenvUlnclawCommand: returns null when the basename is not ulnclaw/ulnclaw.exe', async () => {
   const deps = makeDeps()
 
-  assert.equal(await resolveVenvulnclawCommand('/root/venv/Scripts/python.exe', [], deps), null)
+  assert.equal(await resolveVenvUlnclawCommand('/root/venv/Scripts/python.exe', [], deps), null)
 })
 
-test('resolveVenvulnclawCommand: returns null when the parent dir is not Scripts', async () => {
+test('resolveVenvUlnclawCommand: returns null when the parent dir is not Scripts', async () => {
   const deps = makeDeps()
 
-  assert.equal(await resolveVenvulnclawCommand('/root/venv/bin/ulnclaw.exe', [], deps), null)
+  assert.equal(await resolveVenvUlnclawCommand('/root/venv/bin/ulnclaw.exe', [], deps), null)
 })
 
-test('resolveVenvulnclawCommand: returns null when the venv python does not exist on disk', async () => {
+test('resolveVenvUlnclawCommand: returns null when the venv python does not exist on disk', async () => {
   const deps = makeDeps({ fileExists: () => false })
 
-  assert.equal(await resolveVenvulnclawCommand('/root/venv/Scripts/ulnclaw.exe', [], deps), null)
+  assert.equal(await resolveVenvUlnclawCommand('/root/venv/Scripts/ulnclaw.exe', [], deps), null)
 })
 
-test('resolveVenvulnclawCommand: probes the venv python before trusting it (returns null on failed probe)', async () => {
+test('resolveVenvUlnclawCommand: probes the venv python before trusting it (returns null on failed probe)', async () => {
   let probed = false
 
   const deps = makeDeps({
-    canImportulnclawCli: async (python: string) => {
+    canImportUlnclawCli: async (python: string) => {
       probed = true
       assert.equal(python, '/root/venv/Scripts/python.exe')
 
@@ -103,15 +103,15 @@ test('resolveVenvulnclawCommand: probes the venv python before trusting it (retu
     }
   })
 
-  const result = await resolveVenvulnclawCommand('/root/venv/Scripts/ulnclaw.exe', ['serve'], deps)
+  const result = await resolveVenvUlnclawCommand('/root/venv/Scripts/ulnclaw.exe', ['serve'], deps)
 
   assert.equal(probed, true, 'must probe the venv interpreter; a broken venv must not be re-selected forever')
   assert.equal(result, null, 'a failed probe must fall through (return null) so the resolver reaches bootstrap')
 })
 
-test('resolveVenvulnclawCommand: returns the resolved python backend descriptor when the probe passes', async () => {
+test('resolveVenvUlnclawCommand: returns the resolved python backend descriptor when the probe passes', async () => {
   const deps = makeDeps()
-  const result = await resolveVenvulnclawCommand('/root/venv/Scripts/ulnclaw.exe', ['serve', '--port', '0'], deps)
+  const result = await resolveVenvUlnclawCommand('/root/venv/Scripts/ulnclaw.exe', ['serve', '--port', '0'], deps)
 
   assert.ok(result, 'a passing probe must return a backend descriptor, not null')
   assert.equal(result.command, '/root/venv/Scripts/python.exe')
@@ -122,9 +122,9 @@ test('resolveVenvulnclawCommand: returns the resolved python backend descriptor 
   assert.deepEqual(result.env, { FAKE_ENV: '1' })
 })
 
-test('resolveVenvulnclawCommand: is case-insensitive on ulnclaw.exe and the Scripts dir name', async () => {
+test('resolveVenvUlnclawCommand: is case-insensitive on ulnclaw.exe and the Scripts dir name', async () => {
   const deps = makeDeps()
 
-  assert.ok(await resolveVenvulnclawCommand('/root/venv/Scripts/ULNCLAW.EXE', [], deps))
-  assert.ok(await resolveVenvulnclawCommand('/root/venv/SCRIPTS/ulnclaw.exe', [], deps))
+  assert.ok(await resolveVenvUlnclawCommand('/root/venv/Scripts/ULNCLAW.EXE', [], deps))
+  assert.ok(await resolveVenvUlnclawCommand('/root/venv/SCRIPTS/ulnclaw.exe', [], deps))
 })

@@ -16,7 +16,7 @@ interface SshRouteConfig {
   keyPath?: string
   mode: 'ssh'
   port?: number
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
   user?: string
 }

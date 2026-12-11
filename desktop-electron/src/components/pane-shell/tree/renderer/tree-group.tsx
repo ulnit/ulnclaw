@@ -49,7 +49,7 @@ import { closeAllOpenSessionTiles, setZoneParkedTiles } from '@/store/session-st
 import { usePortalShell } from '@/store/shell-variant'
 
 import { $layoutEditMode, $layoutEditRevealsHidden } from '../../edit-mode'
-import { useWindowControlsOverlap } from '../../geometry'
+import { useWindowControlsOverlap, windowControlsDragOverlap } from '../../geometry'
 import { emptyPaneLifecycleState, reconcilePaneLifecycle } from '../../pane-lifecycle'
 import {
   hiddenPaneProps,
@@ -466,6 +466,12 @@ function computeTopHeaderHeight(opts: {
   return opts.titlebarHeight + (opts.tabsBelowControls && opts.headerVisible ? opts.tabStripHeight : 0)
 }
 
+/** The top zone header's height: the redesign's chat-bar token (rem, so it scales with the root
+ *  font like the caption cluster it hosts), classic's px band. */
+function topHeaderHeightCss(portal: boolean, topHeaderHeight: number): number | string {
+  return portal ? 'var(--portal-chat-bar-height)' : topHeaderHeight
+}
+
 /** The redesign's zone header is its window-drag band; classic's band is only
  *  the tab strip plus the trailing handle, so its header must not claim a
  *  region. styles.css carves the controls of a marked header out. */
@@ -541,7 +547,6 @@ function ClassicTitlebarTrailing({
     </>
   )
 }
-
 function orderPinnedFirst(shown: string[], pinFirstPaneId?: string): string[] {
   return pinFirstPaneId && shown.includes(pinFirstPaneId)
     ? [pinFirstPaneId, ...shown.filter(id => id !== pinFirstPaneId)]
@@ -593,7 +598,6 @@ function zoneMenuHit(target: EventTarget, zone: HTMLElement | null): ZoneMenuHit
 function canShowNewTab(newTab: unknown, hideNewTab?: boolean): boolean {
   return Boolean(newTab) && !hideNewTab
 }
-
 function beginOrTapTabDrag(params: {
   chrome: ReturnType<typeof paneChrome>
   e: ReactPointerEvent<HTMLDivElement>
@@ -615,6 +619,19 @@ function beginOrTapTabDrag(params: {
   if (!chrome.tabDrag?.(e, onTap)) {
     startPaneDrag(paneId, e, onTap, strip ? { groupId, strip } : undefined, title)
   }
+}
+
+function WindowControlsDragSpacer({ overlap }: { overlap: ReturnType<typeof useWindowControlsOverlap> }) {
+  const drag = windowControlsDragOverlap(overlap)
+
+  return drag ? (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute z-10 [-webkit-app-region:drag]"
+      data-window-controls-drag=""
+      style={{ height: drag.height, left: drag.x, top: drag.y, width: drag.width }}
+    />
+  ) : null
 }
 
 export function TreeGroup({
@@ -651,7 +668,6 @@ export function TreeGroup({
   // THAT chip's rows rather than the previous target's.
   const menuHitRef = useRef<ZoneMenuHit>({ stripGap: false })
   const [, setMenuHit] = useState(menuHitRef.current)
-
   const noteMenuHit = (target: EventTarget) => {
     const hit = zoneMenuHit(target, ref.current)
 
@@ -660,7 +676,6 @@ export function TreeGroup({
       setMenuHit(hit)
     }
   }
-
   const panes = useContributions('panes')
   const stableHosts = useStablePaneHosts()
   // Coarse drag flag only (set once at drag start/end). The per-frame drop
@@ -783,10 +798,8 @@ export function TreeGroup({
   // Portal replaces chat-only tabs with conversation chrome. Other zones
   // retain the shared strip resolver and their persisted visibility choices.
   const zoneHeader = useZoneHeader(node, { active: activeId, isCollapsePane, paneFor, shown })
-
   const { conversationBar, conversationHeader, headerLeading, hideNewTab, pinFirstPaneId, stripTrailing, stripVisible } =
     zoneHeader
-
   const orderedShown = orderPinnedFirst(shown, pinFirstPaneId)
   // empty column, so the minimized form is a narrow vertical rail instead
   // (tabs reading top-to-bottom). In a column (stacked zones) the horizontal
@@ -899,13 +912,7 @@ export function TreeGroup({
       ref={ref}
       style={zoneFrameStyle({ portal, titlebarHeight, topEdge, verticalCollapse, wcOverlap })}
     >
-      {wcOverlap && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute z-10 [-webkit-app-region:drag]"
-          style={{ height: wcOverlap.height, left: wcOverlap.x, top: wcOverlap.y, width: wcOverlap.width }}
-        />
-      )}
+      <WindowControlsDragSpacer overlap={wcOverlap} />
 
       {/* Minimized in a ROW: a narrow vertical rail — same PaneTab shell as
           the horizontal strip, just `vertical`. Click a tab to restore +
@@ -951,7 +958,7 @@ export function TreeGroup({
           )}
           data-panel-header="" {...portalDragRegion(portal)}
           data-window-drag-handle={topEdge && portal ? '' : undefined}
-          style={topEdge ? { height: topHeaderHeight } : undefined}
+          style={topEdge ? { height: topHeaderHeightCss(portal, topHeaderHeight) } : undefined}
         >
           {topEdge && !portal && (
             <div aria-hidden="true" className="shrink-0" style={{ width: 'var(--panel-titlebar-left, 100%)' }} />

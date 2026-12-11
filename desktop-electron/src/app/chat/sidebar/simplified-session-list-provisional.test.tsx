@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { $apiRequestScope } from '@/api/client'
 import { StableNavigateProvider } from '@/app/stable-navigate'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
+import type { SessionInfo } from '@/ulnclaw'
 import { setInterfaceMode } from '@/store/interface-mode'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $activeSessionId, $freshDraftReady, $selectedStoredSessionId, $sessions } from '@/store/session'
 import { $sessionTiles, clearAllSessionStates } from '@/store/session-states'
 import { makeSessionInfo } from '@/test/session-info'
-import type { SessionInfo } from '@/ulnclaw'
 
 import { NEW_SESSION_DRAFT_ID } from './provisional-chats'
 import { type SessionListCap, SimplifiedSessionList } from './simplified-session-list'
@@ -81,7 +81,6 @@ describe('the provisional new-chat row', () => {
       provisional: true,
       title: 'Untitled chat'
     })
-
     const { container } = mount([provisional])
     const row = container.querySelector<HTMLElement>('.portal-session-row[data-provisional="true"]')
 
@@ -99,7 +98,6 @@ describe('the provisional new-chat row', () => {
       provisional: true,
       title: 'Untitled chat'
     })
-
     const { container, onResumeSession } = mount([provisional])
     const row = container.querySelector<HTMLElement>('.portal-session-row[data-provisional="true"]')!
 
@@ -119,14 +117,12 @@ describe('the provisional new-chat row', () => {
 
   it('selects the fresh main draft row when main has no session', () => {
     $freshDraftReady.set(true)
-
     const provisional = makeSessionInfo({
       id: NEW_SESSION_DRAFT_ID,
       profile: 'research',
       provisional: true,
       title: 'Untitled chat'
     })
-
     const { container } = mount([provisional])
     const row = container.querySelector<HTMLElement>('.portal-session-row[data-provisional="true"]')!
 
@@ -147,7 +143,6 @@ describe('the provisional new-chat row', () => {
       provisional: true,
       title: 'Untitled chat'
     })
-
     mount([provisional], vi.fn(), { cap: { limit: 0, onToggle: noop, showAll: false } })
 
     expect(screen.getByText('Untitled chat')).toBeTruthy()
@@ -160,14 +155,12 @@ describe('the provisional new-chat row', () => {
       provisional: true,
       title: 'Untitled chat'
     })
-
     const secondDraft = makeSessionInfo({
       id: 'draft-tab-2',
       profile: 'default',
       provisional: true,
       title: 'Untitled chat'
     })
-
     const stored = [0, 1, 2].map(index =>
       makeSessionInfo({
         connection_id: 'local',
@@ -194,7 +187,6 @@ describe('the provisional new-chat row', () => {
       provisional: true,
       title: 'Untitled chat'
     })
-
     const stored = [0, 1, 2, 3, 4].map(index =>
       makeSessionInfo({
         connection_id: 'local',
@@ -204,7 +196,6 @@ describe('the provisional new-chat row', () => {
         title: `Stored chat ${index}`
       })
     )
-
     const cap: SessionListCap = { limit: 3, onToggle: noop, showAll: false }
     const view = mount([draft, ...stored], vi.fn(), { activeSessionId: 'stored-3', cap })
 
@@ -247,14 +238,12 @@ describe('the provisional new-chat row', () => {
   it('never lets a draft enter the persisted arrange order', () => {
     const first = makeSessionInfo({ id: 'real-1', last_active: 2, profile: 'research', title: 'First', started_at: 1 })
     const second = makeSessionInfo({ id: 'real-2', last_active: 1, profile: 'research', title: 'Second', started_at: 1 })
-
     const provisional = makeSessionInfo({
       id: NEW_SESSION_DRAFT_ID,
       profile: 'research',
       provisional: true,
       title: 'Untitled chat'
     })
-
     const onReorder = vi.fn()
 
     mount([first, second, provisional], vi.fn(), { onReorder })
@@ -271,7 +260,6 @@ describe('the provisional new-chat row', () => {
 describe('the provisional row reads as muted, not brighter than a chat', () => {
   it('wears the resting chat ink in italics under the agent list, and brightens on interaction', () => {
     const css = readFileSync('src/app/chat/sidebar/portal/portal-sidebar.css', 'utf8')
-
     const block = css.slice(
       css.indexOf(".portal-agent-sessions .portal-session-row[data-provisional='true'] {"),
       css.indexOf('}', css.indexOf(".portal-agent-sessions .portal-session-row[data-provisional='true'] {"))

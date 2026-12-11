@@ -30,7 +30,7 @@ function config(overrides: Partial<DesktopConnectionConfig> = {}): DesktopConnec
     sshUser: '',
     sshPort: null,
     sshKeyPath: '',
-    sshRemoteulnclawPath: '',
+    sshRemoteUlnclawPath: '',
     sshRemoteProfile: '',
     ...overrides
   }

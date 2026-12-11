@@ -11,7 +11,7 @@ import { $diskPluginsScanPending } from '@/contrib/runtime-loader'
 import { sessionWindowKey } from '@/lib/browser-window'
 import { resolveDeepLinkAction } from '@/lib/deeplink-routes'
 import { storedSessionIdForNotification } from '@/lib/session-ids'
-import { pathFromulnclawDeepLink, resolveulnclawOpenPath } from '@/lib/ulnclaw-open-target'
+import { pathFromUlnclawDeepLink, resolveUlnclawOpenPath } from '@/lib/ulnclaw-open-target'
 import { announceNewSessionDraftKey } from '@/store/composer'
 import { recordAction } from '@/store/desktop-metrics'
 import { $fleetRoster } from '@/store/fleet-roster'
@@ -738,7 +738,7 @@ export function useDesktopIntegrations({
         // Defense-in-depth: re-resolve at the IPC boundary rather than trusting
         // the pre-IPC validation — any future ulnclawDesktop.notify caller gets
         // funneled through the same resolver.
-        const path = resolveulnclawOpenPath(payload.activate)
+        const path = resolveUlnclawOpenPath(payload.activate)
 
         if (path) {
           navigate(path)
@@ -840,7 +840,7 @@ export function useDesktopIntegrations({
       // Not a core action — treat as a plugin-scoped or open/ navigation deep
       // link (ulnclaw://index-network/intent/1, ulnclaw://open/…). The resolver
       // rejects reserved kinds and unsafe paths.
-      const path = pathFromulnclawDeepLink(payload.kind, payload.name || '', payload.params || {})
+      const path = pathFromUlnclawDeepLink(payload.kind, payload.name || '', payload.params || {})
 
       if (path) {
         navigate(path)

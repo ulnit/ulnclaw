@@ -8,7 +8,7 @@
 import { ulnclawApiAs } from '@/api/client'
 import type { DesktopCloudAgent, DesktopCloudDiscoverResult, DesktopCloudStatus } from '@/global'
 import { runBackup, type TransferEndpoint, type TransferRequestFn } from '@/lib/agent-transfer'
-import { servedByulnclawCloud } from '@/lib/ulnclaw-cloud-host'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 
 export const PORTAL_AGENTS_URL = 'https://portal.nousresearch.com/agents'
 
@@ -33,7 +33,7 @@ function bridge() {
 
 /** Transfer is offered everywhere except a Webapp ulnclaw Cloud itself serves: that tab IS a cloud
  *  agent. */
-export const transferAvailable = (): boolean => !servedByulnclawCloud()
+export const transferAvailable = (): boolean => !servedByUlnclawCloud()
 
 /** `ulnclaw backup` of the whole ulnclaw home on `owner`, then a save of the archive. */
 export async function backup(owner: TransferEndpoint, onLine?: (line: string) => void): Promise<BackupResult> {

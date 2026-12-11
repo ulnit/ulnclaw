@@ -44,7 +44,7 @@ export interface EditorState {
   label: string
   host: string
   keyPath: string
-  remoteulnclawPath: string
+  remoteUlnclawPath: string
   // ssh remote profile, hydrated on edit so the duplicate key matches the
   // main-process one (user@host:port + profile); the editor doesn't expose it.
   remoteProfile: string
@@ -68,7 +68,7 @@ function editorFromConnection(conn: DesktopRegistryConnection): EditorState {
     // would silently resurrect the old values.
     host: conn.host ? `${conn.user ? `${conn.user}@` : ''}${conn.host}${conn.port ? `:${conn.port}` : ''}` : '',
     keyPath: conn.keyPath || '',
-    remoteulnclawPath: conn.remoteulnclawPath || '',
+    remoteUlnclawPath: conn.remoteUlnclawPath || '',
     remoteProfile: conn.remoteProfile || '',
     headers: (conn.headerNames || []).map(name => ({ name, stored: true, value: '' }))
   }
@@ -81,7 +81,7 @@ function emptyEditor(kind: DesktopConnectionKind): EditorState {
     label: '',
     host: '',
     keyPath: '',
-    remoteulnclawPath: '',
+    remoteUlnclawPath: '',
     remoteProfile: '',
     headers: []
   }
@@ -426,7 +426,7 @@ export function ConnectionsRegistrySection({
           // of truth — never send separate user/port (see editorFromConnection).
           payload.host = editor.host
           payload.keyPath = editor.keyPath || undefined
-          payload.remoteulnclawPath = editor.remoteulnclawPath.trim()
+          payload.remoteUlnclawPath = editor.remoteUlnclawPath.trim()
         }
 
         const result = await bridge.save(payload)

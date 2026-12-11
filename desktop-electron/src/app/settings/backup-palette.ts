@@ -1,6 +1,6 @@
 import type { Translations } from '@/i18n'
 import { Archive, CloudUpload, type IconComponent } from '@/lib/icons'
-import { servedByulnclawCloud } from '@/lib/ulnclaw-cloud-host'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 
 export const BACKUP_SETTINGS_HREF = '/settings?tab=backup'
 
@@ -34,7 +34,7 @@ export function backupPaletteEntries(t: Translations): BackupPaletteEntry[] {
       keywords: ['backup', 'export', 'archive', 'save', 'download', 'settings'],
       label: copy.backupCommand
     },
-    ...(servedByulnclawCloud()
+    ...(servedByUlnclawCloud()
       ? []
       : [
           {

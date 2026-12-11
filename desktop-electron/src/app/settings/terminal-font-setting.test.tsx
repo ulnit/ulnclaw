@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/ulnclaw', () => ({
-  saveulnclawConfig: (config: Record<string, unknown>) => mocks.save(config)
+  saveUlnclawConfig: (config: Record<string, unknown>) => mocks.save(config)
 }))
 
 vi.mock('@/i18n', () => ({
@@ -41,7 +41,7 @@ vi.mock('@/store/notifications', () => ({
 }))
 
 vi.mock('../hooks/use-config-record', () => ({
-  setulnclawConfigCache: (config: Record<string, unknown>) => mocks.cache(config),
+  setUlnclawConfigCache: (config: Record<string, unknown>) => mocks.cache(config),
   useUlnclawConfigRecord: () => ({ data: mocks.loadedConfig, dataUpdatedAt: mocks.configUpdatedAt })
 }))
 

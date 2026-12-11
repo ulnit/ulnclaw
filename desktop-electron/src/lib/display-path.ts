@@ -144,7 +144,7 @@ export function displayPath(raw: null | string | undefined, options: DisplayPath
  * another machine, so its home is read from its own paths rather than this machine's. A custom
  * `ULNCLAW_HOME` elsewhere gives null and `displayPath` falls back to its heuristic.
  */
-export function homeOfulnclawProfile(raw: null | string | undefined): null | string {
+export function homeOfUlnclawProfile(raw: null | string | undefined): null | string {
   const match = normalizeDisplayPath(raw || '').match(/^(.+)\/\.ulnclaw(?:\/profiles\/[^/]+)?$/)
 
   return match ? match[1]! : null
@@ -152,7 +152,7 @@ export function homeOfulnclawProfile(raw: null | string | undefined): null | str
 
 /** A profile folder for display: `~/.ulnclaw`, `~/.ulnclaw/profiles/ops` on the machine that owns it. */
 export function displayProfilePath(raw: null | string | undefined): string {
-  return displayPath(raw, { home: homeOfulnclawProfile(raw) })
+  return displayPath(raw, { home: homeOfUlnclawProfile(raw) })
 }
 
 /** Last path segment for compact labels (statusbar leaf, settings rows). */

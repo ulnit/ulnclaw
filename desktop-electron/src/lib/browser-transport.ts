@@ -1,4 +1,4 @@
-import { BROWSER_NATIVE_DIAL, buildulnclawWebSocketUrl, cloudSignInIpcFacts, normalizeBasePath } from '@ulnclaw/shared'
+import { BROWSER_NATIVE_DIAL, buildUlnclawWebSocketUrl, cloudSignInIpcFacts, normalizeBasePath } from '@ulnclaw/shared'
 
 import { cloudMachinesCopy } from '@/app/settings/cloud-machines-copy'
 import type { ulnclawApiRequest } from '@/global'
@@ -290,7 +290,7 @@ export function websocketUrl(
   credential: { ticket?: string },
   profile?: null | string
 ): string {
-  return buildulnclawWebSocketUrl({
+  return buildUlnclawWebSocketUrl({
     authParam: credential.ticket ? ['ticket', credential.ticket] : undefined,
     basePath,
     params: profile ? { profile } : undefined,

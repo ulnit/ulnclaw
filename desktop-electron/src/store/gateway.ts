@@ -14,6 +14,7 @@ import { batch } from 'nanostores'
 import { canonicalOwnerProfile } from '@/api/canonical-protocol'
 import { setConnectionAnswering } from '@/api/client'
 import type { ulnclawConnection } from '@/global'
+import { ulnclawGateway } from '@/ulnclaw'
 import { translateNow } from '@/i18n'
 import { isMissingRpcMethod } from '@/lib/gateway-rpc'
 import { traceIdentityChange } from '@/lib/identity-trace'
@@ -68,7 +69,6 @@ import { markNativeNotifyBaseline } from '@/store/notify-baseline'
 import { refreshServedAgent } from '@/store/served-agent-refresh'
 import { setConnection, setGatewayState } from '@/store/session'
 import { stampSecondaryProfileOwner } from '@/store/session-event-provenance'
-import { ulnclawGateway } from '@/ulnclaw'
 export { useGatewayActivationEpoch } from '@/store/gateway-activation-epoch'
 
 // ── Multi-profile gateway routing ──────────────────────────────────────────
@@ -656,7 +656,6 @@ async function openSecondary(entry: Secondary, wake = false): Promise<void> {
       publishActiveConnection(conn)
     }
   })()
-
   const pending = wakingDial(entry, wake, dial)
 
   entry.connectPromise = pending
@@ -871,7 +870,6 @@ function createSecondary(profile: string, connectionId: null | string = null): S
     if (event.type === 'gateway.ready') {
       recordSecondaryWire(connectionId, entry.connection, gateway.sessionWire)
     }
-
     const scopedEvent = stampSecondaryProfileOwner(
       { ...event, ...(connectionId ? { connectionId } : {}) },
       canonicalOwnerProfile(event) ?? profile

@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n'
 import { claimPreviewSigninsSync, syncPreviewSignins } from '@/lib/preview-signins'
 import { realProfileUnavailableText } from '@/lib/real-profile-unavailable'
 import { notify, notifyError } from '@/store/notifications'
-import { type ProfileScope, saveulnclawConfigRecord } from '@/ulnclaw'
+import { type ProfileScope, saveUlnclawConfigRecord } from '@/ulnclaw'
 
 import { ulnclawConfigCacheWriter, useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useHostSupport } from '../hooks/use-host-support'
@@ -107,7 +107,7 @@ export function BrowserRealProfilePanel({ profile }: BrowserRealProfilePanelProp
       try {
         // Sparse patch: PUT /api/config deep-merges, and echoing the cached
         // snapshot would overwrite keys other surfaces changed since it loaded.
-        await saveulnclawConfigRecord({ browser: { use_real_profile: on } }, writeScope ?? profile)
+        await saveUlnclawConfigRecord({ browser: { use_real_profile: on } }, writeScope ?? profile)
 
         notify({
           kind: 'info',

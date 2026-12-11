@@ -81,7 +81,7 @@ function mount(snapshot: SessionResumeResult) {
       ...cache,
       queryClient,
       hydrateFromStoredSession: noop,
-      refreshulnclawConfig: noop,
+      refreshUlnclawConfig: noop,
       refreshSessions: noop
     })
 

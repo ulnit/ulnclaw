@@ -36,7 +36,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
-import { platformDefaultulnclawHome } from './data-paths'
+import { platformDefaultUlnclawHome } from './data-paths'
 import { type ControlMasterHolders, sharedControlMasterHolders } from './ssh-control-master-holders'
 import { createChildLineStream, type RemoteLineStream } from './ssh-line-channel'
 
@@ -237,7 +237,7 @@ function defaultControlDir(): string {
     return path.join(os.tmpdir(), 'ulnclaw-desktop-ssh')
   }
 
-  const homeDir = path.join(platformDefaultulnclawHome(os.homedir()), 'desktop-ssh')
+  const homeDir = path.join(platformDefaultUlnclawHome(os.homedir()), 'desktop-ssh')
 
   // Include the filename and OpenSSH's temporary-listener suffix in the byte budget.
   return Buffer.byteLength(path.join(homeDir, '0123456789abcdef.sock.0123456789abcdef')) <= 104

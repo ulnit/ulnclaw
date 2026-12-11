@@ -18,14 +18,14 @@ const config = { model_context_length: 0, delegation: { max_iterations: 50 } }
 vi.mock('@/ulnclaw', async () => ({
   ...(await vi.importActual<typeof ConfigApi>('@/api/config')),
   profileScopeKey: (scope?: unknown) => (typeof scope === 'string' && scope.trim()) || 'default',
-  getulnclawConfigRecord: async () => structuredClone(config),
-  getulnclawConfigSchema: async () => ({
+  getUlnclawConfigRecord: async () => structuredClone(config),
+  getUlnclawConfigSchema: async () => ({
     fields: {
       model_context_length: { type: 'number', description: 'Context window' },
       'delegation.max_iterations': { type: 'number', description: 'Max iterations' }
     }
   }),
-  saveulnclawConfig: async () => ({ ok: true }),
+  saveUlnclawConfig: async () => ({ ok: true }),
   getElevenLabsVoices: async () => ({ available: false }),
   setApiRequestProfile: () => {}
 }))

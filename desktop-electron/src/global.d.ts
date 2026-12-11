@@ -143,8 +143,9 @@ declare global {
       // reply). Resolves true for the first window to claim a key, false for
       // peers — so N open windows don't all fire the same cue.
       claimAmbientCue: (key: string) => Promise<boolean>
-      // Renderer-drawn min/max/close for WSLg (`custom` true there only), sent
-      // over ulnclaw:window-control; Electron/OS chrome owns them elsewhere.
+      // Renderer-drawn min/max/close (Windows, Linux and WSLg; `custom` is true there and
+      // false on macOS, which keeps its native traffic lights), sent over
+      // ulnclaw:window-control.
       windowControls: {
         custom: boolean
         minimize: () => void
@@ -998,7 +999,7 @@ export interface DesktopVersionInfo {
 }
 
 /** Where an external build's backend came from. Mirrors the resolution ladder
- *  in `resolveulnclawBackend()`: `git` / `source` / sealed stewards are the
+ *  in `resolveUlnclawBackend()`: `git` / `source` / sealed stewards are the
  *  Python install methods from `installation.tree.install_method()`; the
  *  Electron-only rungs (`ulnclaw-root`, `path`, `system-python`, `bootstrap`)
  *  are resolution facts the backend cannot see. Each variant carries the
@@ -1226,7 +1227,9 @@ export interface ulnclawConnection {
   remoteHost?: string
   remoteIdentity?: string
   remoteKind?: 'cloud' | 'ssh' | 'url'
-  remoteulnclawVersion?: string
+  remoteUlnclawVersion?: string
+  // An SSH connection's configured destination; `port` is absent for 22.
+  ssh?: { port?: null | number }
   nativeChrome?: { start: number; top: number; end: number }
   nativeOverlayWidth: number
   source?: 'env' | 'local' | 'settings'
@@ -1329,7 +1332,7 @@ export interface DesktopConnectionConfig {
   sshUser: string
   sshPort: number | null
   sshKeyPath: string
-  sshRemoteulnclawPath: string
+  sshRemoteUlnclawPath: string
   sshRemoteProfile: string
   // Per-profile scope only: the plugin that runs this profile's backend, or null.
   launcher?: null | { plugin: string }
@@ -1376,7 +1379,7 @@ export interface DesktopConnectionConfigInput {
   sshUser?: string
   sshPort?: number | null
   sshKeyPath?: string
-  sshRemoteulnclawPath?: string
+  sshRemoteUlnclawPath?: string
   sshRemoteProfile?: string
   // For a URL-remote/cloud per-profile override: the profile name on the remote
   // host when it differs from this Desktop routing label.
@@ -1401,8 +1404,8 @@ export interface DesktopConnectionTestResult {
     | null
   error?: string | null
   host?: string
-  remoteulnclawPath?: string
-  remoteulnclawVersion?: string
+  remoteUlnclawPath?: string
+  remoteUlnclawVersion?: string
   remotePlatform?: string
 }
 
@@ -1424,7 +1427,7 @@ export interface DesktopRegistryConnection {
   user?: string
   port?: number
   keyPath?: string
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
   tokenSet: boolean
   tokenPreview: null | string
@@ -1481,7 +1484,7 @@ export interface DesktopRegistryConnectionInput {
   user?: string
   port?: null | number
   keyPath?: string
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
 }
 

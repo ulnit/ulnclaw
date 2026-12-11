@@ -1,5 +1,6 @@
 import { resolveSessionRpcOwner } from '@/app/contrib/wiring-routing'
 import { textWithoutReferenceLines } from '@/components/assistant-ui/reference-kinds'
+import { getSession } from '@/ulnclaw'
 import { concatPartsByToolCall, keepWaitingToolCallsRunning, spliceOlderPreservedRows } from '@/lib/chat-messages'
 import {
   assistantTextPart,
@@ -55,7 +56,6 @@ import {
 } from '@/store/session-removal'
 import type { SessionProfileRoute } from '@/store/session-request-router'
 import { $sessionStates, runtimeSessionOwner, sessionTileOwnerRoute } from '@/store/session-states'
-import { getSession } from '@/ulnclaw'
 
 // Re-exported for the many session-actions/tile call sites that already import
 // it from here; the canonical definition lives in @/store/session.
@@ -71,6 +71,7 @@ import { fenceRuntimeSnapshotPatch, sessionInfoStatePatch } from '../use-message
 import {
   committedReplyCovers,
   isStrictAnswerTextExtension,
+  lastFoldedResponseText,
   livePlaceOnCommittedPage,
   replyAfterLastTool
 } from './committed-reply'
@@ -488,27 +489,6 @@ const settledReplyOverEmptyShell = (local: ChatMessage, authoritative: ChatMessa
 const withAuthoritativeTurnState = (local: ChatMessage, authoritative: ChatMessage): ChatMessage =>
   carryRowIdentity({ ...local, pending: authoritative.pending === true }, authoritative)
 
-/** Text of the response that follows a folded tool round, not the commentary before it. */
-function lastFoldedResponseText(message: ChatMessage): string {
-  let afterTool = false
-  let text = ''
-
-  for (const part of message.parts) {
-    if (part.type === 'tool-call') {
-      afterTool = true
-      text = ''
-
-      continue
-    }
-
-    if (afterTool && part.type === 'text') {
-      text = textWithoutReferenceLines(part.text).trim()
-    }
-  }
-
-  return afterTool ? text : ''
-}
-
 const toolCallIdsOf = (message: ChatMessage) =>
   message.parts.flatMap(part => (part.type === 'tool-call' ? [part.toolCallId] : []))
 
@@ -579,12 +559,18 @@ const foldCarriesText = (fold: ChatMessage, text: string) =>
  * segment, #119540) or as the final answer, equal or extended (#118670). This
  * holds with a partial or missing completion receipt, where full-bubble
  * equality sees neither.
+ *
+ * A still-streaming bubble with tool calls is that occurrence only through its
+ * answer after the tools: a fold that committed that response (equal or
+ * extended) proves the tools before it finished. A reconnect resume can land
+ * the committed reply ahead of the turn's `message.complete`, and keeping the
+ * live bubble then drew the answer twice until the next refresh.
  */
 function durableFoldCoversLiveResponse(folds: ChatMessage[], live: ChatMessage): boolean {
   const liveToolIds = toolCallIdsOf(live)
   const sealed = live.pending !== true || live.interim === true
 
-  if (!folds.length || (liveToolIds.length && (!sealed || liveToolIds.some(id => !id)))) {
+  if (!folds.length || liveToolIds.some(id => !id)) {
     return false
   }
 
@@ -1626,7 +1612,6 @@ export function upsertOptimisticSession(
   owner?: null | SessionProfileRoute, forkMessageCount?: number
 ) {
   const session = buildOptimisticSession(created, id, title, preview, parentSessionId, lastActive, owner, forkMessageCount)
-
   if (owner) {
     setSessionOwnerHint(id, owner)
   }

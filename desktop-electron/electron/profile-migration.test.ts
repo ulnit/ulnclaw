@@ -146,7 +146,7 @@ function baseDeps(overrides: Record<string, unknown> = {}) {
     readFileSync: fs.readFileSync,
     statSync: fs.statSync,
     readdirSync: fs.readdirSync,
-    isulnclawProcess: () => true,
+    isUlnclawProcess: () => true,
     now: () => NOW,
     writeJson: () => {},
     isValidProfileName,
@@ -210,7 +210,7 @@ test('findRunningGatewayProfiles returns [] when no pid files exist', () => {
   assert.deepEqual(
     findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['coder'], {
       ...fs,
-      isulnclawProcess: () => true
+      isUlnclawProcess: () => true
     }),
     []
   )
@@ -226,7 +226,7 @@ test('findRunningGatewayProfiles drops stale (non-ulnclaw) recycled PIDs', () =>
 
   const deps = {
     ...fs,
-    isulnclawProcess: (pid: number) => pid === 1234
+    isUlnclawProcess: (pid: number) => pid === 1234
   }
 
   assert.deepEqual(findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['coder', 'writer'], deps), ['coder'])
@@ -240,7 +240,7 @@ test('findRunningGatewayProfiles tolerates malformed pid files', () => {
   assert.deepEqual(
     findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['coder'], {
       ...fs,
-      isulnclawProcess: () => true
+      isUlnclawProcess: () => true
     }),
     []
   )
@@ -256,7 +256,7 @@ test('findRunningGatewayProfiles drops non-integer and non-positive PIDs', () =>
   assert.deepEqual(
     findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['coder', 'writer', 'extra'], {
       ...fs,
-      isulnclawProcess: () => true
+      isUlnclawProcess: () => true
     }),
     []
   )
@@ -268,7 +268,7 @@ test('findRunningGatewayProfiles preserves order of allProfiles', () => {
     '/home/u/.ulnclaw/profiles/writer/gateway.pid': { content: '{"pid":2}' }
   })
 
-  const deps = { ...fs, isulnclawProcess: () => true }
+  const deps = { ...fs, isUlnclawProcess: () => true }
   assert.deepEqual(findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['coder', 'writer'], deps), [
     'coder',
     'writer'
@@ -513,7 +513,7 @@ test('migrateActiveProfileIfMissing prefers a single running gateway over heuris
 
   const deps = baseDeps({
     ...fs,
-    isulnclawProcess: (pid: number) => pid === 42,
+    isUlnclawProcess: (pid: number) => pid === 42,
     writeJson: (_p: string, payload: unknown) => {
       written = payload
     }
@@ -562,7 +562,7 @@ test('findRunningGatewayProfiles sees default gateway.pid at ulnclawHome', () =>
     findRunningGatewayProfiles('/home/u/.ulnclaw/profiles', ['default', 'coder'], {
       ...fs,
       ulnclawHome: '/home/u/.ulnclaw',
-      isulnclawProcess: pid => pid === 99
+      isUlnclawProcess: pid => pid === 99
     }),
     ['default']
   )
@@ -621,7 +621,7 @@ test('migrateActiveProfileIfMissing does not pin default when only default gatew
 
   const deps = baseDeps({
     ...fs,
-    isulnclawProcess: (pid: number) => pid === 7,
+    isUlnclawProcess: (pid: number) => pid === 7,
     writeJson: (_p: string, payload: unknown) => {
       written = payload
     }

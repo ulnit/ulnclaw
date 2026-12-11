@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { notifyError } from '@/store/notifications'
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
-import { getulnclawConfigRecord, peekConfigReadOrigin, retainConfigReadOrigin, saveulnclawConfig } from '@/ulnclaw'
+import { getUlnclawConfigRecord, peekConfigReadOrigin, retainConfigReadOrigin, saveUlnclawConfig } from '@/ulnclaw'
 
 const DEFAULT_AUTO_ARCHIVE_DAYS = 3
 
@@ -37,7 +37,7 @@ export function useAutoArchiveConfig(failedMessage: string): AutoArchiveConfig |
 
     let alive = true
 
-    void getulnclawConfigRecord()
+    void getUlnclawConfigRecord()
       .then(record => {
         if (!alive) {
           return
@@ -82,7 +82,7 @@ export function useAutoArchiveConfig(failedMessage: string): AutoArchiveConfig |
 
       // Sparse patch: PUT /api/config deep-merges, and echoing the cached
       // snapshot would overwrite keys other surfaces changed since it loaded.
-      saveulnclawConfig({ sessions: { auto_archive: autoArchive, auto_archive_days: archiveDays } }, writeScope).catch(
+      saveUlnclawConfig({ sessions: { auto_archive: autoArchive, auto_archive_days: archiveDays } }, writeScope).catch(
         err => notifyError(err, failedMessage)
       )
     },

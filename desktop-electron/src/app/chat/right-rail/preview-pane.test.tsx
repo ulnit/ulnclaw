@@ -1119,11 +1119,11 @@ describe('PreviewPane guest external handoff', () => {
   // #112941: a guest page's `_blank` anchor (Streamlit's "Ask Google" button)
   // reaches the OS browser only through the audited `ulnclaw:openExternal` IPC.
   const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-  const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+  const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
   afterEach(() => {
-    if (initialulnclawDesktop) {
-      desktopWindow.ulnclawDesktop = initialulnclawDesktop
+    if (initialUlnclawDesktop) {
+      desktopWindow.ulnclawDesktop = initialUlnclawDesktop
     } else {
       delete desktopWindow.ulnclawDesktop
     }
@@ -1179,7 +1179,7 @@ describe('PreviewPane guest external handoff', () => {
 
 describe('PreviewPane off-screen guest', () => {
   const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-  const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+  const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
   const target = {
     kind: 'url',
@@ -1191,8 +1191,8 @@ describe('PreviewPane off-screen guest', () => {
   afterEach(() => {
     cleanup()
 
-    if (initialulnclawDesktop) {
-      desktopWindow.ulnclawDesktop = initialulnclawDesktop
+    if (initialUlnclawDesktop) {
+      desktopWindow.ulnclawDesktop = initialUlnclawDesktop
     } else {
       delete desktopWindow.ulnclawDesktop
     }

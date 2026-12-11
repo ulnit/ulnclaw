@@ -177,13 +177,13 @@ function ConnectionEditorForm({
           <ListRow
             action={
               <Input
-                onChange={e => onEditorChange({ ...editor, remoteulnclawPath: e.target.value })}
-                placeholder={t.settings.gateway.sshulnclawPathPlaceholder}
-                value={editor.remoteulnclawPath}
+                onChange={e => onEditorChange({ ...editor, remoteUlnclawPath: e.target.value })}
+                placeholder={t.settings.gateway.sshUlnclawPathPlaceholder}
+                value={editor.remoteUlnclawPath}
               />
             }
-            description={t.settings.gateway.sshulnclawPathDesc}
-            title={t.settings.gateway.sshulnclawPathTitle}
+            description={t.settings.gateway.sshUlnclawPathDesc}
+            title={t.settings.gateway.sshUlnclawPathTitle}
           />
         </>
       )}

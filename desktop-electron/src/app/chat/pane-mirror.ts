@@ -87,6 +87,10 @@ export interface PaneMirror<T> {
   retainLimit?: number
 }
 
+function sameDock(a: DockHint, b: DockHint) {
+  return a.before === b.before && a.pane === b.pane && a.pos === b.pos
+}
+
 /** Build a `watch*` fn: syncs once, then re-syncs on every source/also change.
  *  Module-level state lives in the returned closure, so call it once per app. */
 export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
@@ -94,7 +98,6 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
     string,
     { collapsible?: boolean; dispose: () => void; dock: DockHint; title: string; width?: string }
   >()
-
   // Retained tiles, oldest first (Set order = the order they were parked).
   const parked = new Set<string>()
 
@@ -149,12 +152,19 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         unparked = true
       }
 
-      // register() replaces same-id in place — safe for live title refreshes.
-      if (current && current.title === title && current.width === width && current.collapsible === collapsible) {
+      const dock = dockFor(tile)
+
+      // register() replaces same-id in place — safe for live title refreshes. A tile moved to
+      // another edge re-registers too: its dock hint is where a layout reset re-docks it.
+      if (
+        current &&
+        current.title === title &&
+        current.width === width &&
+        current.collapsible === collapsible &&
+        sameDock(current.dock, dock)
+      ) {
         continue
       }
-
-      const dock = dockFor(tile)
 
       const disposeRegistration = registry.register({
         id: paneId(key),

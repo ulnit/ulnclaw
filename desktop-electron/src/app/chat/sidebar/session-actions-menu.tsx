@@ -25,6 +25,7 @@ import { ColorSwatches } from '@/components/ui/color-swatches'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { renameSession } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { ArchiveOff } from '@/lib/icons'
@@ -52,6 +53,7 @@ import {
   portalSessionRowFor,
   restorePortalSessionMembershipSynced
 } from '@/store/portal-projects-sync'
+import { normalizeProfileKey } from '@/store/profile'
 import {
   $projectTree,
   applyRenamedSessionTitle,
@@ -80,7 +82,6 @@ import { ackStoredSessionId } from '@/store/session-unread'
 import { $sessionListSpansProfiles } from '@/store/shell-policy'
 import { usePortalShell } from '@/store/shell-variant'
 import { canOpenSessionInTerminal, canOpenSessionWindow, openSessionInTerminal } from '@/store/windows'
-import { renameSession } from '@/ulnclaw'
 
 import type { SessionTitleResponse } from '../../types'
 
@@ -146,29 +147,29 @@ export async function renameSessionPreferringRpc(
   // falls through to the active gateway profile instead of the owning bot
   // profile (#126732). Resolve across every sidebar slice.
   const requestedProfile = (profile ?? '').trim()
-
   const matchedRow = ownerLookupSessionRows().find(
     s =>
       sessionMatchesStoredId(s, storedSessionId) &&
       (!requestedProfile || (s.profile || 'default') === requestedProfile)
   )
-
   const resolvedProfile = requestedProfile || matchedRow?.profile || undefined
   const resolvedOwner = ownerRoute ?? (matchedRow ? sessionOwnerRouteFromRow(matchedRow) : undefined)
 
   const scope = $apiRequestScope.get()
-  const ambientOwner = matchesAmbientSessionOwner(resolvedOwner, scope.profile)
+  const ambientOwner = matchesAmbientSessionOwner(resolvedOwner, scope.profile, resolvedProfile)
 
   const runtimeId = ambientOwner
     ? resolveRuntimeIdForStored(storedSessionId)
-    : $sessionTiles
-        .get()
-        .find(
-          tile =>
-            tile.storedSessionId === storedSessionId &&
-            tile.ownerRoute?.connectionId === resolvedOwner?.connectionId &&
-            tile.ownerRoute?.profile === resolvedOwner?.profile
-        )?.runtimeId
+    : resolvedOwner
+      ? $sessionTiles
+          .get()
+          .find(
+            tile =>
+              tile.storedSessionId === storedSessionId &&
+              tile.ownerRoute?.connectionId === resolvedOwner.connectionId &&
+              tile.ownerRoute?.profile === resolvedOwner.profile
+          )?.runtimeId
+      : undefined
 
   const gateway = activeGateway()
 
@@ -326,7 +327,6 @@ function PortalMoveToProjectItems({
   const liveRows = useStore($sessions)
   const hydratedRows = useStore($portalProjectSessions)
   const carried = useStore($portalCarriedSessions)
-
   const owner = {
     connectionId: ownerRoute?.connectionId ?? null,
     profile: ownerRoute?.targetProfile || ownerRoute?.profile || profile || 'default'
@@ -341,19 +341,16 @@ function PortalMoveToProjectItems({
   const entry = agentPortalProjectsFor(allProjects, owner)
   const backendSupportsProjectId = ownerSupportsProjectMembership(owner, session ? [session] : undefined, backendSupport)
   const optimistic = optimisticMap[portalOptimisticKey(owner, sessionId)]
-
   const sessionProbe = {
     cwd: session?.cwd,
     git_repo_root: session?.git_repo_root,
     id: sessionId,
     ...(session && Object.hasOwn(session, 'project_id') ? { project_id: session.project_id } : {})
   }
-
   const currentProjectId = resolvePortalProjectForSession(entry, sessionProbe, undefined, {
     backendSupportsProjectId,
     optimistic
   })
-
   const activeProjects = entry.projects.filter(project => !project.archived)
 
   return (
@@ -371,11 +368,9 @@ function PortalMoveToProjectItems({
               }
 
               triggerHaptic('selection')
-
               const previousProject = currentProjectId
                 ? (entry.projects.find(item => item.id === currentProjectId) ?? null)
                 : null
-
               const prior = {
                 backendSupported: backendSupportsProjectId,
                 fallbackProject: previousProject,
@@ -384,7 +379,6 @@ function PortalMoveToProjectItems({
                   : { localProjectId: project.id, storedProjectId: null },
                 storedProjectId: session?.project_id
               }
-
               void moveSessionToPortalProjectSynced(owner, sessionId, project).then(ok => {
                 if (!ok) {
                   return
@@ -417,18 +411,15 @@ function PortalMoveToProjectItems({
         <kit.Item
           onSelect={() => {
             triggerHaptic('selection')
-
             const previousProject = currentProjectId
               ? (entry.projects.find(item => item.id === currentProjectId) ?? null)
               : null
-
             const prior = {
               backendSupported: backendSupportsProjectId,
               fallbackProject: previousProject,
               movedTo: { storedProjectId: DETACHED_PORTAL_PROJECT },
               storedProjectId: session?.project_id
             }
-
             void moveSessionToPortalProjectSynced(owner, sessionId, null, { detach: true }).then(ok => {
               if (!ok) {
                 return
@@ -468,12 +459,20 @@ function PortalMoveToProjectItems({
     </>
   )
 }
+/** Whether a row is the ambient owner. An untagged row rides the ambient CONNECTION, but only
+ *  when its own profile names the ambient profile: a search-only hit served by another profile is
+ *  a different backend profile, never this window's owner — treating it as ambient let Rename
+ *  resolve a same-id runtime from the active profile's tile and retitle the wrong chat (HADESK-608). */
+function matchesAmbientSessionOwner(
+  ownerRoute: SessionOwnerRoute | undefined,
+  profile: string | null,
+  rowProfile?: string | null
+): boolean {
+  if (ownerRoute) {
+    return ownerRoute.connectionId === ambientOwnerConnectionId() && ownerRoute.profile === (profile || 'default')
+  }
 
-function matchesAmbientSessionOwner(ownerRoute: SessionOwnerRoute | undefined, profile: string | null): boolean {
-  return (
-    !ownerRoute ||
-    (ownerRoute.connectionId === ambientOwnerConnectionId() && ownerRoute.profile === (profile || 'default'))
-  )
+  return !rowProfile || normalizeProfileKey(rowProfile) === normalizeProfileKey(profile)
 }
 
 /** The redesign's list spans every profile and machine, so a row's terminal and project moves are
@@ -485,7 +484,7 @@ function sessionActionScope(
   ambientOnly: boolean,
   scopeProfile: string | null
 ) {
-  const ambient = !ambientOnly || matchesAmbientSessionOwner(ownerRoute, scopeProfile)
+  const ambient = !ambientOnly || matchesAmbientSessionOwner(ownerRoute, scopeProfile, profile)
 
   return {
     profile: ownerRoute ?? profile,

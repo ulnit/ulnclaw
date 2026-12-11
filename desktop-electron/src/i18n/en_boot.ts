@@ -11,7 +11,7 @@ export const enBoot = {
       loadingSessions: 'Loading recent sessions',
       retryingRemoteBackend: 'Reconnecting to the remote ulnclaw backend…',
       startingDesktopConnection: 'Starting desktop connection',
-      startingulnclawDesktop: 'Starting ulnclaw Desktop…'
+      startingUlnclawDesktop: 'Starting ulnclaw Desktop…'
     },
     // The Webapp's boot copy: a browser tab does not name the Desktop app (lib/boot-copy).
     webapp: {

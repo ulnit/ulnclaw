@@ -11,7 +11,7 @@ import { $activeConnectionId } from '@/store/connections'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $gatewayState } from '@/store/session'
 import { usePortalShell } from '@/store/shell-variant'
-import { getEnvVars, getulnclawConfigSchema } from '@/ulnclaw'
+import { getEnvVars, getUlnclawConfigSchema } from '@/ulnclaw'
 
 import { useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
@@ -47,7 +47,7 @@ export function useSettingsSearchCatalog(enabled: boolean) {
 
   const schemaQuery = useQuery({
     queryKey: ['ulnclaw-config-schema'],
-    queryFn: () => getulnclawConfigSchema(),
+    queryFn: () => getUlnclawConfigSchema(),
     enabled,
     staleTime: 5 * 60 * 1000
   })

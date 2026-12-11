@@ -328,7 +328,7 @@ let relocatedStoresCache: null | { at: number; stores: string[] } = null
 /** Register the ulnclaw home whose credential stores (and every profile's under
  *  `profiles/<name>/`) preview reads must refuse. Both the given spelling and
  *  its realpath are kept, since callers check the requested and the real path. */
-function setSensitiveulnclawHome(ulnclawHome: null | string | undefined) {
+function setSensitiveUlnclawHome(ulnclawHome: null | string | undefined) {
   relocatedStoresCache = null
 
   if (!ulnclawHome) {
@@ -875,7 +875,7 @@ export {
   SAFE_STORAGE_ENCODING,
   SECRET_FILE_MODE,
   sensitiveFileBlockReason,
-  setSensitiveulnclawHome,
+  setSensitiveUlnclawHome,
   TEXT_PREVIEW_SOURCE_MAX_BYTES,
   tightenSecretFileMode,
   writeSecretFileAtomic

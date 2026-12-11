@@ -11,7 +11,7 @@ export const esBoot = {
       loadingSessions: 'Cargando sesiones recientes',
       retryingRemoteBackend: 'Reconectando al backend remoto de ulnclaw…',
       startingDesktopConnection: 'Iniciando la conexión de escritorio',
-      startingulnclawDesktop: 'Iniciando ulnclaw Desktop…'
+      startingUlnclawDesktop: 'Iniciando ulnclaw Desktop…'
     },
     // Los textos de arranque de la Webapp: una pestaña del navegador no nombra la app de escritorio (lib/boot-copy).
     webapp: {

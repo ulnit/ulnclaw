@@ -48,7 +48,7 @@ function mount() {
       updateSessionState: cache.updateSessionState,
       queryClient,
       hydrateFromStoredSession: hydrate,
-      refreshulnclawConfig: noop,
+      refreshUlnclawConfig: noop,
       refreshSessions: noop
     })
 

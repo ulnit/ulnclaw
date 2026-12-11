@@ -2180,6 +2180,37 @@ PATCH、projects、orchestration GET/PUT（读写 `[kanban.*]` 配置）、dispa
 
 <a id="完成状态"></a>
 
+## v1.0 对齐（2026-12-11，基线 v1.0.0 = c53eb4ed1981）
+
+> 对齐基线从 `canary.20261207T235023Z-v0.23.6` 推进到 **hermes-agent v1.0.0**（563 提交、
+> 7044 文件增量）。核心引擎增量小（~60 文件），大头是 plugin-catalog、desktop 修复与
+> **user_device（远程操作用户电脑）** 这一 v1.0 头牌新功能。以下按移植落点记录。
+
+### 引擎侧（Rust）
+
+| hermes v1.0 落点 | ulnclaw 落点 | 状态 |
+|---|---|---|
+| `gateway/user_device_bridge.py`（194 行：sticky device 路由、declare/note_connection/session_route/release、withdraw 语义） | `src/user_device.rs`（注册表 + GrantBook + SessionDeviceRoute + turn/env 绑定，13 单测） | ✅ 移植 |
+| `tools/user_device/{routes,binding,paths,descriptor,schema,dispatch}.py`（~800 行） | `src/user_device.rs`（DeviceRequestError、GrantBook、fingerprint、device_property、device_env_key） | ✅ 移植 |
+| `agent/user_device_prompt.py`（"User's computer" 系统提示块） | `src/user_device.rs::user_device_block` + `stored_prompt_matches_device` | ✅ 移植 |
+| WS 传输层 `ask_transport`（device.* 定向请求） | `src/gateway_ws.rs::WsDeviceTransport`（device.respond 按 id 回包、client.capabilities 声明、session.create/resume 时 note_connection） | ✅ 适配（SSE/WS 混布传输 → 单 WS 连接定向请求） |
+| `web_routers/config_env.py` 五连修（context-length 编辑语义：present-null 清除 pin、端点列表显示运行时实际 context、per-model pin 可见） | `src/gateway/mod.rs`（custom_endpoints_list 增加解析后的 context_length/models/discover_models；upsert 增加清除/写入语义） | ✅ 移植 |
+| `gateway/run_exit_backstop.py` + drain 加固（#165416/#165801） | 已有 P679/P680（drain_control、queue_draining、restart drain 完成钩子） | ✅ 既有 |
+| `data_policy_denied` 错误面（error_surface/turn_failure_copy/manual_compression_feedback，#166043） | 未移植 —— ulnclaw 引擎暂无 data-policy 拒绝通道（无对应错误分类） | ⏸ 暂缓（依赖 data policy 功能本体） |
+| `plugins` 系列（google provider 移除、Windows 锁 EACCES、安装等待、hook 超时归因） | 插件系统差异大（ulnclaw 为内置插件模型），逐条评估中 | ⏳ 待评估 |
+
+### 桌面侧（desktop-electron）
+
+- v1.0 `apps/desktop` delta **316 文件**（56 增 / 249 改 / 5 删 / 6 改名）+ `apps/shared` delta **9 文件** 已同步，hermes→ulnclaw 重命名层（含 `HERMES_*`→`ULNCLAW_*` 环境变量）重新应用。
+- user-device 桌面端全套就位：`electron/user-device/{authority,ipc,executor,descriptor,settings}.ts`（同意卡、授权模式、device.exec 执行）+ 渲染端 `device-requests.ts`（四个 `device.*` server 请求）。
+- fork 适配：shared 包相对深度归一（monorepo 布局 → desktop-electron/shared）；camelCase 重命名修正（`useUlnclawConfig` 等 264 文件）；`SessionSearchResult.profile` 字段同步进 `src/types/ulnclaw.ts`；vitest worker-slots 类型声明、wing 组件、metrics schema、会话恢复 fixture 本地化。
+
+### 遗留
+
+- data_policy_denied 错误面（需先有 data policy 功能）
+- 插件系统差异项（v1.0 的 plugin-catalog 运行时语义与 ulnclaw 内置插件模型的映射）
+- 58 条基建不可行缺口结论不变（cloud、webapp-access、media proxy 等）
+
 ## 完成状态
 
 agent 核心已与 hermes-agent v2026.8.3 对齐 —— 以下各面均已实现，至此

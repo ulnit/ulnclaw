@@ -17,7 +17,7 @@ function config(overrides: Partial<ProfileRouteConfig> = {}): ProfileRouteConfig
     remoteUrl: '',
     sshHost: '',
     sshPort: null,
-    sshRemoteulnclawPath: '',
+    sshRemoteUlnclawPath: '',
     sshRemoteProfile: '',
     sshUser: '',
     ...overrides
@@ -32,7 +32,7 @@ describe('buildOpaqueProfileRoutes', () => {
         config({
           mode: 'ssh',
           sshHost: 'lab-a',
-          sshRemoteulnclawPath: '~/.ulnclaw',
+          sshRemoteUlnclawPath: '~/.ulnclaw',
           sshRemoteProfile: 'remote-research'
         })
       ],
@@ -41,7 +41,7 @@ describe('buildOpaqueProfileRoutes', () => {
         config({
           mode: 'ssh',
           sshHost: 'lab-b',
-          sshRemoteulnclawPath: '~/.ulnclaw',
+          sshRemoteUlnclawPath: '~/.ulnclaw',
           sshRemoteProfile: 'remote-writing'
         })
       ]
@@ -74,7 +74,7 @@ describe('buildOpaqueProfileRoutes', () => {
 
   it('changes opaque IDs when the effective SSH destination changes', async () => {
     const options = {
-      getProfileConfig: () => config({ mode: 'ssh', sshHost: 'lab', sshRemoteulnclawPath: '~/.ulnclaw' }),
+      getProfileConfig: () => config({ mode: 'ssh', sshHost: 'lab', sshRemoteUlnclawPath: '~/.ulnclaw' }),
       globalConfig: config(),
       installationId: 'install-a-secret',
       primaryProfile: 'default',

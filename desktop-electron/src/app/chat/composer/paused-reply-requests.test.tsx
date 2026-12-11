@@ -123,7 +123,7 @@ function renderScreen(busy: boolean) {
   return { sent, setBusy: (next: boolean) => view.rerender(<Screen busy={next} sent={sent} />) }
 }
 
-const askulnclawToShip = () => fireEvent.click(screen.getByText(coding.agentShip))
+const askUlnclawToShip = () => fireEvent.click(screen.getByText(coding.agentShip))
 
 describe("the review pane's ship request while the chat's reply is paused for its continuation", () => {
   beforeEach(() => {
@@ -153,7 +153,7 @@ describe("the review pane's ship request while the chat's reply is paused for it
   it('is sent at once when no reply is paused', async () => {
     const { sent } = renderScreen(false)
 
-    askulnclawToShip()
+    askUlnclawToShip()
 
     await waitFor(() => expect(sent.onSubmit).toHaveBeenCalledTimes(1))
     expect(sent.onSubmit.mock.calls[0]![0]).toBe(coding.agentShipPrompt)
@@ -164,7 +164,7 @@ describe("the review pane's ship request while the chat's reply is paused for it
     markReplyPaused(STORED)
     const { sent, setBusy } = renderScreen(false)
 
-    askulnclawToShip()
+    askUlnclawToShip()
     await settle()
 
     // Not ahead of the continuation.
@@ -200,7 +200,7 @@ describe("the review pane's ship request while the chat's reply is paused for it
     continueReplyPause(STORED)
     const { sent, setBusy } = renderScreen(true)
 
-    askulnclawToShip()
+    askUlnclawToShip()
     await settle()
 
     expect(sent.onSteer).not.toHaveBeenCalled()

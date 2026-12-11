@@ -27,6 +27,7 @@
 import { atom } from 'nanostores'
 
 import type { ulnclawConnection } from '@/global'
+import { sshTargetKey } from '@/lib/connection-scoped'
 import { readKey, writeKey } from '@/lib/storage'
 import { $sessionListProfileScope, ALL_PROFILES, normalizeProfileKey } from '@/store/profile'
 import { $connection, $sessions, setSessions, setSessionsLoading } from '@/store/session'
@@ -91,13 +92,18 @@ function observeConnection(): void {
 
 /** The machine coordinate a snapshot key is scoped to. A registry id alone is
  *  not enough: a Settings apply can re-point the same id at a different
- *  backend, so the resolved base URL rides along. Local keeps the bare
+ *  backend, so the endpoint rides along. For SSH that is the host, not the
+ *  base URL: the tunnel's loopback port changes every launch, and a cache
+ *  keyed on it never paints a relaunch (HADESK-478). The configured SSH
+ *  port does ride along (`sshTargetKey`). Local keeps the bare
  *  coordinate every single-backend install already shares. */
 export function sidebarSnapshotMachineKey(connection: ulnclawConnection | null | undefined): string {
   const connectionId = connection?.connectionId?.trim()
 
   if (connection && connectionId && connectionId !== 'local') {
-    return `registry:${encodeURIComponent(connectionId)}:${encodeURIComponent(connection.baseUrl ?? '')}`
+    const endpoint = connection.remoteKind === 'ssh' ? `ssh:${sshTargetKey(connection)}` : (connection.baseUrl ?? '')
+
+    return `registry:${encodeURIComponent(connectionId)}:${encodeURIComponent(endpoint)}`
   }
 
   if (connection?.mode === 'remote') {
@@ -226,7 +232,6 @@ function recency(row: SessionInfo): number {
 function boundedRows(rows: readonly SessionInfo[]): SessionInfo[] {
   const seen = new Set<string>()
   const unique: SessionInfo[] = []
-
   const identity = (row: SessionInfo): string =>
     JSON.stringify([row.connection_id?.trim() || 'local', normalizeProfileKey(row.profile), row.id])
 
@@ -249,10 +254,8 @@ function boundedRows(rows: readonly SessionInfo[]): SessionInfo[] {
 const number = (value: unknown, fallback = 0): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
 const optionalNumber = (value: unknown): null | number => (typeof value === 'number' && Number.isFinite(value) ? value : null)
 const optionalString = (value: unknown): null | string => (typeof value === 'string' ? value : null)
-
 const optionalTitleSource = (value: unknown): SessionInfo['title_source'] =>
   value === 'user' || value === 'llm' || value === 'derived' ? value : undefined
-
 const optionalNonNegativeInt = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 

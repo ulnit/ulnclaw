@@ -107,8 +107,8 @@ function decodePowerShellCommand(command) {
   return zlib.inflateRawSync(Buffer.from(deflated)).toString('utf8')
 }
 
-async function probeWindowsFiles(ssh, explicitulnclawPath = '') {
-  const explicit = psLiteral(explicitulnclawPath)
+async function probeWindowsFiles(ssh, explicitUlnclawPath = '') {
+  const explicit = psLiteral(explicitUlnclawPath)
 
   const script = [
     // Module auto-load / cold-start progress records get serialized by Windows
@@ -181,8 +181,8 @@ async function probeWindowsFiles(ssh, explicitulnclawPath = '') {
   return parsed
 }
 
-async function probeWindowsRemote(ssh, explicitulnclawPath = '') {
-  const parsed = await probeWindowsFiles(ssh, explicitulnclawPath)
+async function probeWindowsRemote(ssh, explicitUlnclawPath = '') {
+  const parsed = await probeWindowsFiles(ssh, explicitUlnclawPath)
 
   // Resolve only after the OS-only marker gate: never import a changing checkout.
   if (parsed.launcherPath) {
@@ -362,7 +362,7 @@ function powerShellErrorDetail(value) {
     .replace(/&amp;/g, '&')
 }
 
-async function detectRemotePlatform(ssh, explicitulnclawPath = '') {
+async function detectRemotePlatform(ssh, explicitUlnclawPath = '') {
   try {
     const output = (await ssh.exec('uname -s; uname -m')).trim().split('\n')
 
@@ -379,7 +379,7 @@ async function detectRemotePlatform(ssh, explicitulnclawPath = '') {
   }
 
   try {
-    return await probeWindowsRemote(ssh, explicitulnclawPath)
+    return await probeWindowsRemote(ssh, explicitUlnclawPath)
   } catch (cause: any) {
     if (TRANSPORT_KINDS.has(cause?.kind)) {
       throw cause
@@ -754,7 +754,7 @@ async function connectWindowsRemote(deps) {
     ssh,
     ownershipId,
     profile = '',
-    remoteulnclawPath = '',
+    remoteUlnclawPath = '',
     reuseToken = '',
     devServer = '',
     signal,
@@ -768,7 +768,7 @@ async function connectWindowsRemote(deps) {
   } = deps
 
   assertBootstrapNotSuperseded(signal)
-  const runtime = await probeWindowsRemote(ssh, remoteulnclawPath)
+  const runtime = await probeWindowsRemote(ssh, remoteUlnclawPath)
   await assertWindowsRemoteInstallUpdateClear(ssh, runtime.ulnclawHome, runtime.python)
   const inspection = await helper(ssh, runtime, 'inspect', [runtime.ulnclawPath])
 

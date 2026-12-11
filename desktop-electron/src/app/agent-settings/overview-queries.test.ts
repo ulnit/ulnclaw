@@ -56,7 +56,7 @@ it.each(['local', null] as const)(
   'prefetches the saved default agent on this machine instead of the root profile (connectionId=%s)',
   async connectionId => {
     const soul = vi.spyOn(ulnclaw, 'getProfileSoul').mockResolvedValue({ content: '' } as never)
-    vi.spyOn(ulnclaw, 'getulnclawConfigRecord').mockResolvedValue({} as never)
+    vi.spyOn(ulnclaw, 'getUlnclawConfigRecord').mockResolvedValue({} as never)
     vi.spyOn(ulnclaw, 'getSkills').mockResolvedValue([] as never)
     vi.spyOn(ulnclaw, 'getToolsets').mockResolvedValue([] as never)
     const api = vi.fn(async () => ({}))
@@ -74,7 +74,7 @@ it.each(['local', null] as const)(
 
 it('skips prefetching when the saved default agent lives on another machine', async () => {
   const soul = vi.spyOn(ulnclaw, 'getProfileSoul').mockResolvedValue({ content: '' } as never)
-  vi.spyOn(ulnclaw, 'getulnclawConfigRecord').mockResolvedValue({} as never)
+  vi.spyOn(ulnclaw, 'getUlnclawConfigRecord').mockResolvedValue({} as never)
   vi.spyOn(ulnclaw, 'getSkills').mockResolvedValue([] as never)
   vi.spyOn(ulnclaw, 'getToolsets').mockResolvedValue([] as never)
 

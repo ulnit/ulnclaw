@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { resolveDesktopulnclawHome } from './data-paths'
+import { resolveDesktopUlnclawHome } from './data-paths'
 
 // macOS apps launched from Finder/Dock inherit only /usr/bin:/bin:/usr/sbin:/sbin,
 // which misses Homebrew and user-installed CLI tools (codex, git credential
@@ -59,7 +59,7 @@ function appendUniquePathEntries(entries, { delimiter = path.delimiter } = {}) {
   return ordered.join(delimiter)
 }
 
-function resolveulnclawHomePath(ulnclawHome, { pathModule, homedir = os.homedir() }: any) {
+function resolveUlnclawHomePath(ulnclawHome, { pathModule, homedir = os.homedir() }: any) {
   // fish (and any shell when the value is quoted) hands a literal `~` through; path.resolve()
   // would pin it under cwd and the Python backend inherits that absolute path via ULNCLAW_HOME.
   let raw = String(ulnclawHome)
@@ -75,7 +75,7 @@ function isProfileHome(resolved, pathModule) {
   return pathModule.basename(pathModule.dirname(resolved)).toLowerCase() === 'profiles'
 }
 
-function normalizeulnclawHomeRoot(
+function normalizeUlnclawHomeRoot(
   ulnclawHome,
   { pathModule = pathModuleForPlatform(process.platform), homedir = os.homedir() }: any = {}
 ) {
@@ -83,7 +83,7 @@ function normalizeulnclawHomeRoot(
     return ulnclawHome
   }
 
-  const resolved = resolveulnclawHomePath(ulnclawHome, { pathModule, homedir })
+  const resolved = resolveUlnclawHomePath(ulnclawHome, { pathModule, homedir })
 
   return isProfileHome(resolved, pathModule) ? pathModule.dirname(pathModule.dirname(resolved)) : resolved
 }
@@ -160,7 +160,7 @@ function profileBackendParentEnv({
   }
 
   const fold = platform === 'win32' ? (value: string) => value.toUpperCase() : (value: string) => value
-  const inheritedHome = currentEnv?.ULNCLAW_HOME ? resolveulnclawHomePath(currentEnv.ULNCLAW_HOME, { pathModule }) : null
+  const inheritedHome = currentEnv?.ULNCLAW_HOME ? resolveUlnclawHomePath(currentEnv.ULNCLAW_HOME, { pathModule }) : null
   const launchHome = inheritedHome && isProfileHome(inheritedHome, pathModule) ? inheritedHome : ulnclawHome
   const name = profile || readTextOrEmpty(fsModule, pathModule.join(ulnclawHome, 'active_profile')).trim()
   const targetHome = !name || name === 'default' ? ulnclawHome : pathModule.join(ulnclawHome, 'profiles', name)
@@ -199,7 +199,7 @@ function storeFirstPath(
 ) {
   const pathModule = pathModuleForPlatform(platform)
   const delimiter = delimiterForPlatform(platform)
-  const ulnclawHome = resolveDesktopulnclawHome({ home: homedir, env: currentEnv, platform })
+  const ulnclawHome = resolveDesktopUlnclawHome({ home: homedir, env: currentEnv, platform })
   const roots = [currentEnv?.ULNCLAW_RUNTIME_DIR, pathModule.join(ulnclawHome, 'tools')].filter(Boolean)
 
   const owned = (entry: string) =>
@@ -250,7 +250,7 @@ export {
   appendUniquePathEntries,
   buildDesktopBackendEnv,
   delimiterForPlatform,
-  normalizeulnclawHomeRoot,
+  normalizeUlnclawHomeRoot,
   pathEnvKey,
   POSIX_SANE_PATH_ENTRIES,
   profileBackendParentEnv,

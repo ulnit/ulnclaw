@@ -7,15 +7,15 @@ import { $confirmRequest, settleConfirm } from '@/store/confirm'
 import { $settingsScopeOverride } from '@/store/settings-scope'
 import type * as ulnclawApi from '@/ulnclaw'
 
-const getulnclawConfigRecord = vi.fn(async (..._args: unknown[]) => ({ model: { default: 'gpt-5' } }))
-const getulnclawConfigDefaults = vi.fn(async (..._args: unknown[]) => ({ model: { default: '' } }))
-const saveulnclawConfig = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
+const getUlnclawConfigRecord = vi.fn(async (..._args: unknown[]) => ({ model: { default: 'gpt-5' } }))
+const getUlnclawConfigDefaults = vi.fn(async (..._args: unknown[]) => ({ model: { default: '' } }))
+const saveUlnclawConfig = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<typeof ulnclawApi>()),
-  getulnclawConfigDefaults: (...args: unknown[]) => getulnclawConfigDefaults(...args),
-  getulnclawConfigRecord: (...args: unknown[]) => getulnclawConfigRecord(...args),
-  saveulnclawConfig: (...args: unknown[]) => saveulnclawConfig(...args)
+  getUlnclawConfigDefaults: (...args: unknown[]) => getUlnclawConfigDefaults(...args),
+  getUlnclawConfigRecord: (...args: unknown[]) => getUlnclawConfigRecord(...args),
+  saveUlnclawConfig: (...args: unknown[]) => saveUlnclawConfig(...args)
 }))
 
 import { useConfigTransfer } from './config-transfer'
@@ -36,7 +36,7 @@ it('exports and resets the Applies-to profile, not the active one', async () => 
   const { result } = renderHook(() => useConfigTransfer(createRef<HTMLInputElement>()))
 
   await act(() => result.current.exportConfig())
-  expect(getulnclawConfigRecord).toHaveBeenCalledExactlyOnceWith('worker')
+  expect(getUlnclawConfigRecord).toHaveBeenCalledExactlyOnceWith('worker')
 
   let reset: Promise<void> | undefined
   act(() => {
@@ -44,11 +44,11 @@ it('exports and resets the Applies-to profile, not the active one', async () => 
   })
   await vi.waitFor(() => expect($confirmRequest.get()).not.toBeNull())
   expect($confirmRequest.get()?.details).toEqual([{ label: 'Applies to', value: 'worker' }])
-  expect(saveulnclawConfig).not.toHaveBeenCalled()
+  expect(saveUlnclawConfig).not.toHaveBeenCalled()
   await act(async () => {
     settleConfirm(true)
     await reset
   })
-  expect(getulnclawConfigDefaults).toHaveBeenCalledExactlyOnceWith('worker')
-  expect(saveulnclawConfig).toHaveBeenCalledExactlyOnceWith({ model: { default: '' } }, 'worker')
+  expect(getUlnclawConfigDefaults).toHaveBeenCalledExactlyOnceWith('worker')
+  expect(saveUlnclawConfig).toHaveBeenCalledExactlyOnceWith({ model: { default: '' } }, 'worker')
 })

@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import { test } from 'vitest'
 
-import { listRemoteulnclawProfiles, readRemoteInstallId } from './remote-lifecycle'
+import { listRemoteUlnclawProfiles, readRemoteInstallId } from './remote-lifecycle'
 import { assertWindowsRemoteInstallUpdateClear, connectWindowsRemote, decodePowerShellCommand, probeWindowsFiles, probeWindowsRemote, windowsHelperOwnsRuntime } from './windows-remote-lifecycle'
 
 const runtime = {
@@ -55,11 +55,11 @@ test('Windows roster and install id never dispatch POSIX syntax or hide a failed
     return JSON.stringify({ profiles: ['default', 'bob', 'not legal', '.rollback', 'bob'], installId: 'a'.repeat(32) })
   } }
 
-  assert.deepEqual(await listRemoteulnclawProfiles(ssh, runtime), ['default', 'bob'])
+  assert.deepEqual(await listRemoteUlnclawProfiles(ssh, runtime), ['default', 'bob'])
   assert.equal(await readRemoteInstallId(ssh, runtime), 'a'.repeat(32))
   assert.ok(calls.length > 0)
   const failed = { exec: async () => { throw new Error('fixture disconnected') } }
-  await assert.rejects(() => listRemoteulnclawProfiles(failed, runtime))
+  await assert.rejects(() => listRemoteUlnclawProfiles(failed, runtime))
 })
 
 test('Windows inventory rejects malformed helper output instead of fabricating default', async () => {
@@ -69,7 +69,7 @@ test('Windows inventory rejects malformed helper output instead of fabricating d
     return script.includes('.ulnclaw-update-in-progress') ? 'CLEAR' : '{}'
   } }
 
-  await assert.rejects(() => listRemoteulnclawProfiles(ssh, runtime))
+  await assert.rejects(() => listRemoteUlnclawProfiles(ssh, runtime))
 })
 
 test('a bin launcher does not require a nonexistent sibling Python and resolves after the update gate', async () => {

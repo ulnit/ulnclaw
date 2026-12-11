@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { getLatestSessionMessages } from '@/ulnclaw'
 import { type ChatMessage, chatMessageText, toChatMessages } from '@/lib/chat-messages'
 import { resetInFlightTurnJournalStateForTests } from '@/lib/inflight-turn-journal'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -22,7 +23,6 @@ import {
 } from '@/store/session'
 import { $sessionStates, clearAllSessionStates } from '@/store/session-states'
 import type { SessionMessage, SessionResumeResult } from '@/types/ulnclaw'
-import { getLatestSessionMessages } from '@/ulnclaw'
 
 import { handleMessageStreamEvent } from './use-message-stream/gateway-event/message-stream'
 import type { GatewayEventContext } from './use-message-stream/gateway-event/types'
@@ -157,7 +157,7 @@ function completeOnNewSocket(activeSessionIdRef: { current: null | string }): vo
       lastCwdInfoSessionRef: { current: null },
       nativeSubagentSessionsRef: { current: new Set() },
       queryClient: {} as GatewayEventContext['deps']['queryClient'],
-      refreshulnclawConfig: vi.fn(async () => undefined),
+      refreshUlnclawConfig: vi.fn(async () => undefined),
       scheduleSessionsRefresh: vi.fn(),
       sessionInterrupted: vi.fn(() => false),
       sessionStateByRuntimeIdRef: { current: new Map() },

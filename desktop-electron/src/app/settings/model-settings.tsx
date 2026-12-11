@@ -33,7 +33,7 @@ import {
   getRecommendedDefaultModel,
   profileScopeKey,
   saveMoaModels,
-  saveulnclawConfig,
+  saveUlnclawConfig,
   setEnvVar,
   setModelAssignment
 } from '@/ulnclaw'
@@ -49,7 +49,7 @@ import type {
 
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
 import { agentSettingsSearch } from '../agent-settings/settings-routes'
-import { invalidateulnclawConfig, ulnclawConfigCacheWriter, useUlnclawConfigRecord } from '../hooks/use-config-record'
+import { invalidateUlnclawConfig, ulnclawConfigCacheWriter, useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { PanelEmpty } from '../overlays/panel'
 import { PageSectionHeader } from '../redesign/page-section'
@@ -679,7 +679,7 @@ export function ModelSettings({
 
         // The config record loads via its own shared query; a model switch can
         // change it server-side (aux slots), so nudge that cache to refetch.
-        void invalidateulnclawConfig(scopeProfile)
+        void invalidateUlnclawConfig(scopeProfile)
       } catch (err) {
         if (profileEpoch.current === epoch) {
           setCaughtError(err, m.loadFailed)
@@ -950,7 +950,7 @@ export function ModelSettings({
       setConfig(next)
 
       try {
-        await saveulnclawConfig(setNested({}, key, value), writeScope ?? scopeProfile)
+        await saveUlnclawConfig(setNested({}, key, value), writeScope ?? scopeProfile)
       } catch (err) {
         setConfig(prev)
         notifyError(err, m.defaultsFailed)

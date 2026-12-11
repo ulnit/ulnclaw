@@ -7,7 +7,7 @@ import type { QuickEntryStatePush } from '@/store/quick-entry'
 
 import { QuickEntryApp } from './quick-entry-app'
 
-const initialulnclawDesktop = window.ulnclawDesktop
+const initialUlnclawDesktop = window.ulnclawDesktop
 
 describe('QuickEntryApp', () => {
   let pushState: ((payload: QuickEntryStatePush) => void) | undefined
@@ -31,7 +31,7 @@ describe('QuickEntryApp', () => {
 
   afterEach(() => {
     cleanup()
-    window.ulnclawDesktop = initialulnclawDesktop
+    window.ulnclawDesktop = initialUlnclawDesktop
     vi.restoreAllMocks()
   })
 

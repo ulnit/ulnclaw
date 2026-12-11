@@ -5,7 +5,7 @@ import { queryClient } from '@/lib/query-client'
 import { $activeConnectionId } from '@/store/connections'
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
 import {
-  getulnclawConfigRecord,
+  getUlnclawConfigRecord,
   peekConfigReadOrigin,
   type ProfileScope,
   profileScopeKey,
@@ -88,14 +88,14 @@ export const useUlnclawConfigRecord = (profile?: ProfileScope, enabled = true) =
         }
       }
 
-      return getulnclawConfigRecord(profile ?? undefined)
+      return getUlnclawConfigRecord(profile ?? undefined)
     },
     staleTime: 0,
     // Keep structural sharing so an unchanged refetch (every consumer mount at
     // staleTime 0, every invalidate) yields the SAME object and consumers'
     // memos/autosave effects don't re-arm. The read origin lives in a WeakMap
     // keyed by the record, so re-stamp whatever object survives the merge with
-    // the origin of the NEW fetch (`next`, bound by getulnclawConfigRecord) —
+    // the origin of the NEW fetch (`next`, bound by getUlnclawConfigRecord) —
     // otherwise a retained object would keep routing writes to the gateway
     // that served the previous GET.
     structuralSharing: (previous: unknown, next: unknown) =>
@@ -110,7 +110,7 @@ export const useUlnclawConfigRecord = (profile?: ProfileScope, enabled = true) =
   // subscribes each consumer to fetchStatus/dataUpdatedAt/… churn. The getter
   // reads `query.data` through the proxy, so only `data` is tracked.
   //
-  // `undefined`, never `null`: callers hand this straight to saveulnclawConfig
+  // `undefined`, never `null`: callers hand this straight to saveUlnclawConfig
   // with sparse `setNested({}, …)` patches, so the WeakMap misses and the
   // fallback is capabilityScoped(writeScope) → profileScoped(writeScope).
   // profileScoped(undefined) keeps the app-wide `_apiProfile`; profileScoped
@@ -125,11 +125,11 @@ export const useUlnclawConfigRecord = (profile?: ProfileScope, enabled = true) =
   return query as typeof query & { writeScope: ReturnType<typeof peekConfigReadOrigin> }
 }
 
-// setulnclawConfigCache writes the active gateway's record. The key is resolved
+// setUlnclawConfigCache writes the active gateway's record. The key is resolved
 // at WRITE time, not when the writer is created, so a writer memoized by a
 // long-lived settings panel (keyed only on the profile name) lands on whichever
 // gateway is active when the save happens — the same row its query reads.
-const writeulnclawConfigCache =
+const writeUlnclawConfigCache =
   (keyFor: () => ReturnType<typeof ulnclawConfigKey>) =>
   (
     next:
@@ -146,9 +146,9 @@ const writeulnclawConfigCache =
       return record ? retainConfigReadOrigin(record, previous) : record
     })
 
-export const setulnclawConfigCache = writeulnclawConfigCache(() => ulnclawConfigKey())
+export const setUlnclawConfigCache = writeUlnclawConfigCache(() => ulnclawConfigKey())
 export const ulnclawConfigCacheWriter = (profile?: ProfileScope) =>
-  writeulnclawConfigCache(() => ulnclawConfigKey(profile))
+  writeUlnclawConfigCache(() => ulnclawConfigKey(profile))
 
-export const invalidateulnclawConfig = (profile?: ProfileScope) =>
+export const invalidateUlnclawConfig = (profile?: ProfileScope) =>
   queryClient.invalidateQueries({ queryKey: ulnclawConfigKey(profile) })

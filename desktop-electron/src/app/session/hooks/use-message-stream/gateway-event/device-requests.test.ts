@@ -29,7 +29,6 @@ let nextId = 0
 function deliver(method: string, params: Record<string, unknown>) {
   let settle: (value: { error?: [number, string]; result?: Record<string, unknown> }) => void = () => undefined
   const settled = new Promise<{ error?: [number, string]; result?: Record<string, unknown> }>(r => (settle = r))
-
   const request = {
     fail: (code: number, message: string) => settle({ error: [code, message] }),
     id: `srq-${++nextId}`,
@@ -117,7 +116,6 @@ describe('device.* server requests', () => {
 
   it('Ask every time parks a consent card; Allow once hands the agent a grant main then honours', async () => {
     const { run } = installBridge('ask')
-
     const { settled: authorized } = deliver('device.authorize', {
       detail: 'ls -la /home/u',
       device_id: DEVICE_ID,

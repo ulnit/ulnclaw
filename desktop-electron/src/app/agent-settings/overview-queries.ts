@@ -5,7 +5,7 @@ import { $defaultProfileRoute } from '@/store/default-profile'
 import { $fleetRoster } from '@/store/fleet-roster'
 import { $profiles } from '@/store/profile'
 import { $portalShell } from '@/store/shell-variant'
-import { getProfileSoul, getSkills, getToolsets, getulnclawConfigRecord } from '@/ulnclaw'
+import { getProfileSoul, getSkills, getToolsets, getUlnclawConfigRecord } from '@/ulnclaw'
 
 import { skillsQueryKey } from '../capabilities/skills/skills-data'
 import { toolsetsQueryKey } from '../capabilities/toolsets/toolsets-data'
@@ -90,7 +90,7 @@ export async function prefetchLandingAgentOverview(): Promise<void> {
       queryClient.prefetchQuery<unknown>({ ...query(owner), staleTime: PREFETCH_STALE_MS })
     ),
     queryClient.prefetchQuery({
-      queryFn: () => getulnclawConfigRecord(owner),
+      queryFn: () => getUlnclawConfigRecord(owner),
       queryKey: ulnclawConfigKey(owner),
       staleTime: PREFETCH_STALE_MS
     }),

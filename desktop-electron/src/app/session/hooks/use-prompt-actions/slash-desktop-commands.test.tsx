@@ -21,8 +21,8 @@ import { formatHistory } from './slash-desktop-commands'
 vi.mock('@/ulnclaw', () => ({
   getLatestSessionMessages: vi.fn(async () => ({ messages: [], session_id: 'session' })),
   getProfiles: vi.fn(async () => ({ profiles: [] })),
-  getulnclawConfig: vi.fn(async () => ({ display: { timestamps: false } })),
-  getulnclawConfigDefaults: vi.fn(async () => ({})),
+  getUlnclawConfig: vi.fn(async () => ({ display: { timestamps: false } })),
+  getUlnclawConfigDefaults: vi.fn(async () => ({})),
   getSession: vi.fn(),
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS: 1_800_000,
   setApiRequestProfile: vi.fn(),
@@ -547,7 +547,7 @@ describe('/timestamps, /palette, /worktree, /statusbar', () => {
 
     await handle.submitText('/timestamps on')
     await act(async () => {
-      await config.result.current.refreshulnclawConfig()
+      await config.result.current.refreshUlnclawConfig()
     })
 
     expect($displayTimestamps.get()).toBe(true)

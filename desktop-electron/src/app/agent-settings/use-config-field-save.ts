@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
-import { saveulnclawConfigRecord } from '@/ulnclaw'
+import { saveUlnclawConfigRecord } from '@/ulnclaw'
 
 import { ulnclawConfigKey, useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { getNested, setNested } from '../settings/helpers'
@@ -40,7 +40,7 @@ export function useConfigFieldSave(owner: AgentRouteOwner) {
       client.setQueryData<ulnclawConfigRecord>(key, next)
 
       try {
-        await saveulnclawConfigRecord(next, owner)
+        await saveUlnclawConfigRecord(next, owner)
       } catch (error) {
         client.setQueryData<ulnclawConfigRecord>(key, previous)
         throw error

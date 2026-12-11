@@ -95,7 +95,7 @@ export function registerGlobalRoute(
     // Same gateway (user, host, port, profile): carry a corrected key or ulnclaw path onto it.
     const aligned = { ...existing }
     delete aligned.keyPath
-    delete aligned.remoteulnclawPath
+    delete aligned.remoteUlnclawPath
     const { host: _host, user: _user, port: _port, remoteProfile: _profile, ...paths } = sshFields
     Object.assign(aligned, paths)
     const next = upsertConnection(registry, aligned)

@@ -7,7 +7,7 @@ import { InertResizeObserver } from './jsdom'
 import {
   captureDescriptors,
   clearTrackedTimers,
-  clearulnclawGlobalKeys,
+  clearUlnclawGlobalKeys,
   createTrackedTimerState,
   flushNanostoresBatchQueue,
   installTrackedTimers,
@@ -433,11 +433,11 @@ function resetDomTree(baseline: WorkerBaselineState, fullReset: boolean): void {
   }
 }
 
-function clearulnclawGlobals(): void {
-  clearulnclawGlobalKeys(globalThis)
+function clearUlnclawGlobals(): void {
+  clearUlnclawGlobalKeys(globalThis)
 
   if (typeof window !== 'undefined' && (window as unknown) !== globalThis) {
-    clearulnclawGlobalKeys(window)
+    clearUlnclawGlobalKeys(window)
   }
 }
 
@@ -514,7 +514,7 @@ export function resetDesktopSharedGlobals(): void {
 
   cleanup()
   resetDomTree(baseline, true)
-  clearulnclawGlobals()
+  clearUlnclawGlobals()
 
   if (typeof window !== 'undefined') {
     try {

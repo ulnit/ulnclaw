@@ -11,7 +11,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { PLUGIN_CATALOG_NAME_RE } from '../shared/src/desktop-plugin-files'
 
 import { realSaveTarget, writeTextFileSafe } from './atomic-text-write'
-import { platformDefaultulnclawHome } from './data-paths'
+import { platformDefaultUlnclawHome } from './data-paths'
 import {
   DESKTOP_PLUGINS_DIR,
   ensureDir,
@@ -61,7 +61,7 @@ export function registerFsIpc({
     userDataDir: () => app.getPath('userData'),
     ulnclawHomes: () => [
       ulnclawHome,
-      platformDefaultulnclawHome(app.getPath('home')),
+      platformDefaultUlnclawHome(app.getPath('home')),
       path.join(app.getPath('home'), '.ulnclaw')
     ],
     trashItem: target => shell.trashItem(target)
@@ -120,7 +120,7 @@ export function registerFsIpc({
   })
 
   // The LOCAL Desktop runtime-plugin root: `<ULNCLAW_HOME>/desktop-plugins`,
-  // resolved from the main-process ULNCLAW_HOME (see resolveulnclawHome) — NOT from
+  // resolved from the main-process ULNCLAW_HOME (see resolveUlnclawHome) — NOT from
   // the connected backend. A remote backend reports its own `ulnclaw_home` over
   // the gateway, which is a path on the REMOTE box; deriving the plugin dir from
   // it yields `undefined/desktop-plugins` (or a non-existent remote path) and the

@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { app } from 'electron'
 
-import { resolveDesktopulnclawHome } from './data-paths'
+import { resolveDesktopUlnclawHome } from './data-paths'
 import { releasePackagedWorkingDirectory } from './packaged-working-directory'
 import { readDesktopLaunchConfig } from './renderer-heap-flags'
 import { restoreUserProxyEnv } from './updater/system-proxy-env'
@@ -37,7 +37,7 @@ function configuredElectronFlags(env: NodeJS.ProcessEnv): string[] {
   // ULNCLAW_DATA_DIR_SUFFIX channel installs and profiles/-rooted ULNCLAW_HOME
   // values must pick the same config.yaml before the relaunch and inside the
   // app, or desktop.electron_flags silently never reaches the relaunch.
-  const home = resolveDesktopulnclawHome({
+  const home = resolveDesktopUlnclawHome({
     home: os.homedir(),
     env,
     // Linux-only pre-launch path; the win32 legacy-migration probe is never

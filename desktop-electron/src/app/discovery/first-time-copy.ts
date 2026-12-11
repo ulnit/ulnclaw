@@ -48,10 +48,10 @@ export interface FirstTimeCopy {
     checkIn: { title: string; description: string; action: string }
   }
   landing: {
-    /** Over a newcomer's empty chat: ulnclaw' name where sign up is required (the hosted Portal), and
-     *  the splash's own eyebrow elsewhere. */
-    eyebrowPortal: string
+    /** Over a newcomer's empty chat: the agent's name in the one-line heading. */
     title: string
+    /** The same heading where sign up is required: it names the hosted Portal instead. */
+    titlePortal: string
     /** In the composer while sign up is required. */
     signUp: string
     /** The composer's resting text before a first task, and after. */
@@ -224,8 +224,8 @@ const en: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'Welcome to ulnclaw',
+    title: 'Welcome to ulnclaw Agent',
+    titlePortal: 'Welcome to ulnclaw Portal',
     signUp: 'Sign up to start',
     placeholderIdeas: 'Give ulnclaw a task',
     placeholderRetired: 'Give your agent a task',
@@ -387,8 +387,8 @@ const fr: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'Bienvenue dans ulnclaw',
+    title: 'Bienvenue dans ulnclaw Agent',
+    titlePortal: 'Bienvenue dans ulnclaw Portal',
     signUp: 'S’inscrire pour commencer',
     placeholderIdeas: 'Confiez une tâche à ulnclaw',
     placeholderRetired: 'Confiez une tâche à votre agent',
@@ -550,8 +550,8 @@ const de: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'Willkommen bei ulnclaw',
+    title: 'Willkommen bei ulnclaw Agent',
+    titlePortal: 'Willkommen bei ulnclaw Portal',
     signUp: 'Registrieren und loslegen',
     placeholderIdeas: 'Gib ulnclaw eine Aufgabe',
     placeholderRetired: 'Gib deinem Agenten eine Aufgabe',
@@ -714,8 +714,8 @@ const es: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'Te damos la bienvenida a ulnclaw',
+    title: 'Te damos la bienvenida a ulnclaw Agent',
+    titlePortal: 'Te damos la bienvenida a ulnclaw Portal',
     signUp: 'Regístrate para empezar',
     placeholderIdeas: 'Dale una tarea a ulnclaw',
     placeholderRetired: 'Dale una tarea a tu agente',
@@ -877,8 +877,8 @@ const ja: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'ulnclaw へようこそ',
+    title: 'ulnclaw Agent へようこそ',
+    titlePortal: 'ulnclaw Portal へようこそ',
     signUp: '登録して始める',
     placeholderIdeas: 'ulnclaw にタスクを任せる',
     placeholderRetired: 'エージェントにタスクを任せる',
@@ -1040,8 +1040,8 @@ const zh: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: '欢迎使用 ulnclaw',
+    title: '欢迎使用 ulnclaw Agent',
+    titlePortal: '欢迎使用 ulnclaw Portal',
     signUp: '注册并开始',
     placeholderIdeas: '给 ulnclaw 布置任务',
     placeholderRetired: '给你的智能体布置任务',
@@ -1203,8 +1203,8 @@ const zhHant: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: '歡迎使用 ulnclaw',
+    title: '歡迎使用 ulnclaw Agent',
+    titlePortal: '歡迎使用 ulnclaw Portal',
     signUp: '註冊並開始',
     placeholderIdeas: '交辦任務給 ulnclaw',
     placeholderRetired: '交辦任務給你的代理',
@@ -1366,8 +1366,8 @@ const ru: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'Добро пожаловать в ulnclaw',
+    title: 'Добро пожаловать в ulnclaw Agent',
+    titlePortal: 'Добро пожаловать в ulnclaw Portal',
     signUp: 'Зарегистрироваться',
     placeholderIdeas: 'Дайте ulnclaw задачу',
     placeholderRetired: 'Дайте агенту задачу',
@@ -1529,8 +1529,8 @@ const ar: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'ulnclaw Portal',
-    title: 'مرحبًا بك في ulnclaw',
+    title: 'مرحبًا بك في ulnclaw Agent',
+    titlePortal: 'مرحبًا بك في ulnclaw Portal',
     signUp: 'سجّل للبدء',
     placeholderIdeas: 'أعطِ ulnclaw مهمة',
     placeholderRetired: 'أعطِ وكيلك مهمة',

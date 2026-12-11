@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/store/haptics', () => ({ $hapticsMuted: { get: vi.fn(() => false) } }))
 vi.mock('@/ulnclaw', () => ({
-  getulnclawConfigRecord: vi.fn(async () => ({})),
-  saveulnclawConfig: vi.fn(async () => undefined)
+  getUlnclawConfigRecord: vi.fn(async () => ({})),
+  saveUlnclawConfig: vi.fn(async () => undefined)
 }))
 
 import { $hapticsMuted } from '@/store/haptics'

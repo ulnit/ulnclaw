@@ -27,7 +27,6 @@ function host(overrides: Partial<DescriptorHost>): DescriptorHost {
 describe('detectDeviceFacts', () => {
   it('describes Windows with Git Bash in shell path form', () => {
     const bash = 'C:\\Program Files\\Git\\bin\\bash.exe'
-
     const facts = detectDeviceFacts(
       host({
         env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', ProgramFiles: 'C:\\Program Files' },
@@ -90,7 +89,6 @@ describe('detectDeviceFacts', () => {
 
   it('prefers the pinned PM cua-driver over a stale one on PATH', () => {
     const pinned = '/h/tools/cua-driver-0.52.0-linux-x64/cua-driver'
-
     const facts = detectDeviceFacts(
       host({
         exists: file => file === '/bin/bash' || file === pinned,

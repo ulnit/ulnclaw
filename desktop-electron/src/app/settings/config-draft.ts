@@ -1,7 +1,7 @@
 import { createContext, type RefObject } from 'react'
 
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
-import { type ProfileScope, saveulnclawConfig } from '@/ulnclaw'
+import { type ProfileScope, saveUlnclawConfig } from '@/ulnclaw'
 
 import { diffConfig } from './helpers'
 
@@ -78,7 +78,7 @@ export async function saveDraftSnapshot(
     diffConfig(pending.baseline, snapshot)
   )
 
-  const result = await saveulnclawConfig(patch, pending.writeScope, { unset })
+  const result = await saveUlnclawConfig(patch, pending.writeScope, { unset })
 
   if (!result.ok) {
     throw new Error(failedMessage)

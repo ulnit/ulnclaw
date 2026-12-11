@@ -174,7 +174,7 @@ export function restoreDescriptors(target: object, descriptors: Map<string, Save
   }
 }
 
-export function clearulnclawGlobalKeys(target: object): void {
+export function clearUlnclawGlobalKeys(target: object): void {
   for (const sym of Object.getOwnPropertySymbols(target)) {
     if (sym.description?.startsWith('ulnclaw.')) {
       Reflect.deleteProperty(target, sym)

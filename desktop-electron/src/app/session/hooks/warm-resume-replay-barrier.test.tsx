@@ -118,7 +118,7 @@ async function mountWithPendingReplay() {
       ...cache,
       queryClient,
       hydrateFromStoredSession: noop,
-      refreshulnclawConfig: noop,
+      refreshUlnclawConfig: noop,
       refreshSessions: noop
     })
 

@@ -18,9 +18,9 @@ import { MCP_DEEPLINK_NAME_RE } from '@/lib/mcp-deeplink'
 import { getServers } from '@/lib/mcp-servers'
 import { $mcpInstallRequest } from '@/store/mcp-deeplink-install'
 import { notify, readableError } from '@/store/notifications'
-import { getulnclawConfigRecord, saveMcpServers } from '@/ulnclaw'
+import { getUlnclawConfigRecord, saveMcpServers } from '@/ulnclaw'
 
-import { setulnclawConfigCache } from '../hooks/use-config-record'
+import { setUlnclawConfigCache } from '../hooks/use-config-record'
 
 /**
  * Explicit-confirm gate for `ulnclaw://mcp/install` deep links. The payload is
@@ -57,7 +57,7 @@ export function McpInstallDeepLinkDialog() {
 
     let cancelled = false
 
-    getulnclawConfigRecord()
+    getUlnclawConfigRecord()
       .then(config => {
         if (!cancelled) {
           setExistingNames(Object.keys(getServers(config)))
@@ -103,7 +103,7 @@ export function McpInstallDeepLinkDialog() {
       // Merge over the FRESHEST server map — saveMcpServers replaces the whole
       // `mcp_servers` document, so saving over a stale snapshot would drop
       // servers added elsewhere since the dialog opened.
-      const current = getServers(await getulnclawConfigRecord())
+      const current = getServers(await getUlnclawConfigRecord())
 
       if (Object.prototype.hasOwnProperty.call(current, trimmedName)) {
         setExistingNames(Object.keys(current))
@@ -114,7 +114,7 @@ export function McpInstallDeepLinkDialog() {
 
       const nextServers = { ...current, [trimmedName]: request.config }
       await saveMcpServers(nextServers)
-      setulnclawConfigCache(previous => (previous ? { ...previous, mcp_servers: nextServers } : previous))
+      setUlnclawConfigCache(previous => (previous ? { ...previous, mcp_servers: nextServers } : previous))
       notify({ kind: 'success', title: m.savedTitle, message: m.savedMessage(trimmedName) })
       $mcpInstallRequest.set(null)
       navigate(`/capabilities?tab=connectors&server=${encodeURIComponent(trimmedName)}`)

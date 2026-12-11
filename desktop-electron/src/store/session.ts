@@ -354,9 +354,7 @@ function workspaceCwdKey(connection: ulnclawConnection | null = $connection.get(
     return profile === 'default' ? WORKSPACE_CWD_KEY : `${WORKSPACE_CWD_KEY}.profile.${encodeURIComponent(profile)}`
   }
 
-  const base = encodeURIComponent(connection.baseUrl || 'remote')
-
-  return `${WORKSPACE_CWD_KEY}.remote.${base}.${encodeURIComponent(profile)}`
+  return `${WORKSPACE_CWD_KEY}${connectionScopeSuffix(connection)}`
 }
 
 export const getRememberedWorkspaceCwd = (): string => storedString(workspaceCwdKey())?.trim() || ''
@@ -653,10 +651,8 @@ export function mergeSessionPage(
   // primary-pool rows retain their legacy local identity; registry rows never
   // borrow titles/activity from a same-id conversation on another gateway.
   const profileKeyOf = (session: SessionInfo) => (session.profile ?? '').trim() || 'default'
-
   const ownerKeyOf = (session: SessionInfo) =>
     JSON.stringify([session.connection_id?.trim() || 'local', profileKeyOf(session)])
-
   const identity = (session: SessionInfo) => `${ownerKeyOf(session)}::${session.id}`
 
   const lineageIdentity = (session: SessionInfo) =>
@@ -680,10 +676,8 @@ export function mergeSessionPage(
     .filter(session => !session.is_internal_child)
     .map(session => {
       const exactPrev = prevById.get(identity(session)) ?? prevByLineage.get(lineageIdentity(session))
-
       const loosePrev =
         !exactPrev && !session.connection_id?.trim() ? prevByProfileId.get(profileIdentity(session)) : undefined
-
       const prev = exactPrev ?? loosePrev
       // (last_active = MAX(messages.timestamp)). Keep the fresher of the two.
       const last_active = Math.max(prev?.last_active ?? 0, session.last_active ?? 0)
@@ -706,15 +700,12 @@ export function mergeSessionPage(
   }
 
   const incomingIds = new Set(merged.map(identity))
-
   const incomingUntaggedProfileIds = new Set(
     merged.filter(session => !session.connection_id?.trim()).map(profileIdentity)
   )
-
   const incomingTaggedProfileIds = new Set(
     merged.filter(session => Boolean(session.connection_id?.trim())).map(profileIdentity)
   )
-
   // Deduplicate by compression lineage: when auto-compression rotates the tip
   // id (old #4 → new #5), the incoming page carries the new tip but the
   // previous list still holds the old one.  Without lineage-level dedup both

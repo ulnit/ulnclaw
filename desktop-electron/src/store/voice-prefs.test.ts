@@ -2,12 +2,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/ulnclaw', () => ({
-  getulnclawConfigRecord: vi.fn(async () => ({})),
-  saveulnclawConfig: vi.fn(async () => undefined)
+  getUlnclawConfigRecord: vi.fn(async () => ({})),
+  saveUlnclawConfig: vi.fn(async () => undefined)
 }))
 
 import { isVoiceStopCommand } from '@/lib/voice-stop-word'
-import { saveulnclawConfig } from '@/ulnclaw'
+import { saveUlnclawConfig } from '@/ulnclaw'
 
 import {
   $bargeInEnabled,
@@ -35,13 +35,13 @@ it('keeps the desktop toggle local across config refreshes', async () => {
         })
       }
 
-      vi.mocked(saveulnclawConfig).mockClear()
+      vi.mocked(saveUlnclawConfig).mockClear()
 
       try {
         await prefs.setAutoSpeakReplies(enabled)
         prefs.applyAutoSpeakFromConfig({ voice: { auto_tts: !enabled } })
         expect(prefs.$autoSpeakReplies.get()).toBe(enabled)
-        expect(saveulnclawConfig).not.toHaveBeenCalled()
+        expect(saveUlnclawConfig).not.toHaveBeenCalled()
         expect(localStorage.getItem('ulnclaw.desktop.autoSpeakReplies')).toBe(fails ? null : String(enabled))
       } finally {
         write.mockRestore()

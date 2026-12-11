@@ -9,8 +9,8 @@ import { esCloudSignIn } from './es_cloud_sign_in'
 import { esConnectorAccounts } from './es_connector_accounts'
 import { esConnectorCard } from './es_connector_card'
 import { esCronControl } from './es_cron_control'
+import { esErrorCard } from './es_error_card'
 import { esErrorCodes } from './es_error_codes'
-import { esErrorLayers } from './es_error_layers'
 import { esFirstRun } from './es_first_run'
 import { esGatewayHost } from './es_gateway_host'
 import { esInbox } from './es_inbox'
@@ -502,7 +502,7 @@ export const esOverrides = {
       codeSkewRestartRequired:
         'ulnclaw se actualizó, pero sigue ejecutando la versión anterior. Reinícialo para terminar la actualización.',
       rpcOutOfSync: 'La app y el backend están en versiones distintas. Actualiza ambos.',
-      restartulnclawFailed: 'No se pudo reiniciar ulnclaw'
+      restartUlnclawFailed: 'No se pudo reiniciar ulnclaw'
     },
     actions: {
       restartulnclaw: 'Reiniciar ulnclaw',
@@ -1890,9 +1890,9 @@ export const esOverrides = {
       sshPortDesc: 'En blanco = 22 o el puerto de ~/.ssh/config.',
       sshKeyTitle: 'Archivo de identidad',
       sshKeyDesc: 'Ruta de la clave privada. En blanco = ssh-agent o ~/.ssh/config.',
-      sshulnclawPathTitle: 'Ruta de ulnclaw (opcional)',
-      sshulnclawPathDesc: 'Ruta completa al binario remoto de ulnclaw. En blanco = detección automática.',
-      sshulnclawPathPlaceholder: 'detección automática',
+      sshUlnclawPathTitle: 'Ruta de ulnclaw (opcional)',
+      sshUlnclawPathDesc: 'Ruta completa al binario remoto de ulnclaw. En blanco = detección automática.',
+      sshUlnclawPathPlaceholder: 'detección automática',
       sshTestConnection: 'Probar SSH',
       sshConnect: 'Conectar',
       sshButtonsHint: 'Guardar se aplica en el próximo inicio. Conectar vuelve a conectar ahora.',
@@ -4177,6 +4177,7 @@ export const esOverrides = {
     todos: (done, total) => `Tareas ${done}/${total}`,
     previousTodos: (done, total) => `Tareas anteriores ${done}/${total}`,
     running: 'En ejecución',
+    tasksRunning: count => `${count} tarea${count === 1 ? '' : 's'} en curso`,
     stop: 'Detener',
     dismiss: 'Descartar',
     exit: code => `salida ${code}`,
@@ -5129,6 +5130,8 @@ export const esOverrides = {
       thought: 'Pensamiento',
       thoughtBriefly: 'Pensó brevemente',
       thoughtFor: duration => `Pensó durante ${duration}`,
+      worked: 'Trabajó',
+      workedFor: duration => `Trabajó durante ${duration}`,
       turnDuration: duration => `Este turno tomó ${duration}`,
       today: time => `Hoy, ${time}`,
       yesterday: time => `Ayer, ${time}`,
@@ -5140,7 +5143,7 @@ export const esOverrides = {
       dismissError: 'Descartar error',
       responseContinuing: 'Continuando…',
       responseStopped: 'Respuesta detenida',
-      ...esErrorLayers,
+      ...esErrorCard,
       errorCodes: {
         ...esErrorCodes,
         auth: {
@@ -5331,8 +5334,8 @@ export const esOverrides = {
       errorChooseModel: 'Elegir un modelo',
       errorCompressConversation: 'Comprimir conversación',
       errorCompressFailed: 'No se pudo comprimir la conversación',
-      errorOpenulnclawFolder: 'Abrir la carpeta de ulnclaw',
-      errorOpenulnclawFolderFailed: 'No se pudo abrir la carpeta de ulnclaw',
+      errorOpenUlnclawFolder: 'Abrir la carpeta de ulnclaw',
+      errorOpenUlnclawFolderFailed: 'No se pudo abrir la carpeta de ulnclaw',
       errorUpdateApiKey: 'Actualizar clave API',
       errorSignInAgain: (provider: string) => `Volver a iniciar sesión en ${provider}`,
       errorSignInFreeTier: 'Inicia sesión o regístrate en Nous Portal',

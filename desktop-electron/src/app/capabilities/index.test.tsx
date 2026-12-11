@@ -25,7 +25,7 @@ const getUsageAnalytics = vi.fn()
 const getProfiles = vi.fn()
 const getSkillContent = vi.fn()
 const getOfficialSkills = vi.fn()
-const getulnclawConfigRecord = vi.fn()
+const getUlnclawConfigRecord = vi.fn()
 const loadAgentPlugins = vi.fn()
 
 // Partial mock: keep the real module (CapabilitiesView pulls in @/store/profile,
@@ -45,7 +45,7 @@ vi.mock('@/ulnclaw', async importOriginal => ({
   getProfiles: () => getProfiles(),
   getSkillContent: (name: string, profile?: null | string) => getSkillContent(name, profile),
   getOfficialSkills: (profile?: null | string) => getOfficialSkills(profile),
-  getulnclawConfigRecord: (profile?: unknown) => getulnclawConfigRecord(profile)
+  getUlnclawConfigRecord: (profile?: unknown) => getUlnclawConfigRecord(profile)
 }))
 
 // The plugin list load is the observable edge of the Plugins tab and its count.
@@ -159,7 +159,7 @@ beforeEach(() => {
   getToolsetConfig.mockResolvedValue({ has_category: true, active_provider: null, providers: [] })
   getUsageAnalytics.mockResolvedValue({ tools: [] })
   getOfficialSkills.mockResolvedValue({ skills: [] })
-  getulnclawConfigRecord.mockResolvedValue({})
+  getUlnclawConfigRecord.mockResolvedValue({})
   loadAgentPlugins.mockResolvedValue(true)
   getSkillContent.mockResolvedValue({
     name: 'web-research',
@@ -1090,18 +1090,18 @@ describe('CapabilitiesView plugins and tab counts', { timeout: 60_000 }, () => {
     await screen.findByRole('switch', { name: 'Turn Web Search toolset off' })
 
     expect(loadAgentPlugins).not.toHaveBeenCalled()
-    expect(getulnclawConfigRecord).not.toHaveBeenCalled()
+    expect(getUlnclawConfigRecord).not.toHaveBeenCalled()
 
     // The redesigned page does count them.
     cleanup()
     await renderAt({ tab: 'toolsets' })
     await waitFor(() => expect(loadAgentPlugins).toHaveBeenCalled())
-    expect(getulnclawConfigRecord).toHaveBeenCalled()
+    expect(getUlnclawConfigRecord).toHaveBeenCalled()
   })
 
   it("the redesigned page does not count another machine's plugins through this window's gateway", async () => {
     await renderAt({ tab: 'toolsets', fixedConnection: 'homelab', fixedProfile: 'researcher' })
-    await waitFor(() => expect(getulnclawConfigRecord).toHaveBeenCalled())
+    await waitFor(() => expect(getUlnclawConfigRecord).toHaveBeenCalled())
 
     expect(loadAgentPlugins).not.toHaveBeenCalled()
   })

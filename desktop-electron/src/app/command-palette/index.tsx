@@ -97,7 +97,7 @@ import { canOpenNewWindow, openNewWindow } from '@/store/windows'
 import { luminance } from '@/themes/color'
 import { type ThemeMode, useTheme } from '@/themes/context'
 import { isUserTheme, resolveTheme } from '@/themes/user-themes'
-import { getulnclawConfigRecord, listAllProfileSessions } from '@/ulnclaw'
+import { getUlnclawConfigRecord, listAllProfileSessions } from '@/ulnclaw'
 
 import type { SidebarProjectTree } from '../chat/sidebar/projects/workspace-groups'
 import { buildSessionByAnyId, resolvePinnedSessions } from '../chat/sidebar/session-index'
@@ -762,7 +762,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
   // reopen paints from cache and revalidates in the background.
   const configQuery = useQuery({
     queryKey: ['command-palette', 'config'],
-    queryFn: () => getulnclawConfigRecord()
+    queryFn: () => getUlnclawConfigRecord()
   })
 
   // staleTime 0 (not the 60s client default): renames, pins, and archives

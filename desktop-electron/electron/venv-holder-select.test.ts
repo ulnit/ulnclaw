@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { hasWindowsPathPrefix, isExternalVenvHolder, isulnclawOwnedVenvDaemon } from './venv-holder-select'
+import { hasWindowsPathPrefix, isExternalVenvHolder, isUlnclawOwnedVenvDaemon } from './venv-holder-select'
 
 const SCRIPTS = 'C:\\ulnclaw\\venv\\Scripts'
 
 test('matches the hindsight daemon shim (exe under venv Scripts + hindsight cmdline)', () => {
   assert.equal(
-    isulnclawOwnedVenvDaemon(
+    isUlnclawOwnedVenvDaemon(
       'C:\\ulnclaw\\venv\\Scripts\\pythonw.exe',
       'C:\\ulnclaw\\venv\\Scripts\\pythonw.exe -m hindsight_api.main --daemon --idle-timeout 300 --port 9177',
       SCRIPTS
@@ -19,7 +19,7 @@ test('matches the hindsight daemon shim (exe under venv Scripts + hindsight cmdl
 
 test('Windows path prefix match is ordinal case-insensitive', () => {
   assert.equal(
-    isulnclawOwnedVenvDaemon(
+    isUlnclawOwnedVenvDaemon(
       'c:\\ulnclaw\\venv\\scripts\\python.exe',
       'python.exe -m hindsight_api.main --daemon',
       'C:\\ulnclaw\\venv\\Scripts'
@@ -30,17 +30,17 @@ test('Windows path prefix match is ordinal case-insensitive', () => {
 
 test('excludes external venv holders that are not the hindsight daemon', () => {
   // a user terminal running the ulnclaw CLI from the venv — must NOT be killed
-  assert.equal(isulnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\ulnclaw.exe', 'ulnclaw chat -q "hi"', SCRIPTS), false)
+  assert.equal(isUlnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\ulnclaw.exe', 'ulnclaw chat -q "hi"', SCRIPTS), false)
   // an unrelated python script using the venv interpreter
   assert.equal(
-    isulnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\python.exe', 'python C:\\tools\\import.py', SCRIPTS),
+    isUlnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\python.exe', 'python C:\\tools\\import.py', SCRIPTS),
     false
   )
 })
 
 test('excludes exes outside the venv even when the cmdline mentions hindsight', () => {
   assert.equal(
-    isulnclawOwnedVenvDaemon('C:\\Other\\pythonw.exe', 'pythonw -m hindsight_api.main --daemon', SCRIPTS),
+    isUlnclawOwnedVenvDaemon('C:\\Other\\pythonw.exe', 'pythonw -m hindsight_api.main --daemon', SCRIPTS),
     false
   )
 })
@@ -51,9 +51,9 @@ test('prefix boundary: sibling dirs (ScriptsX) do not match', () => {
 })
 
 test('null/undefined fields never match', () => {
-  assert.equal(isulnclawOwnedVenvDaemon(null, 'x', SCRIPTS), false)
-  assert.equal(isulnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\pythonw.exe', null, SCRIPTS), false)
-  assert.equal(isulnclawOwnedVenvDaemon(undefined, undefined, SCRIPTS), false)
+  assert.equal(isUlnclawOwnedVenvDaemon(null, 'x', SCRIPTS), false)
+  assert.equal(isUlnclawOwnedVenvDaemon('C:\\ulnclaw\\venv\\Scripts\\pythonw.exe', null, SCRIPTS), false)
+  assert.equal(isUlnclawOwnedVenvDaemon(undefined, undefined, SCRIPTS), false)
 })
 
 // --- isExternalVenvHolder (#62311) ------------------------------------------
@@ -90,7 +90,7 @@ test('never matches an unrelated process that merely borrows the venv interprete
     isExternalVenvHolder('C:\\ulnclaw\\venv\\Scripts\\python.exe', 'python C:\\tools\\import.py', SCRIPTS),
     false
   )
-  // hindsight daemon is selected by isulnclawOwnedVenvDaemon, not here
+  // hindsight daemon is selected by isUlnclawOwnedVenvDaemon, not here
   assert.equal(
     isExternalVenvHolder('C:\\ulnclaw\\venv\\Scripts\\pythonw.exe', 'pythonw -m hindsight_api.main --daemon', SCRIPTS),
     false

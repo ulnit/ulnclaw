@@ -1,4 +1,4 @@
-export function platformDefaultulnclawHome(
+export function platformDefaultUlnclawHome(
   home: string,
   env?: NodeJS.ProcessEnv,
   platform?: NodeJS.Platform,
@@ -14,4 +14,4 @@ export interface ulnclawHomeOptions {
   readWindowsHome?: () => string | null
 }
 
-export function resolveDesktopulnclawHome(options: ulnclawHomeOptions): string
+export function resolveDesktopUlnclawHome(options: ulnclawHomeOptions): string

@@ -38,7 +38,7 @@ import {
 } from '@/lib/icons'
 import { isEditableTarget } from '@/lib/keybinds/combo'
 import { typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
-import { servedByulnclawCloud } from '@/lib/ulnclaw-cloud-host'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
@@ -675,9 +675,9 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
           // On a Webapp ulnclaw Cloud serves, the page is backup only: that tab IS a cloud agent.
           {
             active: activeView === 'backup',
-            icon: servedByulnclawCloud() ? Archive : CloudUpload,
+            icon: servedByUlnclawCloud() ? Archive : CloudUpload,
             id: 'backup',
-            label: servedByulnclawCloud() ? t.settings.nav.backupOnly : t.settings.nav.backup,
+            label: servedByUlnclawCloud() ? t.settings.nav.backupOnly : t.settings.nav.backup,
             onSelect: () => setActiveView('backup')
           },
           {

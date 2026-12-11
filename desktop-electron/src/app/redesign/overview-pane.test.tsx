@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 // @vitest-environment jsdom
 import { host } from '@ulnclaw/plugin-sdk'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { $apiRequestScope } from '@/api/client'
 import { resetLastScreengrabs } from '@/app/chat/sidebar/portal/portal-agent-screen'
 import { $routineSelection, $routineSheet, closeRoutineSheet } from '@/app/routines/routines-store'
 import { group, split } from '@/components/pane-shell/tree/model'
 import { $layoutTree, noteActiveTreeGroup, setTreePaneHidden } from '@/components/pane-shell/tree/store'
+import type * as ulnclawApi from '@/ulnclaw'
+import type { CronJob, ProfileInfo } from '@/ulnclaw'
 import { I18nProvider } from '@/i18n'
 import * as CanonicalGroupDetailsModule from '@/plugins/ulnclaw-bots/canonical-group-details'
 import {
@@ -26,6 +29,8 @@ import { $interfaceMode, setInterfaceMode } from '@/store/interface-mode'
 import { _resetItemIndexForTests } from '@/store/item-index'
 import { $overviewContributions } from '@/store/overview-contributions'
 import { closeOverviewPane, openOverviewPane, OVERVIEW_PANE_ID } from '@/store/overview-pane'
+import { $portalAgentAvatars } from '@/store/portal-agent-avatar'
+import { $profiles } from '@/store/profile'
 import {
   clearApprovalRequest,
   clearSecretRequest,
@@ -42,8 +47,6 @@ import { $lastApprovalContentPane } from '@/store/session-focus'
 import { $shellChoice } from '@/store/shell-variant'
 import { registerToolPanelPane, unregisterToolPanelPane } from '@/store/tool-panel-panes'
 import type { SessionInfo } from '@/types/ulnclaw'
-import type * as ulnclawApi from '@/ulnclaw'
-import type { CronJob } from '@/ulnclaw'
 
 import { $activeOverviewKey, toggleOverviewPane } from './developer-tool-panel'
 import { OverviewPane } from './overview-pane'
@@ -138,6 +141,9 @@ afterEach(() => {
   clearSudoRequest()
   clearSecretRequest()
   $fleetRoster.set(null)
+  $apiRequestScope.set({ connectionId: null, profile: null })
+  $portalAgentAvatars.set({})
+  $profiles.set([])
   $gatewayState.set('idle')
   $routineSelection.set(null)
   commitCronJobsRequest(beginCronJobsRequest('\u0000all'), [])
@@ -308,7 +314,6 @@ describe('OverviewPane', () => {
     setSelectedStoredSessionId('screen-chat')
 
     const view = renderPane()
-
     const image = await waitFor(() => {
       const found = view.container.querySelector<HTMLImageElement>('[data-section="screen"] img')
 
@@ -408,6 +413,60 @@ describe('OverviewPane', () => {
     view.rerender(paneTree())
 
     expect(view.container.querySelector('[data-section="screen"] img')).toBeNull()
+  })
+
+  it('names the default agent and draws its orb as the sidebar does, not as a built-in ulnclaw', async () => {
+    $profiles.set([{ display_name: 'Atlas', is_default: true, name: 'default' } as ProfileInfo])
+    setSessions([row('quiet', 'Small talk')])
+    setSelectedStoredSessionId('quiet')
+
+    renderPane()
+
+    expect(await screen.findByRole('heading', { name: 'Atlas' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'ulnclaw' })).toBeNull()
+  })
+
+  it('reads a remote default agent’s Bot Mode title and stored artwork from its own machine', async () => {
+    // A new chat: no session is focused, so the pane reads the agent in front.
+    setSessions([])
+    setSelectedStoredSessionId(null)
+    $apiRequestScope.set({ connectionId: 'remote', profile: 'default' })
+    $fleetRoster.set({
+      agents: [
+        {
+          connectionId: 'remote',
+          connectionKind: 'remote',
+          connectionLabel: 'Studio',
+          handle: 'default',
+          profile: 'default',
+          profileMetadata: { title: 'Atlas' }
+        }
+      ],
+      primaryConnectionId: 'remote',
+      sources: [{ connectionId: 'remote', kind: 'remote', label: 'Studio', reachable: true }]
+    })
+    $portalAgentAvatars.set({ 'remote:default': { color: '#a33f00', index: 42, inverted: false } })
+
+    const { container } = renderPane()
+
+    // The artwork first: it is keyed by the agent's machine, not by its name.
+    await waitFor(() =>
+      expect(container.querySelector('.portal-overview-orb .portal-agent-orb')?.getAttribute('data-avatar-index')).toBe(
+        '42'
+      )
+    )
+    expect(screen.getByRole('heading', { name: 'Atlas' })).toBeTruthy()
+  })
+
+  it('names a remote chat’s agent neutrally while its roster loads, never with a same-named local profile', async () => {
+    $profiles.set([{ display_name: 'Local Atlas', is_default: true, name: 'default' } as ProfileInfo])
+    setSessions([{ ...row('far', 'Remote plan'), connection_id: 'remote' }])
+    setSelectedStoredSessionId('far')
+
+    renderPane()
+
+    expect(await screen.findByRole('heading', { name: 'ulnclaw' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Local Atlas' })).toBeNull()
   })
 
   it('offers no routine creation when this bot belongs to another machine', async () => {
@@ -557,7 +616,6 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
       makeMember('m5', 'Five'),
       makeMember('m6', 'Six')
     ]
-
     publishGroupOverview(makeGroup({ room: { members, name: 'Big room', revision: 1, room_id: 'group-room-1' } }))
 
     const { container } = renderPane()
@@ -629,7 +687,6 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
         }
       ]
     })
-
     publishGroupOverview(group)
 
     const { container } = renderPane()
@@ -705,13 +762,11 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
       paneId: 'plugin-workspace:ulnclaw-bots:group:room-a',
       room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room A', revision: 1, room_id: 'room-a' }
     })
-
     const groupB = makeGroup({
       key: 'canonical:local:default:room-b',
       paneId: 'plugin-workspace:ulnclaw-bots:group:room-b',
       room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room B', revision: 1, room_id: 'room-b' }
     })
-
     publishGroupOverview(groupA)
     publishGroupOverview(groupB)
 

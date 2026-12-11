@@ -20,7 +20,7 @@ vi.mock('@/store/gateway', () => ({
 }))
 
 vi.mock('@/ulnclaw', () => ({
-  getulnclawConfig: vi.fn(),
+  getUlnclawConfig: vi.fn(),
   getProfiles: vi.fn(),
   ulnclawApi: vi.fn(),
   setApiRequestProfile: vi.fn(),

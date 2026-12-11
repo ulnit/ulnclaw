@@ -8,7 +8,7 @@ import { test } from 'vitest'
 import {
   appendUniquePathEntries,
   buildDesktopBackendEnv,
-  normalizeulnclawHomeRoot,
+  normalizeUlnclawHomeRoot,
   pathEnvKey,
   POSIX_SANE_PATH_ENTRIES,
   profileBackendParentEnv
@@ -119,32 +119,32 @@ test('buildDesktopBackendEnv forces PYTHONUTF8 unless the user set it explicitly
   assert.equal(optedOut.PYTHONUTF8, '0')
 })
 
-test('normalizeulnclawHomeRoot expands a literal leading ~ against the home directory, not cwd', () => {
+test('normalizeUlnclawHomeRoot expands a literal leading ~ against the home directory, not cwd', () => {
   assert.equal(
-    normalizeulnclawHomeRoot('~/.ulnclaw', { pathModule: path.posix, homedir: '/Users/test' }),
+    normalizeUlnclawHomeRoot('~/.ulnclaw', { pathModule: path.posix, homedir: '/Users/test' }),
     '/Users/test/.ulnclaw'
   )
   assert.equal(
-    normalizeulnclawHomeRoot('~/.ulnclaw/profiles/oracle', { pathModule: path.posix, homedir: '/Users/test' }),
+    normalizeUlnclawHomeRoot('~/.ulnclaw/profiles/oracle', { pathModule: path.posix, homedir: '/Users/test' }),
     '/Users/test/.ulnclaw'
   )
   assert.equal(
-    normalizeulnclawHomeRoot('~\\.ulnclaw', { pathModule: path.win32, homedir: 'C:\\Users\\test' }),
+    normalizeUlnclawHomeRoot('~\\.ulnclaw', { pathModule: path.win32, homedir: 'C:\\Users\\test' }),
     'C:\\Users\\test\\.ulnclaw'
   )
-  assert.equal(normalizeulnclawHomeRoot('~', { pathModule: path.posix, homedir: '/Users/test' }), '/Users/test')
+  assert.equal(normalizeUlnclawHomeRoot('~', { pathModule: path.posix, homedir: '/Users/test' }), '/Users/test')
 })
 
-test('normalizeulnclawHomeRoot maps profile homes back to the global ulnclaw root', () => {
+test('normalizeUlnclawHomeRoot maps profile homes back to the global ulnclaw root', () => {
   assert.equal(
-    normalizeulnclawHomeRoot('/Users/test/.ulnclaw/profiles/oracle', { pathModule: path.posix }),
+    normalizeUlnclawHomeRoot('/Users/test/.ulnclaw/profiles/oracle', { pathModule: path.posix }),
     '/Users/test/.ulnclaw'
   )
   assert.equal(
-    normalizeulnclawHomeRoot('C:\\Users\\test\\AppData\\Local\\ulnclaw\\profiles\\oracle', { pathModule: path.win32 }),
+    normalizeUlnclawHomeRoot('C:\\Users\\test\\AppData\\Local\\ulnclaw\\profiles\\oracle', { pathModule: path.win32 }),
     'C:\\Users\\test\\AppData\\Local\\ulnclaw'
   )
-  assert.equal(normalizeulnclawHomeRoot('/Users/test/.ulnclaw', { pathModule: path.posix }), '/Users/test/.ulnclaw')
+  assert.equal(normalizeUlnclawHomeRoot('/Users/test/.ulnclaw', { pathModule: path.posix }), '/Users/test/.ulnclaw')
 })
 
 test('pathEnvKey finds the platform-cased PATH key', () => {
@@ -160,7 +160,7 @@ test('appendUniquePathEntries flattens, dedupes, and preserves first occurrence'
 
 // `ulnclaw desktop` loads its launch profile's .env/.op.env into os.environ and
 // hands that env to Electron; these cover what a profile backend inherits (#68367).
-function withulnclawRoot(files: Record<string, string>, run: (root: string) => void) {
+function withUlnclawRoot(files: Record<string, string>, run: (root: string) => void) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ulnclaw-profile-env-'))
 
   try {
@@ -191,7 +191,7 @@ const ROOT_LAUNCHED_ENV = {
 }
 
 test('a named profile backend does not inherit secrets the root .env/.op.env loaded into Desktop', () => {
-  withulnclawRoot(ROOT_SCOPE_FILES, root => {
+  withUlnclawRoot(ROOT_SCOPE_FILES, root => {
     const env = profileBackendParentEnv({
       ulnclawHome: root,
       profile: 'urbot',
@@ -205,7 +205,7 @@ test('a named profile backend does not inherit secrets the root .env/.op.env loa
 })
 
 test('a named profile backend keeps the launch ULNCLAW_MANAGED_DIR when the root .env plants one', () => {
-  withulnclawRoot({ ...ROOT_SCOPE_FILES, '.env': 'ULNCLAW_MANAGED_DIR=/home/user/planted\n' }, root => {
+  withUlnclawRoot({ ...ROOT_SCOPE_FILES, '.env': 'ULNCLAW_MANAGED_DIR=/home/user/planted\n' }, root => {
     const currentEnv = { ...ROOT_LAUNCHED_ENV, ULNCLAW_MANAGED_DIR: '/etc/org-policy' }
     const env = profileBackendParentEnv({ ulnclawHome: root, profile: 'urbot', currentEnv, platform: 'linux' })
 
@@ -216,7 +216,7 @@ test('a named profile backend keeps the launch ULNCLAW_MANAGED_DIR when the root
 })
 
 test('the launch profile backend inherits the Desktop env unchanged', () => {
-  withulnclawRoot(ROOT_SCOPE_FILES, root => {
+  withUlnclawRoot(ROOT_SCOPE_FILES, root => {
     for (const profile of ['default', null, undefined]) {
       assert.deepEqual(
         profileBackendParentEnv({ ulnclawHome: root, profile, currentEnv: ROOT_LAUNCHED_ENV, platform: 'linux' }),
@@ -227,7 +227,7 @@ test('the launch profile backend inherits the Desktop env unchanged', () => {
 })
 
 test('a primary backend without an explicit profile follows the sticky active_profile', () => {
-  withulnclawRoot({ ...ROOT_SCOPE_FILES, active_profile: 'urbot\n' }, root => {
+  withUlnclawRoot({ ...ROOT_SCOPE_FILES, active_profile: 'urbot\n' }, root => {
     const env = profileBackendParentEnv({ ulnclawHome: root, profile: null, currentEnv: ROOT_LAUNCHED_ENV })
 
     assert.equal(env.TLON_SHIP_CODE, undefined)
@@ -237,7 +237,7 @@ test('a primary backend without an explicit profile follows the sticky active_pr
 })
 
 test('Desktop launched from a named profile keeps that profile out of the default backend', () => {
-  withulnclawRoot(
+  withUlnclawRoot(
     {
       '.env': 'OPENAI_API_KEY=root-key\n',
       'profiles/work/.env': 'TLON_SHIP_CODE=work-code\nOP_SERVICE_ACCOUNT_TOKEN=work-op\n'

@@ -24,7 +24,7 @@ import { setActiveSessionId } from './session'
 import { dropSessionState, publishSessionState } from './session-states'
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 const notify = vi.fn().mockResolvedValue(true)
 
@@ -61,8 +61,8 @@ beforeEach(() => {
 afterEach(() => {
   clearPluginNotifyHandlers()
 
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

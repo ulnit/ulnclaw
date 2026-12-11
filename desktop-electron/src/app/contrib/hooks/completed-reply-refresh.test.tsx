@@ -136,7 +136,7 @@ function Harness({
     ...cache,
     queryClient,
     hydrateFromStoredSession: fallback ? hydrate : noop,
-    refreshulnclawConfig: noop,
+    refreshUlnclawConfig: noop,
     refreshSessions: noop
   })
   refresh = useCallback(
@@ -170,7 +170,7 @@ function Harness({
     refreshActiveTranscript: refresh,
     refreshCronJobs: noop,
     refreshCurrentModel: noop,
-    refreshulnclawConfig: noop,
+    refreshUlnclawConfig: noop,
     refreshMessagingSessions: noop,
     refreshSessions: noop,
     requestGateway: async () => ({ sessions: [] }) as never,

@@ -15,7 +15,7 @@ const gatewayMocks = vi.hoisted(() => ({
 vi.mock('@/ulnclaw', async importOriginal => {
   const actual = await importOriginal<typeof ulnclawModule>()
 
-  class FakeulnclawGateway {
+  class FakeUlnclawGateway {
     connectionState = 'closed'
     wsUrl = ''
     request = vi.fn()
@@ -48,7 +48,7 @@ vi.mock('@/ulnclaw', async importOriginal => {
     }
   }
 
-  return { ...actual, ulnclawGateway: FakeulnclawGateway }
+  return { ...actual, ulnclawGateway: FakeUlnclawGateway }
 })
 
 // A secondary's reopen does `await import('@/store/session-states')` (store/gateway.ts). Load that

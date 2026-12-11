@@ -29,7 +29,7 @@ vi.mock('@/app/gateway/hooks/use-gateway-request', () => ({
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<object>()),
   getEnvVars: async () => ({}),
-  getulnclawConfigSchema: async () => ({ fields: {} })
+  getUlnclawConfigSchema: async () => ({ fields: {} })
 }))
 
 vi.mock('../hooks/use-config-record', () => ({

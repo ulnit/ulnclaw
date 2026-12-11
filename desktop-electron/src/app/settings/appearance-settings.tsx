@@ -74,9 +74,9 @@ import { getBaseColors, useTheme } from '@/themes/context'
 import { installVscodeThemeFromMarketplace } from '@/themes/install'
 import type { DesktopTheme } from '@/themes/types'
 import { $marketplaceInstalls, isUserTheme, removeUserTheme } from '@/themes/user-themes'
-import { saveulnclawConfig } from '@/ulnclaw'
+import { saveUlnclawConfig } from '@/ulnclaw'
 
-import { setulnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
+import { setUlnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
 
 import { appearanceAdvancedCopy, type AppearanceAdvancedCopy, readingWidthLabels } from './appearance-advanced-copy'
 import { AppearanceExtraSlot } from './appearance-contrib'
@@ -125,17 +125,17 @@ function ResumeLastSessionSetting() {
     }
 
     const next = setNested(config, 'display.resume_last_session', on)
-    setulnclawConfigCache(next)
+    setUlnclawConfigCache(next)
     // Sparse patch: PUT /api/config deep-merges, and echoing the cached
     // snapshot would overwrite keys other surfaces changed since it loaded.
-    void saveulnclawConfig(setNested({}, 'display.resume_last_session', on), writeScope)
+    void saveUlnclawConfig(setNested({}, 'display.resume_last_session', on), writeScope)
       .then(result => {
         if (!result.ok) {
           throw new Error(t.settings.config.autosaveFailed)
         }
       })
       .catch(error => {
-        setulnclawConfigCache(config)
+        setUlnclawConfigCache(config)
         notifyError(error, t.settings.config.autosaveFailed)
       })
   }

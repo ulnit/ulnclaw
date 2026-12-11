@@ -13,7 +13,6 @@ import {
   type RefObject,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -24,6 +23,7 @@ import { AnsiText } from '@/components/assistant-ui/ansi-text'
 import { MarkdownImage } from '@/components/assistant-ui/markdown-text'
 import { SET_THEME_TOOL, setThemeCall } from '@/components/assistant-ui/theme-picker/args'
 import { TimelineTimestamp } from '@/components/assistant-ui/thread/timeline-timestamp'
+import { useWorkFolded } from '@/components/assistant-ui/thread/turn-work-fold'
 import { useElapsedSeconds } from '@/components/chat/activity-timer'
 import { ActivityTimerText } from '@/components/chat/activity-timer-text'
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
@@ -47,6 +47,7 @@ import { useI18n } from '@/i18n'
 import { connectorCalls, mcpTargets } from '@/lib/connector-tools'
 import { PrettyLink, LinkifiedText as SharedLinkifiedText, urlSlugTitleLabel } from '@/lib/external-link'
 import { AlertCircle, CheckCircle2 } from '@/lib/icons'
+import { isVisibleWhenWorkFolded } from '@/lib/tool-render-class'
 import { toolResultRecord } from '@/lib/tool-result-metadata'
 import { type EnterAnimationRef, useEnterAnimation } from '@/lib/use-enter-animation'
 import { cn } from '@/lib/utils'
@@ -89,7 +90,6 @@ import {
   type ToolView
 } from './fallback-model'
 import { isToolCallPart, summarizeToolRun } from './run-summary'
-import { ToolRunTicker } from './run-ticker'
 import {
   ToolOutputPreviewBar,
   type ToolOutputPreviewCopy,
@@ -554,7 +554,6 @@ function ToolEntry({ part }: ToolEntryProps) {
   const isPending = messageRunning && effectiveResult === undefined && completedAt === undefined
   const inlineDiff = inlineDiffFromResult(toolResultRecord(stablePart))
   const isFileEdit = useIsDrawnFileEdit(toolName)
-
   // A file edit showing its inline diff is the deliverable, not activity: it
   // keeps its own disclosure namespace so the next step never retracts it and a
   // reload never strips its open state.
@@ -562,7 +561,6 @@ function ToolEntry({ part }: ToolEntryProps) {
     isFileEdit && inlineDiff
       ? toolDiffDisclosureId(messageId, stablePart)
       : toolEntryDisclosureId(messageId, stablePart)
-
   const dismissed = useStore($toolRowDismissed(disclosureId))
   const defaultOpen = Boolean(inlineDiff) && !hideCodeDiffs
   const disclosureOpen = useDisclosureOpen(disclosureId, defaultOpen)
@@ -639,7 +637,9 @@ function ToolEntry({ part }: ToolEntryProps) {
   // read_file / terminal result can be huge. Memoize on the view fields so it
   // recomputes only when the tool's content changes, not on every parent
   // re-render (tool rows re-render on every stream tick of the running message).
-  const detailMatchesSubtitle = useMemo(() => looksRedundant(view.subtitle, view.detail), [view.subtitle, view.detail])
+  // Only the title: the header never draws the subtitle, so for a command whose
+  // whole output is one line (`du -sh`, `--version`), matching it against the
+  // subtitle hid the only place that output appears.
   const detailMatchesTitle = useMemo(() => looksRedundant(view.title, view.detail), [view.title, view.detail])
 
   const showDetail =
@@ -647,7 +647,7 @@ function ToolEntry({ part }: ToolEntryProps) {
     (Boolean(view.stdout || view.stderr) ||
       (view.status === 'error' && Boolean(detailSections.summary || detailSections.body)) ||
       (view.status === 'notice' && Boolean(view.detail)) ||
-      (view.status !== 'error' && Boolean(view.detail) && !detailMatchesTitle && !detailMatchesSubtitle))
+      (view.status !== 'error' && Boolean(view.detail) && !detailMatchesTitle))
 
   const renderDetailAsCode =
     view.status !== 'error' &&
@@ -671,7 +671,6 @@ function ToolEntry({ part }: ToolEntryProps) {
   // When the row still holds a server-truncated preview, Copy fetches the full
   // row on demand so the user never copies a clipped snippet.
   const copyAction = useMemo(() => toolCopyPayload(stablePart, view), [stablePart, view])
-
   const copyText = useMemo(
     () => preview.resolveCopyText(stablePart, copyAction.text),
     [copyAction.text, preview, stablePart]
@@ -705,7 +704,6 @@ function ToolEntry({ part }: ToolEntryProps) {
   // It goes in the in-flow `action` slot (not `trailing`) so it can't overlap
   // the disclosure caret's hit-target — see the comment above `trailing`.
   const hidesUndrawnEdit = useHidesUndrawnEdit(isFileEdit && !isPending, view)
-
   const dismissAction = canDismiss ? (
     <Button
       aria-label={statusCopy.dismiss}
@@ -1335,20 +1333,13 @@ const ToolRun: FC<PropsWithChildren<{ endIndex: number; startIndex: number }>> =
   const rowOpen = useStore(useMemo(() => $anyToolDisclosureOpen(entryIds), [entryIds]))
   const enterRef = useEnterAnimation(messageRunning, `tool-run:${key}`)
   const representedByApproval = !recordView && approval && currentTurn && approvalActivity
-  const expanded = count < 2 || (persistedOpen ?? rowOpen)
+  // A chat's work log is one row per call, live and settled; the finished turn
+  // folds as a whole (`thread/turn-work-fold.tsx`). Only a record outside a chat
+  // still sums a run into one line.
+  const summarized = recordView
+  const expanded = !summarized || count < 2 || (persistedOpen ?? rowOpen)
   const collapsed = representedByApproval && !rowOpen && !persistedOpen
   const reduced = useReducedMotion()
-
-  // A live run growing from one call to two swaps the visible row for the
-  // ticker and closes the single-call drawer. That close is a layout hand-off,
-  // not a user retract — land it instantly instead of animating a 460ms list
-  // collapsing underneath the incoming ticker.
-  const previousCount = useRef(count)
-  const grewIntoRun = count >= 2 && previousCount.current < 2 && !expanded
-
-  useLayoutEffect(() => {
-    previousCount.current = count
-  }, [count])
 
   // The original runtime stays mounted while its summary owns the activity.
   // Reveal its footprint gradually when the last approval clears, instead of
@@ -1361,13 +1352,13 @@ const ToolRun: FC<PropsWithChildren<{ endIndex: number; startIndex: number }>> =
         count={count}
         enterRef={enterRef}
         expanded={expanded}
-        instantClose={grewIntoRun}
         live={live}
         onToggle={() => setToolDisclosureOpen(disclosureId, !expanded)}
         reduced={Boolean(reduced)}
         representedByApproval={Boolean(representedByApproval)}
         shouldAnimateIn={Boolean(currentTurn && approvalActivity && messageRunning && !reduced)}
         startedAt={startedAt}
+        summarized={summarized}
         summary={summary}
         userDevice={userDevice}
       >
@@ -1384,13 +1375,13 @@ function ToolRunFrame({
   count,
   enterRef,
   expanded,
-  instantClose,
   live,
   onToggle,
   reduced,
   representedByApproval,
   shouldAnimateIn,
   startedAt,
+  summarized,
   summary,
   userDevice
 }: PropsWithChildren<{
@@ -1399,13 +1390,13 @@ function ToolRunFrame({
   count: number
   enterRef: EnterAnimationRef
   expanded: boolean
-  instantClose: boolean
   live: boolean
   onToggle: () => void
   reduced: boolean
   representedByApproval: boolean
   shouldAnimateIn: boolean
   startedAt?: number
+  summarized: boolean
   summary: string
   userDevice: boolean
 }>) {
@@ -1422,12 +1413,13 @@ function ToolRunFrame({
       data-tool-count={count}
       data-tool-group=""
       data-tool-group-open={expanded ? '' : undefined}
+      data-tool-summarized={summarized ? '' : undefined}
       inert={collapsed}
       initial={shouldAnimateIn ? { height: 0 } : false}
       ref={enterRef}
       transition={{ duration: reduced ? 0 : 0.22, ease: 'easeInOut' }}
     >
-      {count > 1 && !representedByApproval && (
+      {summarized && count > 1 && !representedByApproval && (
         <ToolRunHeader
           completedAt={completedAt}
           count={count}
@@ -1441,8 +1433,7 @@ function ToolRunFrame({
           userDevice={userDevice}
         />
       )}
-      {count > 1 && live && !expanded && <ToolRunTicker>{children}</ToolRunTicker>}
-      <ToolDrawerBody focusRef={toggleRef} instant={instantClose} open={expanded}>
+      <ToolDrawerBody focusRef={toggleRef} open={expanded}>
         <div className="grid grid-cols-1 min-w-0 max-w-full gap-(--tool-row-gap)" data-tool-steps="">
           {children}
         </div>
@@ -1495,8 +1486,17 @@ export const ToolGroupSlot: FC<PropsWithChildren<{ endIndex: number; startIndex:
 
     return recordView ? [{ end: names.length - 1, kind: 'run', start: 0 } as const] : splitRunItems(names)
   }, [recordView, toolNameKey])
-
   const rows = Children.toArray(children)
+  const messageId = useAuiState(state => state.message.id)
+  const folded = useWorkFolded(messageId, startIndex)
+
+  // A finished turn's work is one line above the answer; only what the user
+  // asked for or decided on (an image, a consent card) stays out of it.
+  if (folded) {
+    const names = toolNameKey.split('\u0000')
+
+    return rows.filter((_, index) => isVisibleWhenWorkFolded(names[index] ?? ''))
+  }
 
   // The run scaffold ("Explored N files") is part of the tool feed and follows
   // display.tool_progress. Children still mount so clarify, diffs, and failed

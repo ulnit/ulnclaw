@@ -291,7 +291,7 @@ interface ulnclawAddFlags {
 
 const ARGS_END = -1
 
-const emptyulnclawFlags = (): ulnclawAddFlags => ({
+const emptyUlnclawFlags = (): ulnclawAddFlags => ({
   args: [],
   auth: null,
   command: null,
@@ -315,7 +315,7 @@ function readEnvPairs(env: Record<string, string>, tokens: string[], index: numb
   return i
 }
 
-function readulnclawToken(flags: ulnclawAddFlags, tokens: string[], index: number): number {
+function readUlnclawToken(flags: ulnclawAddFlags, tokens: string[], index: number): number {
   const token = tokens[index]
 
   if (token === '--args') {
@@ -378,11 +378,11 @@ function ulnclawEntry(flags: ulnclawAddFlags): McpImportEntry | null {
   return { config, name }
 }
 
-function fromulnclawAdd(tokens: string[]): McpImportEntry | null {
-  const flags = emptyulnclawFlags()
+function fromUlnclawAdd(tokens: string[]): McpImportEntry | null {
+  const flags = emptyUlnclawFlags()
 
   for (let i = 3; i < tokens.length; i++) {
-    i = readulnclawToken(flags, tokens, i)
+    i = readUlnclawToken(flags, tokens, i)
 
     if (i === ARGS_END) {
       break
@@ -494,7 +494,7 @@ function parseLine(line: string): McpImportEntry[] | null {
   }
 
   if (tokens[0] === 'ulnclaw' && tokens[1] === 'mcp' && tokens[2] === 'add') {
-    const entry = fromulnclawAdd(tokens)
+    const entry = fromUlnclawAdd(tokens)
 
     return entry ? [entry] : null
   }

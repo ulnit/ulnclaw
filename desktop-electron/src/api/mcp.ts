@@ -79,7 +79,7 @@ export function saveMcpServerTools(
 }
 
 /** Replace the whole `mcp_servers` map (the mcp.json editor's save). Unlike
- *  `saveulnclawConfig`, this REPLACES rather than deep-merges, so deletes,
+ *  `saveUlnclawConfig`, this REPLACES rather than deep-merges, so deletes,
  *  re-enables (dropping `enabled: false`), and removed nested fields persist. */
 export function saveMcpServers(
   servers: Record<string, Record<string, unknown>>,
@@ -109,7 +109,7 @@ export function mcpOAuthRpc(scope?: ProfileScope) {
 // ---------------------------------------------------------------------------
 // MCP servers — structured list / test / enable toggle / catalog (parity with
 // `ulnclaw mcp` and the dashboard MCP page). Raw JSON editing stays in
-// config.yaml via saveulnclawConfig.
+// config.yaml via saveUlnclawConfig.
 // ---------------------------------------------------------------------------
 
 export function listMcpServers(): Promise<{ servers: McpServerSummary[] }> {

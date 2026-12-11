@@ -56,7 +56,7 @@ export interface ulnclawCloudRuntimeDeps {
   log: (line: string) => void
 }
 
-export function createulnclawCloudRuntime(deps: ulnclawCloudRuntimeDeps) {
+export function createUlnclawCloudRuntime(deps: ulnclawCloudRuntimeDeps) {
   const portalSession = createPortalSession({
     resolvePortalBaseUrl: deps.portalBaseUrl,
     loadTokens: deps.nativeTokens.load,
@@ -147,7 +147,7 @@ export function createulnclawCloudRuntime(deps: ulnclawCloudRuntimeDeps) {
   return { portalSession, agentRegistry, agentAuth, discover, machines, tokenRoute, normalizeUrl: deps.normalizeUrl }
 }
 
-export type ulnclawCloudRuntime = ReturnType<typeof createulnclawCloudRuntime>
+export type ulnclawCloudRuntime = ReturnType<typeof createUlnclawCloudRuntime>
 
 /** The runtime's token route resolved per call, for the coordinator built before the runtime. */
 export function lateCloudTokenRoute(route: () => CloudTokenRoute): CloudTokenRoute {
@@ -185,7 +185,7 @@ async function agentSignIn(
 }
 
 /** The single-session `ulnclaw:cloud:*` channels the renderer's `cloud` bridge rides. */
-export function registerulnclawCloudIpc(
+export function registerUlnclawCloudIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   cloud: ulnclawCloudRuntime,
   deps: ulnclawCloudIpcDeps

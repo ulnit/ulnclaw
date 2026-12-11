@@ -8,7 +8,7 @@ import { confirmInScope } from '@/store/confirm'
 import { notifyError } from '@/store/notifications'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
-import { getulnclawConfigDefaults, getulnclawConfigRecord, saveulnclawConfig } from '@/ulnclaw'
+import { getUlnclawConfigDefaults, getUlnclawConfigRecord, saveUlnclawConfig } from '@/ulnclaw'
 
 import { ListRow } from './primitives'
 import { useScopeConfirmDetails, useSettingsRequestScope } from './profile-scope'
@@ -25,7 +25,7 @@ export function useConfigTransfer(importInputRef: RefObject<HTMLInputElement | n
 
   const exportConfig = async () => {
     try {
-      const cfg = await getulnclawConfigRecord(scope)
+      const cfg = await getUlnclawConfigRecord(scope)
       const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -59,7 +59,7 @@ export function useConfigTransfer(importInputRef: RefObject<HTMLInputElement | n
     }
 
     try {
-      await saveulnclawConfig(await getulnclawConfigDefaults(scope), scope)
+      await saveUlnclawConfig(await getUlnclawConfigDefaults(scope), scope)
       triggerHaptic('success')
       onConfigSaved?.()
     } catch (err) {

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type * as ulnclawApi from '@/ulnclaw'
+import type * as UlnclawApi from '@/ulnclaw'
 
 const getStatus = vi.fn()
 const ulnclawApi = vi.fn()
 const confirm = vi.fn()
 
 vi.mock('@/ulnclaw', async importOriginal => ({
-  ...(await importOriginal<typeof ulnclawApi>()),
+  ...(await importOriginal<typeof UlnclawApi>()),
   getStatus: () => getStatus(),
   ulnclawApi: (request: unknown) => ulnclawApi(request)
 }))

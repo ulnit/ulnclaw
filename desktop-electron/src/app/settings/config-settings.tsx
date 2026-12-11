@@ -34,7 +34,7 @@ import { $settingsRequestProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
 import { $autoSpeakReplies, setAutoSpeakReplies } from '@/store/voice-prefs'
 import type { ConfigFieldSchema, ulnclawConfigRecord } from '@/types/ulnclaw'
-import { getElevenLabsVoices, getulnclawConfigSchema } from '@/ulnclaw'
+import { getElevenLabsVoices, getUlnclawConfigSchema } from '@/ulnclaw'
 
 import { useAgentSettingsEditorCopy } from '../agent-settings/settings-copy'
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
@@ -290,7 +290,7 @@ function ConfigSettingsInner({
       : scopeProfile == null
         ? ['ulnclaw-config-schema']
         : ['ulnclaw-config-schema', normalizeProfileKey(scopeProfile)],
-    queryFn: () => getulnclawConfigSchema(requestScope),
+    queryFn: () => getUlnclawConfigSchema(requestScope),
     staleTime: 5 * 60 * 1000
   })
 

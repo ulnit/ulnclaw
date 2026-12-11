@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reasoningEffortPending } from '@/app/chat/session-view'
 import type { ClientSessionState } from '@/app/types'
+import type * as ulnclawModule from '@/ulnclaw'
 import { textPart, toChatMessages } from '@/lib/chat-messages'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { clearSessionDraft, stashSessionDraft, takeSessionDraft } from '@/store/composer'
@@ -12,7 +13,6 @@ import { $cronRunReadOnlyVerdicts, recordCronRunVerdict } from '@/store/read-onl
 import { $activeSessionId, setSessionOwnerHint, setSessions } from '@/store/session'
 import { $sessionTiles, sessionTileDelegate } from '@/store/session-states'
 import type { SessionInfo } from '@/types/ulnclaw'
-import type * as ulnclawModule from '@/ulnclaw'
 
 import { beginModelPick, modelPickKey, settleModelPick } from '../../session/hooks/model-pick-ledger'
 import {
@@ -40,7 +40,6 @@ vi.mock('@/store/gateway', async importActual => ({
 
 const { getLatestSessionMessages, getOlderSessionMessages, getSession, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } =
   await import('@/ulnclaw')
-
 const { requestGatewayForAgent, requestGatewayForProfile } = await import('@/store/gateway')
 const { confirm } = await import('@/store/confirm')
 

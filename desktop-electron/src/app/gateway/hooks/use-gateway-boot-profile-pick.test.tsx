@@ -87,7 +87,7 @@ function Harness({ refreshSessions }: { refreshSessions: () => Promise<void> }) 
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshulnclawConfig: async () => undefined,
+    refreshUlnclawConfig: async () => undefined,
     refreshSessions
   })
 

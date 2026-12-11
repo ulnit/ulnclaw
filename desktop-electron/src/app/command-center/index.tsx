@@ -127,7 +127,7 @@ function RowIconButton({
 }
 
 /** The System card's Update button. ulnclaw Cloud updates its agents itself, so it has none there. */
-function UpdateulnclawButton({ label, onClick }: { label: string; onClick: () => void }) {
+function UpdateUlnclawButton({ label, onClick }: { label: string; onClick: () => void }) {
   if (useStore($cloudOwnsUpdates).backend) {
     return null
   }
@@ -499,7 +499,7 @@ export function CommandCenterView({
                           <Button onClick={() => void runSystemAction('restart')} size="xs" variant="text">
                             {cc.restartGateway}
                           </Button>
-                          <UpdateulnclawButton label={cc.updateulnclaw} onClick={() => void runSystemAction('update')} />
+                          <UpdateUlnclawButton label={cc.updateulnclaw} onClick={() => void runSystemAction('update')} />
                         </div>
                       </div>
                       {systemAction && (

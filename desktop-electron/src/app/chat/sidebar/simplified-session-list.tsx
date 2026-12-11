@@ -29,6 +29,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import type { SessionInfo } from '@/ulnclaw'
 import { type Translations, useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
 import { displayPath } from '@/lib/display-path'
@@ -48,7 +49,6 @@ import { canOpenSessionOwner } from '@/store/session-owner-open'
 import { sessionOwnerRouteFromRow } from '@/store/session-request-router'
 import { $sessionTiles, runtimeSessionOwner } from '@/store/session-states'
 import { $sessionSubagentSummaryById } from '@/store/session-subagent-summary'
-import type { SessionInfo } from '@/ulnclaw'
 
 import { PIN_DROP_SELECTOR, startSessionDrag, UNPIN_DROP_SELECTOR } from '../session-drag'
 
@@ -145,26 +145,21 @@ function resolveSessionFold(
   }
 
   const keepCluster = (cluster: PortalBranchCluster) => clusterRows(cluster).some(keep)
-
   const softKeepCluster = (cluster: PortalBranchCluster) =>
     clusterRows(cluster).some(
       row => (row.unread === true || isUnread(row)) && liftsFoldedUnread(row.last_active || row.started_at, now)
     )
-
   const extra = cap.extra ?? 0
-
   const folded = capAgentChats(ordered, cap.limit + extra, keepCluster, {
     maxSoftKeep: MAX_FOLDED_UNREAD_KEEP,
     softKeep: softKeepCluster,
     uncounted: isProvisionalCluster
   })
-
   const baseFolded = capAgentChats(ordered, cap.limit, keepCluster, {
     maxSoftKeep: MAX_FOLDED_UNREAD_KEEP,
     softKeep: softKeepCluster,
     uncounted: isProvisionalCluster
   })
-
   const shown = cap.showAll ? ordered : folded
   const hiddenCount = Math.max(0, ordered.length - shown.length)
   const isExpanded = cap.showAll || extra > 0
@@ -418,7 +413,6 @@ function SessionRowTrailingMeta({
   const live = hasLiveTurn(dotState)
   const segments = buildRowStatusSegments(dotState, activeSubagents, mode, age, t.sidebar.row)
   const profile = showAgent && !live ? agentLabel?.(row) || defaultAgentDisplayName(row.profile || 'default') : null
-
   const label = (
     <PortalTypeLabel
       align="end"
@@ -574,15 +568,12 @@ function StoredSessionRow({
   const branchCopy = usePortalBranchCopy()
   const navigate = useStableNavigate()
   const rowRef = useRef<HTMLDivElement | null>(null)
-
   const liveBranchMessage = useStoreSelector($messages, messages =>
     branchParent && selected && !row.first_branch_message ? firstNewUserMessageText(row, messages) : null
   )
-
   const title = branchParent
     ? branchDisplayTitle(liveBranchMessage ? { ...row, first_branch_message: liveBranchMessage } : row, branchParent)
     : sessionTitle(row)
-
   const dotState = useStoreSelector($sessionDotStateById, states => states[row.id] ?? 'idle')
   const activeSubagents = useStoreSelector($sessionSubagentSummaryById, map => map[row.id]?.activeCount ?? 0)
   const mode = useStore($interfaceMode)
@@ -591,10 +582,8 @@ function StoredSessionRow({
   const liveTurn = hasLiveTurn(dotState)
   const popoverEligible = isSubagentPopoverEligible(dotState, activeSubagents)
   const popoverId = subagentPopoverIdFor(row.id)
-
   const stateLabel =
     rowRunningStatusText(dotState, activeSubagents, mode, t.sidebar.row) ?? sessionDotLabel(dotState, t.sidebar.row)
-
   const branchTag = props.branchTags?.get(row.id)
   const [branchTipOpen, setBranchTipOpen] = useState(false)
   const rowAccessibleName = sessionRowAccessibleName(title, branchParent, branchTag, stateLabel, t, branchCopy)
@@ -616,9 +605,10 @@ function StoredSessionRow({
   const pinned = props.pinnedIds.has(sessionRowKey(row))
   const ambiguous = props.ambiguousIds.has(row.id)
   // Carried into a pane a chat opens there (split · stack · link), as it does from classic. A row
-  // whose id is live in two profiles has no single owner to open: its menu stands down too.
-  // A provisional new-chat row only fronts its own draft tab: it has no stored chat to drag,
-  // pin, label or delete until the first send promotes it.
+  // whose id is live in two owners has no single target a bare-id drop can name, so both its drag
+  // and its menus stand down (see the twin guard below). A provisional new-chat row only fronts its
+  // own draft tab: it has no stored chat to drag, pin, label or delete until the first send
+  // promotes it.
   const carryable = !ambiguous && Boolean(row.id)
   const menu = useRowMenuPlacement()
 
@@ -817,7 +807,10 @@ function StoredSessionRow({
     </div>
   )
 
-  // shortcut: legacy actions accept bare IDs; restore menus for twins when those actions accept owners.
+  // A genuine twin (the same stored id under two DIFFERENT owners) keeps its menu closed: most verbs
+  // still resolve the id into that owner before mutating, so offering them could delete/rename the
+  // wrong machine's twin. `ambiguousSessionIds` normalizes untagged ambient and `local` to one owner,
+  // so a search hit for the local row it shadows is never miscast as a twin (HADESK-608).
   return ambiguous ? item : <SessionContextMenu {...actions}>{item}</SessionContextMenu>
 }
 
@@ -923,12 +916,10 @@ export function SimplifiedSessionList({
   const isSelected = useFocusedOwner(activeSessionId)
   const freshDraftReady = useStore($freshDraftReady)
   const focusedPaneId = useStore($focusedTreePaneId)
-
   // The sessionless main draft has no stored id to match: it is selected while
   // the fresh draft is the chat on screen (main workspace focused, no session).
   const mainDraftSelected =
     freshDraftReady && activeSessionId === null && (focusedPaneId === 'workspace' || focusedPaneId == null)
-
   const isRowSelected = (row: SessionInfo) => {
     if (!row.provisional) {
       return isSelected(row)
@@ -936,7 +927,6 @@ export function SimplifiedSessionList({
 
     return row.id === NEW_SESSION_DRAFT_ID ? mainDraftSelected : row.id === activeSessionId
   }
-
   const dots = useStore($sessionDotStateById)
   const now = useMinuteClock(true)
   const surface: ListSurface = props.searching ? 'search' : props.showAgent ? 'pinned' : 'agent'
@@ -975,7 +965,6 @@ export function SimplifiedSessionList({
   // turn unconditionally, and bounds extra unread rows (backend or client dot) so unread bursts
   // never swallow sibling agents.
   const foldAt = cap && !cap.showAll && !props.searching ? cap.limit + (cap.extra ?? 0) : null
-
   const opened = orderedClusters
     .filter(cluster => !isProvisionalCluster(cluster) && clusterRows(cluster).some(isRowSelected))
     .map(cluster => sessionRowKey(cluster.parent))
@@ -1006,7 +995,6 @@ export function SimplifiedSessionList({
     row => (dots[row.id] ?? 'idle') === 'unread',
     now
   )
-
   const { shown } = fold
   const reorder = props.searching ? undefined : onReorder
 
@@ -1087,7 +1075,6 @@ export function SimplifiedSessionList({
       const rowSortable = sortable && !cluster.parent.provisional
       const Row = rowSortable ? SortableSessionRow : SessionRow
       const moveIndex = sortableIndex.get(parentKey)
-
       const parentRow = (
         <Row
           {...props}

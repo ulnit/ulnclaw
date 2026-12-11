@@ -13,7 +13,7 @@ export const zhHantBoot = {
       loadingSessions: '正在載入最近工作階段',
       retryingRemoteBackend: '正在重新連線遠端 ulnclaw 後端…',
       startingDesktopConnection: '正在啟動桌面連線',
-      startingulnclawDesktop: '正在啟動 ulnclaw Desktop…'
+      startingUlnclawDesktop: '正在啟動 ulnclaw Desktop…'
     },
     // Webapp 的啟動文字：瀏覽器分頁不稱作桌面應用程式（lib/boot-copy）。
     webapp: {

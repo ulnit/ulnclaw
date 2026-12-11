@@ -38,7 +38,7 @@ const RENAME_RULES = [
   [/HERMES/g, 'ULNCLAW'],
   // 🔴 React hook names must stay `use` + Uppercase. The blanket `Hermes →
   // ulnclaw` rule below turns upstream's `useHermesConfig` into
-  // `useulnclawConfig`, which violates react-hooks/rules-of-hooks (a hook must
+  // `useUlnclawConfig`, which violates react-hooks/rules-of-hooks (a hook must
   // start with `use` followed by a capital). This rule runs FIRST and only at an
   // identifier boundary, so `useHermesConfig` → `useUlnclawConfig` while every
   // other `Hermes` (types like `HermesSkin` → `ulnclawSkin`, prose, `HERMES_HOME`)
@@ -64,7 +64,7 @@ function renameText(text) {
 // `ulnclaw`, which silently changes alphabetical position. Upstream's
 // `hermesManagedNodePathEntries` legitimately sorted before
 // `normalizeHermesHomeRoot` (h < n); after the rename it becomes
-// `ulnclawManagedNodePathEntries` vs `normalizeulnclawHomeRoot` (u > n) and
+// `ulnclawManagedNodePathEntries` vs `normalizeUlnclawHomeRoot` (u > n) and
 // perfectionist/sort-* flags it. Upstream keeps its tree sorted with an
 // on-merge `npm run fix` bot, so this fork's pipeline has to reproduce that
 // step — otherwise every sync re-introduces ~125 lint errors AND reverts any
@@ -170,7 +170,7 @@ const FUNCTIONAL_PATCHES = {
   'electron/main.ts': [
     {
       find: 'function findOnPath(command) {',
-      replace: `function bundledulnclawBinary(): string | null {
+      replace: `function bundledUlnclawBinary(): string | null {
   if (!process.resourcesPath) return null
   const candidates = [
     path.join(process.resourcesPath, 'binaries', 'ulnclaw'),
@@ -194,7 +194,7 @@ function findOnPath(command) {`,
     // shell; injected right after findOnPath resolves a candidate.
     {
       find: `        const shellForProbe: boolean = isCommandScript(ulnclawCommand)`,
-      replace: `        const bundledulnclaw = bundledulnclawBinary()
+      replace: `        const bundledulnclaw = bundledUlnclawBinary()
         if (bundledulnclaw) ulnclawCommand = bundledulnclaw
         const shellForProbe: boolean = isCommandScript(ulnclawCommand)`,
     },

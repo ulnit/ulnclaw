@@ -8,7 +8,7 @@ export interface BootTranslations {
     loadingSessions: string
     retryingRemoteBackend: string
     startingDesktopConnection: string
-    startingulnclawDesktop: string
+    startingUlnclawDesktop: string
   }
   /**
    * Boot/loading copy for the browser-hosted renderer (the Webapp): a browser tab runs the same

@@ -4,7 +4,7 @@ import { translateNow } from '@/i18n'
 import { browserNotificationsAllowed } from '@/lib/browser-notifications'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { persistString, storedString } from '@/lib/storage'
-import { resolveulnclawOpenPath, type ulnclawOpenTarget } from '@/lib/ulnclaw-open-target'
+import { resolveUlnclawOpenPath, type ulnclawOpenTarget } from '@/lib/ulnclaw-open-target'
 
 import { recordFeatureToggle } from './desktop-metrics'
 import { $gateway } from './gateway'
@@ -403,11 +403,11 @@ export function clearPluginNotifyHandlers(notifyId?: string): void {
  *  user is away from ulnclaw — the in-app toast (`host.notify`) covers the
  *  foreground case. */
 export function dispatchPluginNativeNotification(pluginId: string, input: PluginNativeNotificationInput): void {
-  const activate = resolveulnclawOpenPath(input.activate) ?? undefined
+  const activate = resolveUlnclawOpenPath(input.activate) ?? undefined
   const notifyId = input.onActivate || input.actions?.some(a => a.onAction) ? mintNotifyId(pluginId) : undefined
 
   const actions: NativeNotificationAction[] | undefined = input.actions?.map(action => ({
-    activate: resolveulnclawOpenPath(action.activate) ?? undefined,
+    activate: resolveUlnclawOpenPath(action.activate) ?? undefined,
     id: action.id,
     text: action.label
   }))

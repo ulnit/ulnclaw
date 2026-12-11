@@ -66,7 +66,7 @@ function isPluginDeepLinkHost(host: string): boolean {
 }
 
 /** Normalize a string target to a hash-router path, or null. */
-export function normalizeulnclawOpenString(raw: string): string | null {
+export function normalizeUlnclawOpenString(raw: string): string | null {
   const trimmed = raw.trim()
 
   if (!trimmed) {
@@ -121,13 +121,13 @@ export function normalizeulnclawOpenString(raw: string): string | null {
 }
 
 /** Resolve any supported activate/open target to a hash-router path, or null. */
-export function resolveulnclawOpenPath(target: ulnclawOpenTarget | null | undefined): string | null {
+export function resolveUlnclawOpenPath(target: ulnclawOpenTarget | null | undefined): string | null {
   if (target == null) {
     return null
   }
 
   if (typeof target === 'string') {
-    return normalizeulnclawOpenString(target)
+    return normalizeUlnclawOpenString(target)
   }
 
   if (typeof target !== 'object') {
@@ -135,11 +135,11 @@ export function resolveulnclawOpenPath(target: ulnclawOpenTarget | null | undefi
   }
 
   if ('href' in target && typeof target.href === 'string') {
-    return normalizeulnclawOpenString(target.href)
+    return normalizeUlnclawOpenString(target.href)
   }
 
   if ('path' in target && typeof target.path === 'string') {
-    const base = normalizeulnclawOpenString(target.path)
+    const base = normalizeUlnclawOpenString(target.path)
 
     if (!base) {
       return null
@@ -155,23 +155,23 @@ export function resolveulnclawOpenPath(target: ulnclawOpenTarget | null | undefi
  * Build a navigate path from a parsed deep-link payload
  * (`ulnclaw://<kind>/<name>?…` → kind/name/params).
  */
-export function pathFromulnclawDeepLink(kind: string, name: string, params: Record<string, string> = {}): string | null {
+export function pathFromUlnclawDeepLink(kind: string, name: string, params: Record<string, string> = {}): string | null {
   if (!kind || !name) {
     return null
   }
 
   if (kind === 'open') {
-    return resolveulnclawOpenPath({ path: `/${name.replace(/^\//, '')}`, params })
+    return resolveUlnclawOpenPath({ path: `/${name.replace(/^\//, '')}`, params })
   }
 
   if (!isPluginDeepLinkHost(kind)) {
     return null
   }
 
-  return resolveulnclawOpenPath({ path: `/${kind}/${name.replace(/^\//, '')}`, params })
+  return resolveUlnclawOpenPath({ path: `/${kind}/${name.replace(/^\//, '')}`, params })
 }
 
 /** Convenience for `ulnclaw://open/<name>?…` payloads. */
 export function pathFromOpenDeepLink(name: string, params: Record<string, string> = {}): string | null {
-  return pathFromulnclawDeepLink('open', name, params)
+  return pathFromUlnclawDeepLink('open', name, params)
 }

@@ -463,14 +463,14 @@ describe('quickComposerReducer', () => {
 
 describe('Quick Entry settings bridge', () => {
   const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-  const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+  const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
   const initialState = $quickEntry.get()
 
   const status = (shortcut: string): QuickEntryStatus => ({ enabled: true, error: null, registered: true, shortcut })
 
   afterEach(() => {
-    if (initialulnclawDesktop) {
-      desktopWindow.ulnclawDesktop = initialulnclawDesktop
+    if (initialUlnclawDesktop) {
+      desktopWindow.ulnclawDesktop = initialUlnclawDesktop
     } else {
       delete desktopWindow.ulnclawDesktop
     }

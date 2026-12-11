@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 
 import { afterEach, test } from 'vitest'
 
-import { resolveDesktopulnclawHome } from './data-paths'
+import { resolveDesktopUlnclawHome } from './data-paths'
 import { readUiPreferences, uiPreferencesPath, uiPreferencesRoot, writeUiPreferences } from './ui-preferences'
 
 // Native Desktop (this module) and the Webapp's Python server must land on ONE
@@ -37,7 +37,7 @@ const PY_PATH = 'from ulnclaw_cli.ui_preferences import store_path; print(store_
 
 /** The file main's IPC registers for this ULNCLAW_HOME (registerUiPreferencesIpc). */
 const electronStorePath = (home: string, ulnclawHome: string) =>
-  uiPreferencesPath(uiPreferencesRoot(resolveDesktopulnclawHome({ env: { ULNCLAW_HOME: ulnclawHome }, home })))
+  uiPreferencesPath(uiPreferencesRoot(resolveDesktopUlnclawHome({ env: { ULNCLAW_HOME: ulnclawHome }, home })))
 
 test('native Desktop and the Webapp server resolve the same store from a profile home', () => {
   const home = scratchHome()

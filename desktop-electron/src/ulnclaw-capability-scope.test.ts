@@ -9,7 +9,7 @@ import {
   getSkillContent,
   getSkills,
   getToolsets,
-  getulnclawConfigRecord,
+  getUlnclawConfigRecord,
   getUsageAnalytics,
   installSkillFromHub,
   profileScopeKey,
@@ -58,7 +58,7 @@ describe('capability helpers are connection-scoped', () => {
 
     void getSkills()
     void getToolsets()
-    void getulnclawConfigRecord()
+    void getUlnclawConfigRecord()
     void saveMcpServers({})
     void getUsageAnalytics(30)
 
@@ -105,7 +105,7 @@ describe('capability helpers are connection-scoped', () => {
   it('marks an explicitly scoped Settings / Capabilities read as foreground (#111651)', () => {
     // A scope-selector pick is a visible user action: its cold dial must take
     // the pool's reserved foreground slot instead of queueing behind hydration.
-    getulnclawConfigRecord('coder')
+    getUlnclawConfigRecord('coder')
     expect(last()).toMatchObject({ profile: 'coder', priority: 'foreground' })
 
     void getSkills('coder')
@@ -153,7 +153,7 @@ describe('capability helpers are connection-scoped', () => {
   })
 
   it('keeps ambient config reads unprioritized for background hydration', () => {
-    getulnclawConfigRecord()
+    getUlnclawConfigRecord()
     expect(last()).not.toHaveProperty('priority')
 
     void getGlobalModelInfo()

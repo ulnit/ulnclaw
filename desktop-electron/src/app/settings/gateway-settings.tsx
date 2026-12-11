@@ -1,5 +1,5 @@
-import { useStore } from '@nanostores/react'
 import { isGatewayReauthRequired } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { RemoteSetupFields } from '@/components/remote-setup/fields'
@@ -66,7 +66,7 @@ export interface GatewaySettingsState {
   sshUser: string
   sshPort: number | null
   sshKeyPath: string
-  sshRemoteulnclawPath: string
+  sshRemoteUlnclawPath: string
   sshRemoteProfile: string
 }
 
@@ -87,7 +87,7 @@ const EMPTY_STATE: GatewaySettingsState = {
   sshUser: '',
   sshPort: null,
   sshKeyPath: '',
-  sshRemoteulnclawPath: '',
+  sshRemoteUlnclawPath: '',
   sshRemoteProfile: ''
 }
 
@@ -478,7 +478,7 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
     state.sshUser,
     state.sshPort,
     state.sshKeyPath,
-    state.sshRemoteulnclawPath,
+    state.sshRemoteUlnclawPath,
     state.sshRemoteProfile
   ])
 
@@ -499,7 +499,7 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
           sshUser: state.sshUser.trim(),
           sshPort: state.sshPort,
           sshKeyPath: state.sshKeyPath.trim(),
-          sshRemoteulnclawPath: state.sshRemoteulnclawPath.trim(),
+          sshRemoteUlnclawPath: state.sshRemoteUlnclawPath.trim(),
           // A blank clears an existing remote-profile mapping.
           sshRemoteProfile: state.sshRemoteProfile.trim()
         }),
@@ -875,13 +875,13 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
               action={
                 <Input
                   className={cn('h-8 font-mono', CONTROL_TEXT)}
-                  onChange={event => setState(current => ({ ...current, sshRemoteulnclawPath: event.target.value }))}
-                  placeholder={g.sshulnclawPathPlaceholder}
-                  value={state.sshRemoteulnclawPath}
+                  onChange={event => setState(current => ({ ...current, sshRemoteUlnclawPath: event.target.value }))}
+                  placeholder={g.sshUlnclawPathPlaceholder}
+                  value={state.sshRemoteUlnclawPath}
                 />
               }
-              description={g.sshulnclawPathDesc}
-              title={g.sshulnclawPathTitle}
+              description={g.sshUlnclawPathDesc}
+              title={g.sshUlnclawPathTitle}
             />
           </SettingsCard>
         ) : null}

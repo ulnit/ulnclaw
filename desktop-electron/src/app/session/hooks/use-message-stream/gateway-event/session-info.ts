@@ -802,7 +802,7 @@ export function handleSessionInfoEvent(ctx: GatewayEventContext): boolean {
     if (apply) {
       reportInstallMethodWarning(payload?.install_warning)
       // Config refetch is only meaningful for the foreground context —
-      // everything refreshulnclawConfig applies is either active-session
+      // everything refreshUlnclawConfig applies is either active-session
       // guarded or a composer/global pref. Background sessions' heartbeats
       // used to trigger it too (two REST calls each, every turn).
       ctx.scheduleConfigRefresh()

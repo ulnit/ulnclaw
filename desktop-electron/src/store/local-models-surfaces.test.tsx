@@ -9,7 +9,7 @@ import type { LocalCatalogModel, LocalModelsStatus, LocalRuntimeJob } from '@/ty
 
 vi.mock('@/ulnclaw', async (): Promise<object> => ({
   ...(await import('@/api/local-models')),
-  getulnclawConfigRecord: async (): Promise<object> => ({}),
+  getUlnclawConfigRecord: async (): Promise<object> => ({}),
   getGlobalModelOptions: async (): Promise<ModelOptionsResult> => ({ providers: [] })
 }))
 vi.mock('@/store/profile', async (): Promise<object> => {

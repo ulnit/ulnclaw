@@ -1029,7 +1029,7 @@ describe('saved SSH machines in the Webapp', () => {
   it.each([
     ['user', { user: 'bob' }],
     ['keyPath', { keyPath: '/keys/other' }],
-    ['remoteulnclawPath', { remoteulnclawPath: '/opt/ulnclaw/bin/ulnclaw' }],
+    ['remoteUlnclawPath', { remoteUlnclawPath: '/opt/ulnclaw/bin/ulnclaw' }],
     ['remoteProfile', { remoteProfile: 'ops' }]
   ] as const)('reports an edited SSH %s as updated and re-reads its served profiles', async (_field, patch) => {
     const box = { own: 'default', row: { ...SSH_BOX, user: 'alice' } }

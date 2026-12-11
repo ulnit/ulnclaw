@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
 
-import schema from '../../../../ulnclaw_cli/observability/schemas/ulnclaw.shared_metrics.v4.schema.json'
+import schema from './ulnclaw.shared_metrics.v4.schema.json'
 
 import {
   bindDesktopMetrics,

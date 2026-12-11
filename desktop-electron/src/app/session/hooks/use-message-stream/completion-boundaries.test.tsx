@@ -57,7 +57,7 @@ function mount(rpc = requestGateway) {
       updateSessionState: cache.updateSessionState,
       queryClient,
       hydrateFromStoredSession: hydrate,
-      refreshulnclawConfig: noop,
+      refreshUlnclawConfig: noop,
       refreshSessions: noop
     })
 

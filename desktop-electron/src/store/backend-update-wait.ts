@@ -12,7 +12,7 @@ import { type ResolvedOwner, resolveOwnerNow } from '@/api/client'
 import { isMissingRestEndpoint } from '@/lib/gateway-rpc'
 import { $connection } from '@/store/session'
 import type { ActionStatusResponse, UpdateActiveWorkUnit } from '@/types/ulnclaw'
-import { cancelulnclawUpdate, getUpdateActiveWork } from '@/ulnclaw'
+import { cancelUlnclawUpdate, getUpdateActiveWork } from '@/ulnclaw'
 
 export type BackendUpdateOwnerMode = 'local' | 'remote' | null
 
@@ -396,7 +396,7 @@ export function requestCancelBackendUpdate(
 
   const run: Promise<CancelBackendUpdateResult> = (async () => {
     try {
-      const response = await cancelulnclawUpdate(
+      const response = await cancelUlnclawUpdate(
         targetOwner || targetActionId ? { owner: targetOwner, actionId: targetActionId } : undefined
       )
 

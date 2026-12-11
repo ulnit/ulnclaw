@@ -6,7 +6,7 @@ export interface ProfileRouteConfig {
   remoteUrl: string
   sshHost: string
   sshPort: null | number
-  sshRemoteulnclawPath: string
+  sshRemoteUlnclawPath: string
   sshRemoteProfile: string
   sshUser: string
 }
@@ -162,7 +162,7 @@ async function connectionScope(
         effective.user.trim(),
         effective.hostname.trim().toLowerCase(),
         effective.port ?? 22,
-        config.sshRemoteulnclawPath.trim()
+        config.sshRemoteUlnclawPath.trim()
       ].join('\0'),
       mode: 'remote'
     }

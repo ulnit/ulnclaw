@@ -8,7 +8,7 @@
  * is not one. Dismissing is this device's answer, so the key stays out of the shared preferences.
  */
 
-import { isulnclawCloudUrl } from '@ulnclaw/shared'
+import { isUlnclawCloudUrl } from '@ulnclaw/shared'
 import { computed } from 'nanostores'
 
 import type { DesktopConnectionsRegistry, DesktopRegistryConnection, ulnclawConnection } from '@/global'
@@ -58,7 +58,7 @@ function activeCloudUrl(connection: ulnclawConnection | null): null | string {
     return null
   }
 
-  if (connection.remoteKind !== 'cloud' && !isulnclawCloudUrl(connection.baseUrl)) {
+  if (connection.remoteKind !== 'cloud' && !isUlnclawCloudUrl(connection.baseUrl)) {
     return null
   }
 
@@ -71,7 +71,7 @@ function isSavedCloudMachine(entry: DesktopRegistryConnection): boolean {
   return (
     entry.kind === 'cloud' ||
     Boolean(entry.cloudAccountId?.trim() && entry.cloudMachineId?.trim()) ||
-    (entry.kind === 'remote' && isulnclawCloudUrl(entry.url))
+    (entry.kind === 'remote' && isUlnclawCloudUrl(entry.url))
   )
 }
 

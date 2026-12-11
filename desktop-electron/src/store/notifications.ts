@@ -5,7 +5,7 @@ import { offerCloudSignInRefusal } from '@/lib/browser-transport'
 import { cloudSignInNoticeId } from '@/lib/cloud-signin-refusal'
 import { errorPageText } from '@/lib/error-page-text'
 import { gatewayRefusalDetail, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
-import { servedByulnclawCloud } from '@/lib/ulnclaw-cloud-host'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 import { isTimeoutError } from '@/lib/with-timeout'
 import { type ErrorToastCategory, recordFriction } from '@/store/desktop-metrics'
 import { requestBackendRestart, requestRoute } from '@/store/recovery-requests'
@@ -128,6 +128,7 @@ export function isDiskFullErrorMessage(message: string): boolean {
 const KEYS_ROUTE = (envKey: string) => `/settings?tab=keys&key=${encodeURIComponent(envKey)}`
 const GATEWAY_SETTINGS_ROUTE = '/settings?tab=gateway'
 const MAINTENANCE_ROUTE = '/command-center?section=maintenance'
+const COMPRESSION_MODEL_ROUTE = '/settings?tab=config:model&aux=compression'
 
 /** One-click recoveries reused by several rules. */
 export const RECOVERY_ACTIONS = {
@@ -154,6 +155,10 @@ export const RECOVERY_ACTIONS = {
   openMaintenance: (): NotificationAction => ({
     label: translateNow('notifications.actions.openMaintenance'),
     onClick: () => requestRoute(MAINTENANCE_ROUTE)
+  }),
+  openCompressionModel: (): NotificationAction => ({
+    label: translateNow('assistant.thread.errorChooseCompressionModel'),
+    onClick: () => requestRoute(COMPRESSION_MODEL_ROUTE)
   })
 }
 
@@ -235,7 +240,7 @@ const ERROR_SUMMARIES: ErrorSummaryRule[] = [
     test: msg => isOutOfSyncRpcParams(msg),
     summarize: () => translateNow('notifications.errors.rpcOutOfSync'),
     // A Webapp served by ulnclaw Cloud has no updater: reloading picks up the agent's new app.
-    action: () => (servedByulnclawCloud() ? RECOVERY_ACTIONS.reload() : RECOVERY_ACTIONS.openUpdates())
+    action: () => (servedByUlnclawCloud() ? RECOVERY_ACTIONS.reload() : RECOVERY_ACTIONS.openUpdates())
   },
   {
     category: 'restart_required',
@@ -328,7 +333,6 @@ export function readableError(
   }
 
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : fallback
-
   // An SSH gateway attach failure is the host gateway's own reason plus the way out: shown whole,
   // never summarized, shortened or replaced by a generic SSH sentence.
   if (sshGatewayAttachErrorKind(error)) {

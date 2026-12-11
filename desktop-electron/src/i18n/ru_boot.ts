@@ -11,7 +11,7 @@ export const ruBoot = {
       loadingSessions: 'Загрузка последних сеансов',
       retryingRemoteBackend: 'Переподключение к удалённому бэкенду ulnclaw…',
       startingDesktopConnection: 'Запуск подключения приложения',
-      startingulnclawDesktop: 'Запуск ulnclaw Desktop…'
+      startingUlnclawDesktop: 'Запуск ulnclaw Desktop…'
     },
     // Тексты запуска Webapp: вкладка браузера не называет десктопное приложение (lib/boot-copy).
     webapp: {

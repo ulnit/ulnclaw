@@ -70,7 +70,7 @@ const dialKey = (row: DesktopRegistryConnection) =>
     row.user,
     row.port,
     row.keyPath,
-    row.remoteulnclawPath,
+    row.remoteUlnclawPath,
     row.remoteProfile
   ])
 

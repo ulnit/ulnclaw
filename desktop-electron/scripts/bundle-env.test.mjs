@@ -15,10 +15,10 @@ test('explicit clears beat inherited homes and prevent Windows registry fallback
   try {
     const entry = join(root, 'entry.mjs')
     writeFileSync(entry, `
-      import {resolveDesktopulnclawHome} from ${JSON.stringify(paths)};
+      import {resolveDesktopUlnclawHome} from ${JSON.stringify(paths)};
       import {execFileSync} from 'node:child_process';
       let registryReads = 0;
-      const home = resolveDesktopulnclawHome({
+      const home = resolveDesktopUlnclawHome({
         home: 'C:/Users/test', platform: 'win32', env: process.env,
         readWindowsHome: () => { registryReads++; return 'C:/old-ulnclaw'; }
       });

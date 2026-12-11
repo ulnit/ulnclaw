@@ -81,7 +81,7 @@ function isCredentialEnvVar(name: string): boolean {
 // the caller's session — the approval spec failed locally on the leaked yolo
 // flag while CI (which never has these) stayed green. The fixtures set every
 // ULNCLAW_* the app needs themselves; only the harness's own knobs pass.
-function isInheritedulnclawRuntimeVar(name: string): boolean {
+function isInheritedUlnclawRuntimeVar(name: string): boolean {
   return name.startsWith('ULNCLAW_') && !name.startsWith('ULNCLAW_DESKTOP_') && !name.startsWith('ULNCLAW_E2E_')
 }
 
@@ -93,7 +93,7 @@ function stripCredentials(env: Record<string, string | undefined>): Record<strin
       continue
     }
 
-    if (isCredentialEnvVar(key) || isInheritedulnclawRuntimeVar(key)) {
+    if (isCredentialEnvVar(key) || isInheritedUlnclawRuntimeVar(key)) {
       continue
     }
 

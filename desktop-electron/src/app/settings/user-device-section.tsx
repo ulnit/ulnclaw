@@ -1,5 +1,5 @@
-import { useStore } from '@nanostores/react'
 import { USER_DEVICE_MODES, type UserDeviceMode, type UserDeviceState } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
 import { useEffect } from 'react'
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'

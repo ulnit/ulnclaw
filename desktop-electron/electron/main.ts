@@ -1,14 +1,14 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { createGlobalRemoteSessionRoute, probeRemoteAuthMode } from './global-remote-session-route'
+import { createUlnclawCloudRuntime, lateCloudTokenRoute, registerUlnclawCloudIpc } from './ulnclaw-cloud-runtime'
 import type { GatewayEndpoint } from './local-gateway'
 import { configurePythonGatewayTicketClient, createLocalGatewayDials, createStaleGatewayRestarter, ensureLocalGateway, localGatewayDial, nativeGatewayHttpHeaders, registerRemoteGatewayTickets, restartLocalGatewayBehind, runGatewayEnsure, runGatewayOwnerRestart } from './local-gateway'
 import { closeGatewayTicketBridges, createGatewayTicketResolver } from './local-gateway-python'
 import { createPluginWsUrlHandler } from './plugin-ws-url'
-import { createulnclawCloudRuntime, lateCloudTokenRoute, registerulnclawCloudIpc } from './ulnclaw-cloud-runtime'
 const localGatewayDials = createLocalGatewayDials()
 configurePythonGatewayTicketClient(createGatewayTicketResolver(
-  async () => ensureRuntime(await resolveulnclawBackend([]), () => undefined), resolveulnclawCwd))
+  async () => ensureRuntime(await resolveUlnclawBackend([]), () => undefined), resolveUlnclawCwd))
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -42,7 +42,7 @@ import {
   shell,
   systemPreferences
 } from 'electron'
-import type { Session } from 'electron'
+import type { BrowserWindowConstructorOptions, Session } from 'electron'
 
 import { type ActiveRuntimeState, classifyActiveRuntime } from './active-runtime-state'
 import { ExpectedApiNotFound } from './api-expected-404'
@@ -69,14 +69,14 @@ import { createBackendConnectionState } from './backend-connection-state'
 import { assertDescriptorStillOwned, forgetFailedDescriptor, forgetStaleConnectionDescriptor, sameGatewayDescriptor } from './backend-descriptor-cache'
 import { BackendDialClaims } from './backend-dial-claim'
 import { buildDesktopBackendEnv, POSIX_SANE_PATH_ENTRIES, profileBackendParentEnv } from './backend-env'
-import { isNousCloudAgentUrl, isReauthRequiredError, waitForulnclawReady } from './backend-health'
+import { isNousCloudAgentUrl, isReauthRequiredError, waitForUlnclawReady } from './backend-health'
 import { createBackendJsonFetcher } from './backend-json-fetch'
 import {
   backendCommandMatches,
   createBackendOwnership,
   createBackendShutdownCoordinator
 } from './backend-ownership'
-import { canImportulnclawCli, PROBE_TIMEOUT_MS, shouldTrustulnclawOverride, verifyulnclawCli } from './backend-probes'
+import { canImportUlnclawCli, PROBE_TIMEOUT_MS, shouldTrustUlnclawOverride, verifyUlnclawCli } from './backend-probes'
 import { recycleOwnedBackend } from './backend-recycle'
 import { isPidAliveWindows, waitForBackendRelease } from './backend-release-gate'
 import { createInstalledRuntimeGate, resolvePublishedLauncherInstall } from './backend-resolution'
@@ -308,6 +308,7 @@ import {
   tightenSecretFileMode,
   writeSecretFileAtomic
 } from './hardening'
+import { isUlnclawProcess } from './ulnclaw-process'
 import { assertNotPassiveSpawn } from './host-backend-singleton'
 import { requestHudClose } from './hud-close'
 import { cursorPointInWindow } from './hud-cursor'
@@ -358,8 +359,8 @@ import { guardMacApplicationsLaunch, type MacApplicationsGuardResult } from './m
 import { resolveMacAppBundle } from './mac-bundle-location'
 import { resolvePosixGitBinary, runOptionalGit } from './mac-clt-git'
 import { registerMachineProfile } from './machine-profile'
+import { resolveMainUlnclawHome } from './main-ulnclaw-home'
 import { createMainProcessLagWatchdog } from './main-process-lag-watchdog'
-import { resolveMainulnclawHome } from './main-ulnclaw-home'
 import { activateWindow, ensureMainWindow, handleSecondInstance, shouldQuitOnLastChatClosed } from './main-window-lifecycle'
 import { createManagedSshRecoveryJournal } from './managed-ssh-recovery-journal'
 import {
@@ -614,7 +615,6 @@ import {
 } from './translucency'
 import { tryReadUiPreferences, uiPreferencesPath, uiPreferencesRoot } from './ui-preferences'
 import { registerMachineUiPreferences } from './ui-preferences-ipc'
-import { isulnclawProcess } from './ulnclaw-process'
 import {
   UPDATE_HANDOFF_DWELL_MS,
   UPDATE_WAIT_POLL_MS,
@@ -672,7 +672,7 @@ import { startUpdateRelaunchWaiter } from './updater/relaunch-waiter'
 import { preflightStateDb } from './updater/state-db-preflight'
 import { filenameFromUrl } from './url-filename'
 import { registerUserDeviceIpc } from './user-device/ipc'
-import { isExternalVenvHolder, isulnclawOwnedVenvDaemon } from './venv-holder-select'
+import { isExternalVenvHolder, isUlnclawOwnedVenvDaemon } from './venv-holder-select'
 import { createWakeIndicatorWindowController } from './wake-indicator-window'
 import { dirWatchSnapshot, fileWatchSnapshot, guardedWatch } from './watch-storm-breaker'
 import { windowAcceleratorAction } from './window-accelerator'
@@ -698,6 +698,7 @@ import {
   windowSize
 } from './window-state'
 import { hiddenWindowsChildOptions } from './windows-child-options'
+import { buildPathExtCandidates, chooseUpdaterArgs, resolveVenvUlnclawCommand } from './windows-ulnclaw-path'
 import {
   connectWindowsRemote,
   detectRemotePlatform,
@@ -724,14 +725,13 @@ import {
   buildDisableGpuRelaunchArgs,
   decideWindowsGpuStackCookieLaunch,
   gpuStackCookieFallbackMarker,
-  isulnclawDesktopGpuOverrideOff,
+  isUlnclawDesktopGpuOverrideOff,
   markerAfterSuccessfulGpuStackCookieBoot,
   readGpuStackCookieMarker,
   shouldRelaunchForRendererStackCookieCrashLoop,
   shouldSurfaceErrorForRendererStackCookieCrashLoop,
   writeGpuStackCookieMarker
 } from './windows-stack-cookie-fallback'
-import { buildPathExtCandidates, chooseUpdaterArgs, resolveVenvulnclawCommand } from './windows-ulnclaw-path'
 import { isPackagedInstallPath as isPackagedInstallPathUnderRoots } from './workspace-cwd'
 import { readWslWindowsClipboardImage } from './wsl-clipboard-image'
 import { resolvePickerDefaultPath, setActiveGatewayProfile, setWslBridgeProfileState } from './wsl-path-bridge'
@@ -1262,7 +1262,7 @@ if (INSTALL_STAMP) {
 
 const DESKTOP_PROFILE_CONFIG_PATH: string = path.join(app.getPath('userData'), 'active-profile.json')
 
-const ULNCLAW_HOME: string = resolveMainulnclawHome(app.getPath('home'))
+const ULNCLAW_HOME: string = resolveMainUlnclawHome(app.getPath('home'))
 
 // #77311: `desktop.electron_flags` and the renderer heap ceiling
 // (`desktop.renderer_max_old_space_mb`) used to reach Chromium only through
@@ -1320,7 +1320,7 @@ const VENV_ROOT = path.join(ACTIVE_ULNCLAW_ROOT, 'venv')
 // (Phase 1D) after install.ps1 has completed all stages and the user has
 // finished initial configuration. Presence of this marker means the install
 // is in a known-good state and we can skip the bootstrap flow on subsequent
-// boots, going straight to `resolveulnclawBackend()`. Missing or stale marker
+// boots, going straight to `resolveUlnclawBackend()`. Missing or stale marker
 // means we re-run the bootstrap; install.ps1's stages are idempotent so a
 // re-run on an already-good install just discovers everything in place.
 //
@@ -1435,7 +1435,7 @@ const APP_ICON_PATHS = appIconCandidates({
   unpackedPathFor
 })
 
-interface TitleBarThemeState { background?: string | null; foreground?: string | null; mode?: string | null }; let rendererTitleBarTheme: TitleBarThemeState | null = null
+interface TitleBarThemeState { background?: string | null; mode?: string | null }; let rendererTitleBarTheme: TitleBarThemeState | null = null
 
 // Force the NATIVE window appearance (vibrancy material, titlebar, the
 // pre-first-paint window background) to follow the APP theme instead of the
@@ -1611,27 +1611,35 @@ function getWindowBackgroundColor() {
   return nativeTheme.shouldUseDarkColors ? '#111111' : '#f7f7f7'
 }
 
-// Transparent WCO — renderer chrome shows through. rgba(0,0,0,0) can fall back
-// to GetFrameColor() on some Electron builds; rgba(1,0,0,0) is the escape hatch.
-const TITLEBAR_OVERLAY_COLOR = 'rgba(1, 0, 0, 0)'
-
-// WSLg returns false: the RDP host paints nothing for a frameless window and
-// Electron's own overlay drifts its hit-region under RAIL, so the renderer
-// paints its own min/max/close (wslg-window-controls.tsx) over the
-// ulnclaw:window-control IPC channel. See titleBarOverlayOptions.
+// Only macOS uses Electron's Window Controls Overlay (to reserve the traffic-light band's
+// height). Windows, Linux and WSLg paint their caption cluster in the renderer
+// (app/shell/window-controls.tsx) and request no overlay, so `false` here leaves their
+// windows frameless with no native buttons. See titleBarOverlayOptions.
 function getTitleBarOverlayOptions(win?, kind: WindowChromeKind = windowChrome.kindOf(win)) {
   return titleBarOverlayOptions({
     platform: IS_MAC ? 'mac' : IS_WINDOWS ? 'windows' : IS_WSL ? 'wslg' : 'linux',
     darwinMajor: DARWIN_MAJOR,
-    titlebarHeight: windowChrome.titlebarHeightFor(kind),
-    color: TITLEBAR_OVERLAY_COLOR,
-    foreground:
-      rendererTitleBarTheme && isHexColor(rendererTitleBarTheme.foreground) ? rendererTitleBarTheme.foreground : null,
-    dark: nativeTheme.shouldUseDarkColors,
-    // The native WCO buttons don't scale with the page; scale the overlay so
-    // its height tracks the zoomed renderer titlebar (#81086).
-    zoomFactor: win?.webContents?.getZoomFactor?.()
+    titlebarHeight: windowChrome.titlebarHeightFor(kind)
   })
+}
+
+/**
+ * Native frame/titlebar per platform. macOS keeps `titleBarStyle: 'hidden'` with its
+ * traffic-light overlay. Windows keeps `titleBarStyle: 'hidden'` WITHOUT `titleBarOverlay`, so
+ * DWM retains the window shadow, rounded corners, Aero Snap and resize borders while painting no
+ * native buttons. Linux and WSLg — whose GTK/WM chrome varies across window managers — are
+ * frameless (`frame: false`). Every non-macOS window paints its own cluster in the renderer.
+ */
+function nativeWindowFrameOptions(kind: WindowChromeKind): BrowserWindowConstructorOptions {
+  if (IS_MAC) {
+    return { titleBarStyle: 'hidden', titleBarOverlay: getTitleBarOverlayOptions(undefined, kind) }
+  }
+
+  if (IS_WINDOWS) {
+    return { titleBarStyle: 'hidden' }
+  }
+
+  return { frame: false }
 }
 
 const MEDIA_MIME_TYPES = {
@@ -1969,7 +1977,6 @@ const remoteWsHeaderStore = createRemoteWsHeaderStore()
 const previewWatchers = new Map()
 let previewShortcutActive = false
 const f12ShortcutActiveWindows = new Set<number>()
-let nativeThemeListenerInstalled = false
 
 let bootProgressState = {
   error: null,
@@ -2431,7 +2438,6 @@ const BOOTSTRAP_LOG_RING_MAX = 500
 
 interface BootstrapStageEntry { state: string; json: object | null; durationMs: number | null; error: string | null }
 interface BootstrapRuntimeState { active: boolean; manifest: object | null; stages: Record<string, BootstrapStageEntry>; error: string | null; log: object[]; startedAt: number | null; completedAt: number | null; setupChoice: object | null; unsupportedPlatform: object | null }
-
 let bootstrapState: BootstrapRuntimeState = {
   active: false,
   manifest: null,
@@ -2846,25 +2852,6 @@ function unpackedPathFor(filePath) {
   return filePath.replace(/app\.asar(?=$|[\\/])/, 'app.asar.unpacked')
 }
 
-function bundledulnclawBinary(): string | null {
-  if (!process.resourcesPath) {return null}
-
-  const candidates = [
-    path.join(process.resourcesPath, 'binaries', 'ulnclaw'),
-    path.join(process.resourcesPath, 'binaries', 'ulnclaw.exe'),
-  ]
-
-  for (const candidate of candidates) {
-    try {
-      if (fs.existsSync(candidate)) {return candidate}
-    } catch {
-      // ignore
-    }
-  }
-
-  return null
-}
-
 function findOnPath(command) {
   if (!command) {
     return null
@@ -2911,13 +2898,13 @@ function isCommandScript(command) {
   return IS_WINDOWS && /\.(cmd|bat)$/i.test(command || '')
 }
 
-async function unwrapWindowsVenvulnclawCommand(command, backendArgs) {
-  return resolveVenvulnclawCommand(command, backendArgs, {
+async function unwrapWindowsVenvUlnclawCommand(command, backendArgs) {
+  return resolveVenvUlnclawCommand(command, backendArgs, {
     isWindows: IS_WINDOWS,
     isCommandScript,
     fileExists,
     directoryExists,
-    canImportulnclawCli,
+    canImportUlnclawCli,
     getVenvPython,
     buildDesktopBackendEnv,
     resolvePath: (...segments) => path.resolve(...segments),
@@ -2972,7 +2959,7 @@ function looksLikeDesktopAppBinary(commandPath) {
   )
 }
 
-function isulnclawSourceRoot(root) {
+function isUlnclawSourceRoot(root) {
   return directoryExists(root) && fileExists(path.join(root, 'ulnclaw_cli', 'main.py'))
 }
 
@@ -3368,8 +3355,8 @@ function writeZoomState(zoomLevel) {
 function resolveUpdateRoot() {
   const candidates = [
     process.env.ULNCLAW_DESKTOP_ULNCLAW_ROOT && path.resolve(process.env.ULNCLAW_DESKTOP_ULNCLAW_ROOT),
-    !IS_PACKAGED && isulnclawSourceRoot(SOURCE_REPO_ROOT) ? SOURCE_REPO_ROOT : null,
-    isulnclawSourceRoot(ACTIVE_ULNCLAW_ROOT) ? ACTIVE_ULNCLAW_ROOT : null
+    !IS_PACKAGED && isUlnclawSourceRoot(SOURCE_REPO_ROOT) ? SOURCE_REPO_ROOT : null,
+    isUlnclawSourceRoot(ACTIVE_ULNCLAW_ROOT) ? ACTIVE_ULNCLAW_ROOT : null
   ].filter((x): x is string => Boolean(x))
 
   return candidates.find(isGitCheckout) || candidates[0] || ACTIVE_ULNCLAW_ROOT
@@ -3489,11 +3476,9 @@ async function createPackagedUpdateStrategy(): Promise<UpdaterStrategy | null> {
 
   if (INSTALL_STAMP?.channelBuild && (mechanism === 'electron-updater' || mechanism === 'app-installer')) {
     const build = INSTALL_STAMP.channelBuild
-
     const [{ inspectRunningChannelApp }, { ChannelResolver }, { ChannelStrategy }] = await Promise.all([
       import('./updater/channel-native'), import('./updater/channel'), import('./updater/channel-strategy')
     ])
-
     const installed = await inspectRunningChannelApp(build)
 
     if ((process.platform !== 'darwin' && process.platform !== 'win32') || (process.arch !== 'arm64' && process.arch !== 'x64')) {
@@ -3551,7 +3536,7 @@ async function resolveCheckoutUpdateStrategy(): Promise<CheckoutStrategy> {
       // too (4de06d1dbf7b). An unreadable answer keeps the snapshot.
       if (
         !(await readPreUpdateBackupEnabled(
-          resolveulnclawBackend(['config', 'get', 'updates.pre_update_backup', '--json']),
+          resolveUlnclawBackend(['config', 'get', 'updates.pre_update_backup', '--json']),
           home
         ))
       ) {
@@ -3671,7 +3656,7 @@ function resolveUpdaterBinary() {
 // Path to the venv shim whose lock decides whether `ulnclaw update` can write
 // fresh entry points. On Windows this is the file the running backend
 // `ulnclaw.exe` holds open; on POSIX it's never mandatory-locked.
-function venvulnclawShimPath(updateRoot) {
+function venvUlnclawShimPath(updateRoot) {
   const venvDir = resolveVenvDir(updateRoot)
 
   return IS_WINDOWS ? path.join(venvDir, 'Scripts', 'ulnclaw.exe') : path.join(venvDir, 'bin', 'ulnclaw')
@@ -3731,7 +3716,7 @@ function scanWindowsProcesses(): Array<{ ProcessId?: unknown; ExecutablePath?: s
   return Array.isArray(parsed) ? parsed : [parsed]
 }
 
-function killulnclawOwnedVenvDaemons(updateRoot) {
+function killUlnclawOwnedVenvDaemons(updateRoot) {
   if (!IS_WINDOWS) {
     return
   }
@@ -3741,7 +3726,7 @@ function killulnclawOwnedVenvDaemons(updateRoot) {
   let holders: ReturnType<typeof scanWindowsProcesses> = []
 
   try {
-    holders = scanWindowsProcesses().filter(p => isulnclawOwnedVenvDaemon(p?.ExecutablePath, p?.CommandLine, scriptsDir))
+    holders = scanWindowsProcesses().filter(p => isUlnclawOwnedVenvDaemon(p?.ExecutablePath, p?.CommandLine, scriptsDir))
   } catch {
     // Best-effort: the uninstall lock probe remains the backstop.
     return
@@ -4182,14 +4167,14 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
 
   // Uninstall deletes the whole runtime. Drain separately-running gateways
   // through the CLI, rather than targeting a gateway worker by PID.
-  stopGatewayBeforeUpdate(venvulnclawShimPath(updateRoot), ULNCLAW_HOME)
+  stopGatewayBeforeUpdate(venvUlnclawShimPath(updateRoot), ULNCLAW_HOME)
 
   // Reap ulnclaw-OWNED venv daemons the tree-kill above cannot reach: the
   // memory plugin's hindsight daemon is spawned DETACHED (it outlives the
   // backend) yet runs off venv\Scripts\pythonw.exe, keeping venv files
   // mapped past the backend teardown (#75477/#75478). Narrowly scoped
   // (venv-holder-select) — external holders are never killed here.
-  killulnclawOwnedVenvDaemons(updateRoot)
+  killUlnclawOwnedVenvDaemons(updateRoot)
 
   // External autostart ulnclaw processes (gateway Startup item, dashboard
   // Scheduled Task) also hold the venv shim and are invisible to the backend
@@ -4197,7 +4182,7 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
   // pass, so a respawning holder loses the race instead of the update.
   killExternalVenvHolders(updateRoot)
 
-  const shim = venvulnclawShimPath(updateRoot)
+  const shim = venvUlnclawShimPath(updateRoot)
 
   const gate = await waitForBackendRelease(
     initialPids,
@@ -4210,10 +4195,10 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
         killExternalVenvHolders(updateRoot)
         const stragglers: number[] = []
 
-        const currentulnclawProcess = backendConnectionState.getProcess()
+        const currentUlnclawProcess = backendConnectionState.getProcess()
 
-        if (currentulnclawProcess && currentulnclawProcess.pid !== undefined && Number.isInteger(currentulnclawProcess.pid)) {
-          stragglers.push(currentulnclawProcess.pid)
+        if (currentUlnclawProcess && currentUlnclawProcess.pid !== undefined && Number.isInteger(currentUlnclawProcess.pid)) {
+          stragglers.push(currentUlnclawProcess.pid)
         }
 
         return stragglers
@@ -4644,7 +4629,7 @@ function isPackagedInstallPath(dir) {
   })
 }
 
-function resolveulnclawCwd() {
+function resolveUlnclawCwd() {
   // In a packaged build, `process.cwd()` resolves to the install root (e.g.
   // `…/win-unpacked` on Windows or `/Applications/ulnclaw.app/Contents/...`
   // on macOS). Sessions spawned there leave files inside the app bundle
@@ -4684,7 +4669,7 @@ function sanitizeWorkspaceCwd(cwd) {
   const trimmed = typeof cwd === 'string' ? cwd.trim() : ''
 
   if (!trimmed || isPackagedInstallPath(trimmed)) {
-    return { cwd: resolveulnclawCwd(), sanitized: Boolean(trimmed) }
+    return { cwd: resolveUlnclawCwd(), sanitized: Boolean(trimmed) }
   }
 
   try {
@@ -4697,7 +4682,7 @@ function sanitizeWorkspaceCwd(cwd) {
     // Fall through to the resolved default.
   }
 
-  return { cwd: resolveulnclawCwd(), sanitized: Boolean(trimmed) }
+  return { cwd: resolveUlnclawCwd(), sanitized: Boolean(trimmed) }
 }
 
 // Persisted "Default project directory" — surfaced as a setting in the
@@ -4746,7 +4731,7 @@ const installedRuntimeGate = createInstalledRuntimeGate(process.env, rememberLog
 // Boot rungs fall through to the first-run install card, so a timed-out probe is "unknown", not "absent" (#79087).
 const BOOT_RUNG_PROBE = { ulnclawHome: ULNCLAW_HOME, onProbeTimeout: 'accept', log: rememberLog } as const
 
-async function resolveulnclawBackend(backendArgs: string[], progress?: typeof advanceBootProgress): Promise<ResolvedulnclawBackend> {
+async function resolveUlnclawBackend(backendArgs: string[], progress?: typeof advanceBootProgress): Promise<ResolvedUlnclawBackend> {
   const payload = await runnableBundledPayload(rememberLog, progress)
 
   if (payload) {
@@ -4773,7 +4758,7 @@ async function resolveulnclawBackend(backendArgs: string[], progress?: typeof ad
   const overrideRoot: string | undefined =
     process.env.ULNCLAW_DESKTOP_ULNCLAW_ROOT && path.resolve(process.env.ULNCLAW_DESKTOP_ULNCLAW_ROOT)
 
-  if (overrideRoot && isulnclawSourceRoot(overrideRoot)) {
+  if (overrideRoot && isUlnclawSourceRoot(overrideRoot)) {
     const backend: SourceBackend | null = createSourcePythonBackend(
       overrideRoot,
       await findPythonForRoot(overrideRoot),
@@ -4788,8 +4773,8 @@ async function resolveulnclawBackend(backendArgs: string[], progress?: typeof ad
   // 2. Development source -- when running `pnpm run dev` from a checkout, the
   //    cloned repo at SOURCE_REPO_ROOT takes precedence over ACTIVE and any
   //    installed `ulnclaw` on PATH so local Python edits are actually exercised.
-  //    (In dev with no checkout, SOURCE_REPO_ROOT won't pass isulnclawSourceRoot.)
-  if (!IS_PACKAGED && isulnclawSourceRoot(SOURCE_REPO_ROOT)) {
+  //    (In dev with no checkout, SOURCE_REPO_ROOT won't pass isUlnclawSourceRoot.)
+  if (!IS_PACKAGED && isUlnclawSourceRoot(SOURCE_REPO_ROOT)) {
     const backend: SourceBackend | null = createSourcePythonBackend(
       SOURCE_REPO_ROOT,
       await findPythonForRoot(SOURCE_REPO_ROOT),
@@ -4823,21 +4808,18 @@ async function resolveulnclawBackend(backendArgs: string[], progress?: typeof ad
         rememberLog(`Ignoring desktop app executable on PATH while resolving ulnclaw CLI: ${ulnclawCommand}`)
         ulnclawCommand = null
       } else {
-        const unwrapped: Awaited<ReturnType<typeof unwrapWindowsVenvulnclawCommand>> =
-          await unwrapWindowsVenvulnclawCommand(ulnclawCommand, backendArgs)
+        const unwrapped: Awaited<ReturnType<typeof unwrapWindowsVenvUlnclawCommand>> =
+          await unwrapWindowsVenvUlnclawCommand(ulnclawCommand, backendArgs)
 
         if (unwrapped) {
           return unwrapped
         }
 
-        const bundledulnclaw = bundledulnclawBinary()
-
-        if (bundledulnclaw) {ulnclawCommand = bundledulnclaw}
         const shellForProbe: boolean = isCommandScript(ulnclawCommand)
 
         if (
-          shouldTrustulnclawOverride(ulnclawOverride) ||
-          (await verifyulnclawCli(ulnclawCommand, { shell: shellForProbe }))
+          shouldTrustUlnclawOverride(ulnclawOverride) ||
+          (await verifyUlnclawCli(ulnclawCommand, { shell: shellForProbe }))
         ) {
           return {
             label: `existing ulnclaw CLI at ${ulnclawCommand}`,
@@ -4907,7 +4889,7 @@ async function resolveulnclawBackend(backendArgs: string[], progress?: typeof ad
   //    explaining what's missing.
   //
   //    We deliberately do NOT throw here -- throwing inside
-  //    resolveulnclawBackend was the old "no payload" path and forced the
+  //    resolveUlnclawBackend was the old "no payload" path and forced the
   //    user into a dead end. With the bootstrap protocol, "no install yet"
   //    is a recoverable state the GUI can drive through.
   return {
@@ -4927,7 +4909,7 @@ async function resolveulnclawBackend(backendArgs: string[], progress?: typeof ad
   }
 }
 
-interface ResolvedulnclawBackend {
+interface ResolvedUlnclawBackend {
   kind: string
   label: string
   command: string | null
@@ -4947,9 +4929,9 @@ interface ResolvedulnclawBackend {
 }
 
 async function ensureRuntime(
-  backend: ResolvedulnclawBackend,
+  backend: ResolvedUlnclawBackend,
   assertStillOwned: () => void
-): Promise<ResolvedulnclawBackend> {
+): Promise<ResolvedUlnclawBackend> {
   localBackendLifecycle.assertCanStart()
   assertStillOwned()
 
@@ -4960,7 +4942,7 @@ async function ensureRuntime(
     return backend
   }
 
-  // backend.kind === 'bootstrap-needed' means resolveulnclawBackend couldn't
+  // backend.kind === 'bootstrap-needed' means resolveUlnclawBackend couldn't
   // find anything to spawn. Hand off to the bootstrap runner which drives the
   // platform installer, writes the bootstrap-complete marker on success, then
   // we re-resolve to get the now-installed backend.
@@ -5023,7 +5005,6 @@ async function ensureRuntime(
     bootstrapRepairAttempt = 0
 
     const { runBootstrap } = await import('./bootstrap-runner')
-
     const bootstrapResult = await runBootstrap({
       installStamp: backend.installStamp,
       activeRoot: backend.activeRoot,
@@ -5082,7 +5063,7 @@ async function ensureRuntime(
 
     // Resolve the newly published launcher after the installer completes.
     return ensureRuntime(
-      await installedRuntimeGate.afterInstall(() => resolveulnclawBackend(backend.args)),
+      await installedRuntimeGate.afterInstall(() => resolveUlnclawBackend(backend.args)),
       assertStillOwned
     )
   }
@@ -5454,7 +5435,6 @@ async function saveImageFromUrl(rawUrl) {
     defaultPath: downloadsDir ? path.join(downloadsDir, fallbackName) : fallbackName,
     filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] }, { name: 'All Files', extensions: ['*'] }]
   }
-
   const result = await (mainWindow ? dialog.showSaveDialog(mainWindow, saveOpts) : dialog.showSaveDialog(saveOpts))
 
   if (result.canceled || !result.filePath) {
@@ -5530,7 +5510,7 @@ function decodedPathIfMissing(resolvedPath) {
 
 async function previewFileTarget(rawTarget, baseDir) {
   const raw = String(rawTarget || '').trim()
-  const base = baseDir ? path.resolve(expandUserPath(baseDir)) : resolveulnclawCwd()
+  const base = baseDir ? path.resolve(expandUserPath(baseDir)) : resolveUlnclawCwd()
 
   // A plain backend target is a WSL/POSIX path; bridge it to a Windows-
   // accessible form before resolving so the existence checks below (and the
@@ -5667,7 +5647,6 @@ async function watchPreviewFile(owner, rawUrl) {
   const targetName = path.basename(filePath)
   const id = crypto.randomBytes(12).toString('base64url')
   const initialSnapshot = process.platform === 'darwin' ? await fileWatchSnapshot(filePath).catch(() => null) : undefined
-
   if (!owner || owner.isDestroyed()) { return { id, path: filePath } }
   let timer: ReturnType<typeof setTimeout> | null = null
   // Proactive teardown: the watch must not outlive the window that asked for
@@ -5771,7 +5750,6 @@ async function watchDirectory(owner, rawDir) {
 
   const id = crypto.randomBytes(12).toString('base64url')
   const initialSnapshot = process.platform === 'darwin' ? await dirWatchSnapshot(watchDir).catch(() => null) : undefined
-
   if (!owner || owner.isDestroyed()) { return { id, path: watchDir } }
   let timer: ReturnType<typeof setTimeout> | null = null
   // Same proactive teardown as a file watch: a closed window's directory
@@ -5864,7 +5842,7 @@ async function gatewayAuthProviders(baseUrl, headers = {}) {
 // an anonymous probe 401s forever against a live session, and it can never
 // see the 404 that identifies a backend predating /api/health (the auth gate
 // answers before the SPA catch-all). `probeIsCredentialed` tells
-// waitForulnclawReady how to read a 401 — rejected session vs gated route.
+// waitForUlnclawReady how to read a 401 — rejected session vs gated route.
 async function buildReadinessHealthProbe(baseUrl, authMode, token) {
   if (authMode === 'oauth') {
     return {
@@ -5935,7 +5913,7 @@ async function waitForulnclaw(
 ): Promise<void> {
   const { probeHealth, probeIsCredentialed } = await buildReadinessHealthProbe(baseUrl, authMode, token)
 
-  return waitForulnclawReady(baseUrl, {
+  return waitForUlnclawReady(baseUrl, {
     token,
     signal,
     fetchPublicJson,
@@ -5961,7 +5939,7 @@ const getNativeOverlayWidth = () => nativeOverlayWidth({ isWindows: IS_WINDOWS, 
 function getWindowState(win = mainWindow) {
   return buildNativeWindowState({
     buttonPosition: getWindowButtonPosition(win),
-    controls: windowControlState(win, !IS_WINDOWS && IS_WSL),
+    controls: windowControlState(win, !IS_MAC),
     darwinMajor: DARWIN_MAJOR,
     isFullscreen: Boolean(win?.isFullScreen?.()),
     isMac: IS_MAC,
@@ -5970,7 +5948,6 @@ function getWindowState(win = mainWindow) {
     isWindows: IS_WINDOWS,
     isWsl: IS_WSL,
     overlayFallbackWidth: getNativeOverlayWidth(),
-    titlebarHeight: windowChrome.titlebarHeightFor(windowChrome.kindOf(win)),
     zoomFactor: win?.webContents?.getZoomFactor?.() ?? 1
   })
 }
@@ -6560,7 +6537,6 @@ function restorePersistedZoomLevel(window) {
 }
 
 function syncZoomChrome(window) {
-  applyTitleBarOverlay(window, getTitleBarOverlayOptions(window))
   sendWindowStateChanged(undefined, window)
 }
 
@@ -7160,7 +7136,7 @@ function fetchJsonViaOauthSession(url, options: any = {}) {
     attempt,
     // ulnclaw Cloud agents authenticate with exchanged bearers only; a cookie
     // re-login there would open the portal's login page in an app window.
-    cookieLoginAllowed: !isulnclawCloudAgentRequestUrl(url),
+    cookieLoginAllowed: !isUlnclawCloudAgentRequestUrl(url),
     log: rememberLog,
     // A refused request is never a user gesture: try the hidden auto-SSO, and
     // on failure leave the 401 to the app's own "Sign in" surface instead of
@@ -7271,7 +7247,7 @@ const nativeAccessTokenCoordinator: ReturnType<typeof createNativeAccessTokenCoo
 // host suffix, a portal-confirmed registry binding, or a saved Cloud-mode
 // connection. Errs toward "Cloud" — the only consequence is that no embedded
 // cookie login is attempted for it.
-function isulnclawCloudAgentRequestUrl(url: string): boolean {
+function isUlnclawCloudAgentRequestUrl(url: string): boolean {
   if (isNousCloudAgentUrl(url)) {
     return true
   }
@@ -7512,8 +7488,7 @@ async function freshGatewayWsUrl(profile, webContentsId) {
 // just to list (null); a Cloud row's own dial starts it (startLocalGateway), even on a remote primary.
 const localGatewayCall = async (requestPath, request) =>
   fetchJsonForBackend(await ensureRegistryBackend(LOCAL_CONNECTION_ID, 'default', '', { authHost: true }), requestPath, request)
-
-const ulnclawCloud = createulnclawCloudRuntime({
+const ulnclawCloud = createUlnclawCloudRuntime({
   userDataDir: () => app.getPath('userData'),
   portalBaseUrl: resolvePortalBaseUrl,
   normalizeUrl: normalizeRemoteBaseUrl,
@@ -8190,7 +8165,7 @@ function sanitizeConnectionsRegistry(registry = readDesktopConnectionsRegistry()
 /**
  * Save (create or edit) a registry connection from a renderer payload.
  * Edits merge over the stored entry (mergeConnectionInput) so fields the
- * editor doesn't carry — cloud `org`, ssh `remoteulnclawPath`/`remoteProfile` —
+ * editor doesn't carry — cloud `org`, ssh `remoteUlnclawPath`/`remoteProfile` —
  * survive a rename. Token handling mirrors coerceDesktopConnectionConfig: an
  * incoming plaintext token is encrypted (honoring the same allowPlainTextToken
  * opt-in seam as Settings → Gateway); an absent token field inherits the
@@ -8321,7 +8296,7 @@ function migrateActiveProfileIfMissing() {
     readFileSync: (p, enc) => fs.readFileSync(p, enc),
     statSync: p => fs.statSync(p),
     readdirSync: (p, opts) => fs.readdirSync(p, opts as { withFileTypes: true }),
-    isulnclawProcess,
+    isUlnclawProcess,
     now: () => Date.now(),
     writeJson: (target, decision) => {
       // Mirror writeActiveDesktopProfile's atomic-write + parent-dir-create
@@ -8407,7 +8382,7 @@ async function sanitizeDesktopConnectionConfig(config = readDesktopConnectionCon
     sshUser: (ssh || savedSsh)?.user || '',
     sshPort: (ssh || savedSsh)?.port || null,
     sshKeyPath: (ssh || savedSsh)?.keyPath || '',
-    sshRemoteulnclawPath: (ssh || savedSsh)?.remoteulnclawPath || '',
+    sshRemoteUlnclawPath: (ssh || savedSsh)?.remoteUlnclawPath || '',
     sshRemoteProfile: (ssh || savedSsh)?.remoteProfile || '',
     // The env override only forces the global/primary connection; a per-profile
     // scope is never overridden by ULNCLAW_DESKTOP_REMOTE_URL.
@@ -8542,7 +8517,7 @@ function buildSshBlock(input: any, existingBlock: any = {}) {
     user: input.sshUser ?? existingBlock.user,
     port: input.sshPort ?? existingBlock.port,
     keyPath: input.sshKeyPath ?? existingBlock.keyPath,
-    remoteulnclawPath: input.sshRemoteulnclawPath ?? existingBlock.remoteulnclawPath,
+    remoteUlnclawPath: input.sshRemoteUlnclawPath ?? existingBlock.remoteUlnclawPath,
     remoteProfile: input.sshRemoteProfile ?? existingBlock.remoteProfile
   })
 
@@ -9050,7 +9025,7 @@ async function rollbackSshBootstrapResult(ssh, result, profile, sshConfig, bound
 // The connect phase of an SSH bootstrap: the host's own gateway when attaching is on and the host
 // supports it, else this app's private serve (Linux/macOS lifecycle or the Windows twin).
 async function connectSshRemote(ssh, profile, sshConfig, reuseToken, lease) {
-  const platform = await detectRemotePlatform(ssh, sshConfig.remoteulnclawPath || '')
+  const platform = await detectRemotePlatform(ssh, sshConfig.remoteUlnclawPath || '')
 
   // A Linux/macOS host whose ulnclaw has `gateway tickets` is reached through its own gateway
   // (`--no-ssh-gateway-attach` opts out); any other host, and every host with the switch off,
@@ -9060,7 +9035,7 @@ async function connectSshRemote(ssh, profile, sshConfig, reuseToken, lease) {
       ? await connectPosixSshGateway({
           ssh,
           profile: resolveRemoteSshDashboardProfile(sshConfig.remoteProfile, profile),
-          remoteulnclawPath: sshConfig.remoteulnclawPath || '',
+          remoteUlnclawPath: sshConfig.remoteUlnclawPath || '',
           openForward: (remotePort, remoteHost) =>
             remoteLifecycle.openForward({ forward: (localPort, port) => ssh.forward(localPort, port, remoteHost), pickLocalPort }, remotePort),
           cancelForward: (localPort, remotePort, remoteHost) => ssh.cancelForward(localPort, remotePort, remoteHost),
@@ -9079,7 +9054,7 @@ async function connectSshRemote(ssh, profile, sshConfig, reuseToken, lease) {
     ssh,
     platform,
     profile: resolveRemoteSshDashboardProfile(sshConfig.remoteProfile, profile),
-    remoteulnclawPath: sshConfig.remoteulnclawPath || '',
+    remoteUlnclawPath: sshConfig.remoteUlnclawPath || '',
     ownershipId: sshOwnershipKey(profile),
     reuseToken: reuseToken || '',
     forward: (localPort, remotePort) => ssh.forward(localPort, remotePort),
@@ -9255,13 +9230,13 @@ async function bootstrapSshConnectionInner(profile, sshConfig, reuseToken, sourc
 
   return {
     ...connection,
-    remoteulnclawVersion: result.ulnclawVersion || '',
+    remoteUlnclawVersion: result.ulnclawVersion || '',
     ssh: {
       effectiveConfigFingerprint: sshConfig.effectiveConfigFingerprint,
       host: sshConfig.host,
       keyPath: sshConfig.keyPath,
       port: sshConfig.port,
-      remoteulnclawPath: sshConfig.remoteulnclawPath,
+      remoteUlnclawPath: sshConfig.remoteUlnclawPath,
       remoteProfile: sshConfig.remoteProfile,
       user: sshConfig.user
     }
@@ -9518,7 +9493,7 @@ async function testDesktopConnectionConfig(input: any = {}) {
       user: input.sshUser,
       port: input.sshPort,
       keyPath: input.sshKeyPath,
-      remoteulnclawPath: input.sshRemoteulnclawPath
+      remoteUlnclawPath: input.sshRemoteUlnclawPath
     })
 
     if (!sshConfig) {
@@ -9539,7 +9514,7 @@ async function testDesktopConnectionConfig(input: any = {}) {
       for (;;) {
         try {
           await ssh.open()
-          const platform: any = await detectRemotePlatform(ssh, sshConfig.remoteulnclawPath || '')
+          const platform: any = await detectRemotePlatform(ssh, sshConfig.remoteUlnclawPath || '')
           let ulnclawPath
           let ulnclawVersion
           let supported
@@ -9551,8 +9526,8 @@ async function testDesktopConnectionConfig(input: any = {}) {
             ulnclawVersion = inspection.version
             supported = inspection.supported
           } else {
-            ulnclawPath = await remoteLifecycle.locateulnclaw(ssh, sshConfig.remoteulnclawPath || '')
-            ulnclawVersion = await remoteLifecycle.probeulnclawVersion(ssh, ulnclawPath)
+            ulnclawPath = await remoteLifecycle.locateulnclaw(ssh, sshConfig.remoteUlnclawPath || '')
+            ulnclawVersion = await remoteLifecycle.probeUlnclawVersion(ssh, ulnclawPath)
             supported = await remoteLifecycle.remoteSupportsSshOwnership(ssh, ulnclawPath)
           }
 
@@ -9569,8 +9544,8 @@ async function testDesktopConnectionConfig(input: any = {}) {
             sshError: null,
             error: null,
             remotePlatform: `${platform.os}/${platform.arch}`,
-            remoteulnclawPath: ulnclawPath,
-            remoteulnclawVersion: ulnclawVersion,
+            remoteUlnclawPath: ulnclawPath,
+            remoteUlnclawVersion: ulnclawVersion,
             host: sshConfig.user ? `${sshConfig.user}@${sshConfig.host}` : sshConfig.host
           }
         } catch (error: any) {
@@ -9685,7 +9660,7 @@ function resetBootProgressForReconnect() {
 
 // Reset routing and UI state only. Local callers must await physical teardown.
 // Remote revalidation has no local child and can reset this state directly.
-function resetulnclawConnectionState({ soft = false }: { soft?: boolean } = {}): void {
+function resetUlnclawConnectionState({ soft = false }: { soft?: boolean } = {}): void {
   backendStartFailure = null
   remoteReauthFailure = null
   globalRemoteSessions.reset()
@@ -9719,7 +9694,7 @@ async function teardownPrimaryBackendAndWait({ soft = false }: { soft?: boolean 
   }
 
   try {
-    resetulnclawConnectionState({ soft })
+    resetUlnclawConnectionState({ soft })
     await stopping
   } finally {
     if (soft) {
@@ -10469,10 +10444,10 @@ async function openManagedSshUpdateTransport(
   await ssh.open()
 
   try {
-    const platform: any = await detectRemotePlatform(ssh, config.remoteulnclawPath || '')
+    const platform: any = await detectRemotePlatform(ssh, config.remoteUlnclawPath || '')
 
     if (platform.os === 'Windows') {
-      const runtime = platform.ulnclawPath ? platform : await probeWindowsRemote(ssh, config.remoteulnclawPath || '')
+      const runtime = platform.ulnclawPath ? platform : await probeWindowsRemote(ssh, config.remoteUlnclawPath || '')
 
       return {
         close: () => ssh.close(),
@@ -10486,8 +10461,8 @@ async function openManagedSshUpdateTransport(
       }
     }
 
-    const ulnclawPath = await remoteLifecycle.locateulnclaw(ssh, config.remoteulnclawPath || '')
-    const ulnclawHome = await remoteLifecycle.probeRemoteulnclawHome(ssh)
+    const ulnclawPath = await remoteLifecycle.locateulnclaw(ssh, config.remoteUlnclawPath || '')
+    const ulnclawHome = await remoteLifecycle.probeRemoteUlnclawHome(ssh)
 
     return {
       close: () => ssh.close(),
@@ -10756,7 +10731,6 @@ async function stopRegistryConnectionBackends(connectionId) {
 }
 
 interface PoolEntry { connectionPromise: Promise<any> | null; remoteBaseUrl: string | null }
-
 function newPoolEntry(): PoolEntry {
   return { connectionPromise: null, remoteBaseUrl: null }
 }
@@ -10769,7 +10743,7 @@ function assertPoolEntryStillOwned(poolKey: string, entry: any) {
   assertDescriptorStillOwned(backendPool, poolKey, entry)
 }
 
-const preflightGateway = createPreflightGatewayRunner({ buildParentEnv: profile => profileBackendParentEnv({ ulnclawHome: ULNCLAW_HOME, profile }), buildSpawnEnv: desktopBackendSpawnEnv, getSignal: () => localBackendLifecycle.signal, ulnclawHome: ULNCLAW_HOME, log: rememberLog, resolveCwd: resolveulnclawCwd, runEnsure: runGatewayEnsure })
+const preflightGateway = createPreflightGatewayRunner({ buildParentEnv: profile => profileBackendParentEnv({ ulnclawHome: ULNCLAW_HOME, profile }), buildSpawnEnv: desktopBackendSpawnEnv, getSignal: () => localBackendLifecycle.signal, ulnclawHome: ULNCLAW_HOME, log: rememberLog, resolveCwd: resolveUlnclawCwd, runEnsure: runGatewayEnsure })
 
 // Resolve the connection descriptor for a named profile that is not the
 // primary: attach to (or start) its canonical local gateway via
@@ -10816,7 +10790,7 @@ async function dialPoolBackend(profile, entry, opts: { forceLocal?: boolean; poo
 
   const connection = await launchedProfiles.startLocally(profile, ensureLocalGateway, async () => {
     const backend = await ensureRuntime(
-      await resolveulnclawBackend(['--profile', profile, 'gateway', 'ensure', '--json']),
+      await resolveUlnclawBackend(['--profile', profile, 'gateway', 'ensure', '--json']),
       () => assertPoolEntryStillOwned(poolKey, entry)
     )
 
@@ -10863,9 +10837,9 @@ async function restartLocalGatewayOwner(ownerProfile: string): Promise<void> {
   const preflightOnce = { ran: false }
 
   const result = await runGatewayOwnerRestart(async args => {
-    const backend = await ensureRuntime(await resolveulnclawBackend(args), () => undefined)
+    const backend = await ensureRuntime(await resolveUlnclawBackend(args), () => undefined)
 
-    return preflightGateway.run(backend, ownerProfile, { once: preflightOnce, ensureOptions: { timeoutMs: GATEWAY_RESTART_CLIENT_TIMEOUT_MS, label: 'ulnclaw gateway restart' } })
+    return preflightGateway.run(backend, ownerProfile, { once: preflightOnce, recheck: true, ensureOptions: { timeoutMs: GATEWAY_RESTART_CLIENT_TIMEOUT_MS, label: 'ulnclaw gateway restart' } })
   }, ownerProfile)
 
   const reason = `${result.stdout}\n${result.stderr}`.trim().split(/\r?\n/).filter(Boolean).pop()
@@ -11233,7 +11207,7 @@ async function startulnclaw(requestedProfile?: string, inheritsPrimary = false) 
         launchedProfiles.startLocally(activeProfile || primaryProfile, async () => {
           await advanceBootProgress('backend.runtime', 'Resolving ulnclaw runtime', 28)
 
-          return resolveulnclawBackend(backendArgs, advanceBootProgress)
+          return resolveUlnclawBackend(backendArgs, advanceBootProgress)
         }),
       resolveRemote: () => {
         // Classify immediately before each throwing resolve. This callback runs
@@ -11562,8 +11536,7 @@ const minimizeToTray = createMinimizeToTray({
   isQuittingForHandoff: () => isQuittingForHandoff,
   log: rememberLog
 })
-
-registerLocalGatewayService({ log: rememberLog, resolveBackend: resolveulnclawBackend, cwd: resolveulnclawCwd, home: ULNCLAW_HOME,
+registerLocalGatewayService({ log: rememberLog, resolveBackend: resolveUlnclawBackend, cwd: resolveUlnclawCwd, home: ULNCLAW_HOME,
   parentEnv: () => profileBackendParentEnv({ ulnclawHome: ULNCLAW_HOME, profile: 'default' }), routeFor: id => windowConnectionRoutes.get(id),
   remoteRouteFor: profile => resolveDesktopRemoteRoute({ config: readDesktopConnectionConfig(), profile: profile ?? primaryProfileKey(),
     env: { token: process.env.ULNCLAW_DESKTOP_REMOTE_TOKEN, url: process.env.ULNCLAW_DESKTOP_REMOTE_URL }, registry: readDesktopConnectionsRegistry() }) })
@@ -11605,8 +11578,7 @@ function spawnSecondaryWindow({
     minWidth: SESSION_WINDOW_MIN_WIDTH,
     minHeight: SESSION_WINDOW_MIN_HEIGHT,
     title: 'ulnclaw',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -11708,8 +11680,7 @@ function spawnBrowserWindow(tabId) {
     minWidth: BROWSER_WINDOW_MIN_WIDTH,
     minHeight: BROWSER_WINDOW_MIN_HEIGHT,
     title: 'ulnclaw',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(undefined, 'browser'),
+    ...nativeWindowFrameOptions('browser'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('browser') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -11817,8 +11788,7 @@ function createInstanceWindow(
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'ulnclaw',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -12900,14 +12870,10 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'ulnclaw',
-    // Frameless title bar on every platform so the renderer can paint the
-    // "hide sidebar" button (and other left-side titlebar tools) flush with
-    // the top edge — matching the macOS layout where the traffic lights sit
-    // inside the same band. On Windows/Linux, titleBarOverlay tells Electron
-    // to paint native min/max/close in the top-right of the renderer; on
-    // macOS it just reserves a content inset alongside the traffic lights.
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    // macOS keeps `titleBarStyle: 'hidden'` with its traffic-light overlay. Windows keeps the
+    // DWM frame (shadow, rounded corners, Aero Snap, resize borders) without a native overlay;
+    // Linux/WSLg are frameless. Windows/Linux/WSLg paint min/max/close in the renderer.
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -12945,17 +12911,6 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     if (icon && shouldOverrideDockIcon({ platform: process.platform, isPackaged: app.isPackaged })) {
       // The window icon is full-bleed for Linux; the Dock wants the mac grid.
       app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, 'assets', 'icon-mac.png')]) ?? icon)
-    }
-  }
-
-  if (!IS_MAC) {
-    if (!nativeThemeListenerInstalled) {
-      nativeThemeListenerInstalled = true
-      nativeTheme.on('updated', () => {
-        for (const win of BrowserWindow.getAllWindows()) {
-          applyTitleBarOverlay(win, getTitleBarOverlayOptions(win))
-        }
-      })
     }
   }
 
@@ -13038,7 +12993,7 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
               LINUX_GPU_SOFTWARE_ACTIVE ||
               linuxGpuFallbackActive ||
               alreadyHasDisableGpu(process.argv, process.env) ||
-              isulnclawDesktopGpuOverrideOff(process.env)
+              isUlnclawDesktopGpuOverrideOff(process.env)
 
             const gpuChildPresent = app
               .getAppMetrics()
@@ -13150,7 +13105,7 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
             windowsGpuStackCookieFallbackActive ||
             alreadyHasDisableGpu(process.argv, process.env),
           relaunchAttempted: windowsGpuStackCookieRelaunchAttempted,
-          gpuOverrideOff: isulnclawDesktopGpuOverrideOff(process.env)
+          gpuOverrideOff: isUlnclawDesktopGpuOverrideOff(process.env)
         }
 
         if (shouldRelaunchForRendererStackCookieCrashLoop(stackCookieCrashLoop)) {
@@ -13185,7 +13140,6 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
           rememberLog(
             '[renderer] Windows stack-cookie crash loop (0xC0000409) with GPU fallback unavailable; surfacing error page (#108047)'
           )
-
           if (mainWindow) { void loadRendererLoadErrorPage(mainWindow, {
             errorCode: details?.exitCode,
             errorDescription: 'The desktop renderer crashed repeatedly (Windows STATUS_STACK_BUFFER_OVERRUN / 0xC0000409). GPU fallback could not recover the window.',
@@ -13242,7 +13196,6 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
           `[renderer:main] load-failure budget exhausted; loading visible error page` +
             `${details?.errorCode === undefined ? '' : ` code=${String(details.errorCode)}`}`
         )
-
         if (mainWindow) { void loadRendererLoadErrorPage(mainWindow, {
             errorCode: details?.errorCode,
             url: details?.url,
@@ -13265,7 +13218,6 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
         const reason = details?.reason ? String(details.reason) : 'unknown'
         const exit = details?.exitCode === undefined ? '' : `, exit code ${String(details.exitCode)}`
         rememberLog(`[renderer:main] renderer terminated while live (reason=${reason}${exit}); surfacing recovery page`)
-
         if (mainWindow) { void loadRendererLoadErrorPage(mainWindow, {
             title: 'ulnclaw desktop UI was terminated',
             errorDescription: `The desktop UI process was terminated unexpectedly (reason: ${reason}${exit}). Your sessions and the background gateway are unaffected — reload to continue.`,
@@ -13451,7 +13403,7 @@ ipcMain.handle('ulnclaw:connection:revalidate', async () => {
         currentConnectionPromise: () => backendConnectionState.getPromise(),
         log: rememberLog,
         probe: (connection, path, options) => fetchJsonForBackend(connection, path, { ...options, freshSocket: true }),
-        resetConnection: () => resetulnclawConnectionState({ soft: true }),
+        resetConnection: () => resetUlnclawConnectionState({ soft: true }),
         tracker: remoteLiveness
       }),
       revalidatePool()
@@ -13592,7 +13544,7 @@ ipcMain.handle('ulnclaw:window:openInTerminal', async (_event, sessionId, opts) 
 
   try {
     const profile = typeof opts?.profile === 'string' ? opts.profile.trim() : ''
-    const backend = await resolveulnclawBackend(tuiResumeArgs(sessionId.trim(), profile || undefined))
+    const backend = await resolveUlnclawBackend(tuiResumeArgs(sessionId.trim(), profile || undefined))
 
     if (!backend.command) {
       return { ok: false, error: 'ulnclaw is not installed yet' }
@@ -13817,7 +13769,7 @@ ipcMain.handle('ulnclaw:bootstrap:get', async () => getBootstrapState())
 ipcMain.handle('ulnclaw:local-backend:probe', async () => {
   // Resolution only. ensureRuntime/runBootstrap must not start from a hover
   // or a click that has not confirmed the install.
-  const backend = await resolveulnclawBackend([])
+  const backend = await resolveUlnclawBackend([])
 
   return { bootstrapNeeded: backend?.kind === 'bootstrap-needed' }
 })
@@ -14015,7 +13967,7 @@ ipcMain.handle('ulnclaw:connections:test', async (_event, id) => {
       sshUser: entry.user,
       sshPort: entry.port,
       sshKeyPath: entry.keyPath,
-      sshRemoteulnclawPath: entry.remoteulnclawPath
+      sshRemoteUlnclawPath: entry.remoteUlnclawPath
     })
 
     if (result?.reachable) {
@@ -14134,7 +14086,7 @@ async function probeSshProfileInventory(connection) {
     user: connection.user,
     port: connection.port,
     keyPath: connection.keyPath,
-    remoteulnclawPath: connection.remoteulnclawPath
+    remoteUlnclawPath: connection.remoteUlnclawPath
   })
 
   if (!sshConfig) {
@@ -14147,8 +14099,8 @@ async function probeSshProfileInventory(connection) {
   )
 
   try {
-    const platform = await ssh.open().then(() => detectRemotePlatform(ssh, sshConfig.remoteulnclawPath || ''))
-    const profiles = await remoteLifecycle.listRemoteulnclawProfiles(ssh, platform)
+    const platform = await ssh.open().then(() => detectRemotePlatform(ssh, sshConfig.remoteUlnclawPath || ''))
+    const profiles = await remoteLifecycle.listRemoteUlnclawProfiles(ssh, platform)
 
     if (profiles.length > 0) {
       sshRosterCache.set(connection.id, profiles)
@@ -14673,7 +14625,7 @@ ipcMain.handle('ulnclaw:connection-config:oauth-logout', async (_event, rawUrl) 
 // --- ulnclaw Cloud ---
 // One system-browser sign-in (client `ulnclaw-desktop`) powers discovery and the
 // silent per-agent token exchange. See the ulnclaw Cloud helpers above.
-registerulnclawCloudIpc(ipcMain, ulnclawCloud, {
+registerUlnclawCloudIpc(ipcMain, ulnclawCloud, {
   portalBaseUrl: resolvePortalBaseUrl,
   clearLegacyPortalCookies,
   ensureAgentToken: baseUrl => nativeAccessTokenCoordinator.ensure(baseUrl)
@@ -14830,7 +14782,7 @@ registerPreviewSignins({
 
     return { profile: route.profile, local: connection.mode !== 'remote' }
   },
-  exportSignins: async profile => runSigninExport(await ensureRuntime(await resolveulnclawBackend(['--profile', profile, 'browser', 'export-signins', '--json']), () => undefined), resolveulnclawCwd(), ULNCLAW_HOME, profileBackendParentEnv({ ulnclawHome: ULNCLAW_HOME, profile }))
+  exportSignins: async profile => runSigninExport(await ensureRuntime(await resolveUlnclawBackend(['--profile', profile, 'browser', 'export-signins', '--json']), () => undefined), resolveUlnclawCwd(), ULNCLAW_HOME, profileBackendParentEnv({ ulnclawHome: ULNCLAW_HOME, profile }))
 })
 
 ipcMain.on('ulnclaw:f12ShortcutActive', (event, active) => {
@@ -15170,7 +15122,6 @@ async function mergeRemoteProfileSessions(searchParams, remoteProfiles, registry
   // stay out of the global list, same as local sessions.
   const registrySources = registrySourcesOverride || (await pooledRegistrySessionSources())
   const answered = new Set<string>(primaryOwner && !base?.errors?.length ? [primaryOwner] : [])
-
   if (registrySources.length) {
     const getRegistryJson = (descriptor, path) => fetchJsonForBackend(descriptor, path, { timeoutMs: 10_000 })
     // RT-42: count each backend (install_id) once; remote-override profiles are another backend.
@@ -15259,7 +15210,6 @@ async function dispatchRegistryApiRequest(
   }
 
   const authHost = nousAuthHostRequest(request, registryConnectionId)
-
   const { connection, requestPath, response } = await sendRegistryApiRequest<any, any>({
     ensure: () => request?.passive
       ? ensureRegistryBackend(registryConnectionId, routeProfile, '', { authHost, passive: true })
@@ -15296,7 +15246,7 @@ async function teardownConnectionScopedProfileBackend(connectionId, profile) {
   ])
 }
 
-async function handleulnclawApiRequest(request) {
+async function handleUlnclawApiRequest(request) {
   // Registry-pinned request (request.connectionId): the renderer is working
   // against a REGISTERED gateway connection, so the data — cron jobs and their
   // run sessions included — lives in THAT host's state.db, not any local
@@ -15317,12 +15267,12 @@ async function handleulnclawApiRequest(request) {
           kind: () => registryConnectionKind(registryConnectionId)
         }
       : undefined,
-    async () => withUncoveredConnections(request, await forwardulnclawApiRequest(request, registryConnectionId), isAllProfilesSessionListRequest(request?.method, request?.path) ? readDesktopConnectionsRegistry().connections : undefined, registryConnectionId)
+    async () => withUncoveredConnections(request, await forwardUlnclawApiRequest(request, registryConnectionId), isAllProfilesSessionListRequest(request?.method, request?.path) ? readDesktopConnectionsRegistry().connections : undefined, registryConnectionId)
   )
 }
 
 // Every request the launched-profile host does not answer itself.
-async function forwardulnclawApiRequest(request, registryConnectionId) {
+async function forwardUlnclawApiRequest(request, registryConnectionId) {
   if (registryConnectionId) {
     if (isAllProfilesSessionListRequest(request?.method, request?.path)) {
       const aggregate = await interceptSessionRequestForRemote(request, registryConnectionId)
@@ -15457,12 +15407,12 @@ ipcMain.handle('ulnclaw:api', withCloudSignInSentinel(async (_event, request) =>
     }
 
     if (!mutatingProfile) {
-      return await handleulnclawApiRequest(request)
+      return await handleUlnclawApiRequest(request)
     }
 
     const releaseProfileDeletion = profileDeletionGate.acquire(mutatingProfile)
 
-    return await handleulnclawApiRequest(request).finally(releaseProfileDeletion)
+    return await handleUlnclawApiRequest(request).finally(releaseProfileDeletion)
   } catch (error) {
     // Electron logs "Error occurred in handler for 'ulnclaw:api'" with a full
     // stack for EVERY rejected invoke, and there is no opt-out on the handler.
@@ -15678,7 +15628,6 @@ ipcMain.handle('ulnclaw:selectPaths', async (_event, options: any = {}) => {
     properties: properties as any,
     filters: Array.isArray(options?.filters) ? options.filters : undefined
   }
-
   const result = await (mainWindow ? dialog.showOpenDialog(mainWindow, openOpts) : dialog.showOpenDialog(openOpts))
 
   if (result.canceled) {
@@ -15862,21 +15811,11 @@ ipcMain.on('ulnclaw:active-work', (event, payload) => {
 })
 
 ipcMain.on('ulnclaw:titlebar-theme', (_event, payload) => {
-  if (!payload || !isHexColor(payload.background) || !isHexColor(payload.foreground)) {
+  if (!payload || !isHexColor(payload.background)) {
     return
   }
 
-  rendererTitleBarTheme = {
-    background: payload.background,
-    foreground: payload.foreground
-  }
-
-  // Repaint the native (Windows/Linux) titlebar overlay on every open chat
-  // window, not just the primary — instance peers and session windows share the
-  // one app theme. applyTitleBarOverlay no-ops on the frameless pet overlay.
-  for (const win of BrowserWindow.getAllWindows()) {
-    applyTitleBarOverlay(win, getTitleBarOverlayOptions(win))
-  }
+  rendererTitleBarTheme = { background: payload.background }
 })
 
 // Pin the native appearance to the app theme (see NATIVE_THEME_CONFIG_PATH).
@@ -16243,12 +16182,12 @@ ipcMain.handle('ulnclaw:openPreviewInBrowser', async (_event, url) => {
 
 // User-configurable default project directory. The renderer reads this on
 // settings mount and seeds the value into the picker; writing back persists
-// it via writeDefaultProjectDir so resolveulnclawCwd picks it up on the next
+// it via writeDefaultProjectDir so resolveUlnclawCwd picks it up on the next
 // session spawn (no app restart needed).
 ipcMain.handle('ulnclaw:setting:defaultProjectDir:get', async () => ({
   dir: readDefaultProjectDir(),
   defaultLabel: app.getPath('home'),
-  resolvedCwd: resolveulnclawCwd()
+  resolvedCwd: resolveUlnclawCwd()
 }))
 
 ipcMain.handle('ulnclaw:workspace:sanitize', async (_event, cwd) => sanitizeWorkspaceCwd(cwd))
@@ -16427,7 +16366,6 @@ ipcMain.handle('ulnclaw:updates:apply', async (_event, payload) =>
 
 ipcMain.handle('ulnclaw:updates:channel:set', async (_event, name: unknown): Promise<UpdaterStatusWire> => {
   assertSourceUpdateChannel(INSTALL_STAMP)
-
   const [{ sourceChannelName }, strategy] = await Promise.all([
     import('./updater/checkout-source'),
     resolveCheckoutUpdateStrategy()
@@ -16437,8 +16375,8 @@ ipcMain.handle('ulnclaw:updates:channel:set', async (_event, name: unknown): Pro
 })
 registerPrestageIpc(ipcMain, prestageController, resolvePackagedUpdateStrategy)
 
-function resolveulnclawVersion(scope: { connectionId?: string; profile?: string } = {}): Promise<string> {
-  return resolveGatewayVersion(path => handleulnclawApiRequest({ ...scope, path, timeoutMs: 5000 }))
+function resolveUlnclawVersion(scope: { connectionId?: string; profile?: string } = {}): Promise<string> {
+  return resolveGatewayVersion(path => handleUlnclawApiRequest({ ...scope, path, timeoutMs: 5000 }))
 }
 
 // Renderer-bundle skew: `ulnclaw update` moves the SOURCE TREE, but the UI
@@ -16466,7 +16404,7 @@ async function detectRendererSkew() {
 // panel, so an in-place `ulnclaw update` shows without a restart. macOS only (no-op elsewhere).
 function showAboutPanelFresh(): void {
   const scope = windowConnectionRoutes.versionScopeFor(BrowserWindow.getFocusedWindow() ?? mainWindow)
-  void Promise.all([detectRendererSkew(), resolveulnclawVersion(scope)]).then(([skew, version]) => {
+  void Promise.all([detectRendererSkew(), resolveUlnclawVersion(scope)]).then(([skew, version]) => {
     const info: AppVersionInfo = appVersionInfo(INSTALL_STAMP, version, app.getVersion())
     // The product name already identifies canary and commit builds. Never pass
     // through empty/placeholder: the panel would render the bundle's 0.0.0 (#124581).
@@ -16483,7 +16421,7 @@ function showAboutPanelFresh(): void {
 ipcMain.handle('ulnclaw:version', async (_event, scope?: { connectionId?: string; profile?: string }) => {
   const [skew, version, clientVersion] = await Promise.all([
     detectRendererSkew(),
-    resolveulnclawVersion(scope),
+    resolveUlnclawVersion(scope),
     resolveDesktopClientVersion(INSTALL_STAMP, resolveUpdateRoot(), ULNCLAW_HOME, app.getVersion())
   ])
 
@@ -16513,7 +16451,7 @@ ipcMain.handle('ulnclaw:version', async (_event, scope?: { connectionId?: string
     // Bundled artifacts always run their payload; light artifacts have no
     // runtime and only reach remote backends. External builds classify from
     // the install stamp (git/docker/nix), 'unknown' when it can't be told.
-    ulnclawRuntime: resolveulnclawRuntime(),
+    ulnclawRuntime: resolveUlnclawRuntime(),
     // True when the bundle on disk is not the one this process loaded — a
     // plain app restart (no rebuild, no installer) clears the skew above.
     // Packaged only: a dev `--build-only` rewrites build/install-stamp.json
@@ -16590,7 +16528,7 @@ export function isInstallerCreatedCheckout(root: string | null = ACTIVE_ULNCLAW_
  *  the canonical-root checkout stamp plus the bootstrap marker, or the app
  *  stamp's `source`, so About's Runtime row names
  *  git/docker/nix/desktop-bootstrap instead of a bare "external". */
-function resolveulnclawRuntime() {
+function resolveUlnclawRuntime() {
   const stamp = INSTALL_STAMP as InstallStamp | null
 
   if (stamp?.payload === 'light') {
@@ -16648,7 +16586,7 @@ function uninstallVenvPython(): string {
 function fallbackUninstallSummary(): UninstallSummaryDetails {
   return {
     ulnclaw_home: ULNCLAW_HOME,
-    agent_installed: isulnclawSourceRoot(ACTIVE_ULNCLAW_ROOT) && fileExists(uninstallVenvPython()),
+    agent_installed: isUlnclawSourceRoot(ACTIVE_ULNCLAW_ROOT) && fileExists(uninstallVenvPython()),
     gui_installed: true,
     source_built_artifacts: [],
     packaged_app_paths: [],

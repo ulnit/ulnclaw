@@ -85,7 +85,7 @@ export function useGatewayScopeRefresh(
   activeConnectionId: null | string,
   activeGatewayProfile: string,
   refreshCurrentModel: (force: boolean) => Promise<unknown>,
-  refreshulnclawConfig: (force: boolean) => Promise<unknown>
+  refreshUlnclawConfig: (force: boolean) => Promise<unknown>
 ) {
   const gatewayScope = `${activeConnectionId ?? ''}\0${activeGatewayProfile}`
   const lastGatewayScopeRef = useRef(gatewayScope)
@@ -102,10 +102,10 @@ export function useGatewayScopeRefresh(
     // backend. These refreshes carry intent tokens so an in-flight picker
     // click still wins.
     void refreshCurrentModel(true)
-    void refreshulnclawConfig(true)
+    void refreshUlnclawConfig(true)
     void refreshActiveProfile()
     // Boot checks only the first agent; each pick has its own config.yaml.
     void warnIfConfigIssues()
     resetProjectTreeState()
-  }, [gatewayScope, refreshCurrentModel, refreshulnclawConfig])
+  }, [gatewayScope, refreshCurrentModel, refreshUlnclawConfig])
 }

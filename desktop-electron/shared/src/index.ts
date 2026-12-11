@@ -78,7 +78,7 @@ export {
   type LivenessForceCloseReason,
   probeGatewayLiveness
 } from './gateway-liveness-policy'
-export { ULNCLAW_CLOUD_MANAGED, isulnclawCloudUrl } from './ulnclaw-cloud'
+export { ULNCLAW_CLOUD_MANAGED, isUlnclawCloudUrl } from './ulnclaw-cloud'
 export {
   applyDocumentLocale,
   type EndonymLocale,
@@ -235,7 +235,7 @@ export {
 export * from './user-device'
 export {
   BROWSER_NATIVE_DIAL,
-  buildulnclawWebSocketUrl,
+  buildUlnclawWebSocketUrl,
   type GatewayAuthMode,
   GatewayReauthRequiredError,
   type GatewayWsConnection,

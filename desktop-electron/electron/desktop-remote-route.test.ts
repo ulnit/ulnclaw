@@ -95,7 +95,7 @@ test('profile SSH identity includes port, key, paths, and remote profile', () =>
     user: 'ulnclaw',
     port: 2222,
     keyPath: '/keys/a',
-    remoteulnclawPath: '/srv/ulnclaw',
+    remoteUlnclawPath: '/srv/ulnclaw',
     remoteProfile: 'worker'
   }
 
@@ -119,14 +119,14 @@ test('profile SSH route fails closed when any dial field differs', () => {
     user: 'ulnclaw',
     port: 2222,
     keyPath: '/keys/a',
-    remoteulnclawPath: '/srv/ulnclaw',
+    remoteUlnclawPath: '/srv/ulnclaw',
     remoteProfile: 'worker'
   }
 
   const variants = [
     { ...ssh, port: 2200 },
     { ...ssh, keyPath: '/keys/b' },
-    { ...ssh, remoteulnclawPath: '/opt/ulnclaw' },
+    { ...ssh, remoteUlnclawPath: '/opt/ulnclaw' },
     { ...ssh, remoteProfile: 'default' },
     { ...ssh, user: 'other' }
   ]
@@ -177,7 +177,7 @@ test('v1 profile SSH pool key is the profile, not conn:id::profile', () => {
     user: 'ulnclaw',
     port: 2222,
     keyPath: '/keys/a',
-    remoteulnclawPath: '/srv/ulnclaw',
+    remoteUlnclawPath: '/srv/ulnclaw',
     remoteProfile: 'worker'
   }
 

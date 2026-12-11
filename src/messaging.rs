@@ -582,6 +582,19 @@ pub fn current_messaging_ctx() -> Option<PlatformChatRef> {
 #[async_trait::async_trait]
 pub trait PlatformSender: Send + Sync {
     async fn send_text(&self, chat_id: &str, text: &str);
+    /// Send text with delivery metadata (hermes `route_metadata`, #165500):
+    /// channels that keep a transcript per delivery (mobile push) link
+    /// the run's own session instead of creating a second one. Default
+    /// ignores the metadata (plain send_text) — only transcript-keeping
+    /// channels need to override.
+    async fn send_text_meta(
+        &self,
+        chat_id: &str,
+        text: &str,
+        _run_session_id: Option<&str>,
+    ) {
+        self.send_text(chat_id, text).await;
+    }
     /// Render a clarify prompt natively (WhatsApp buttons/list). Returns
     /// false when the platform has no native interactive support — the
     /// caller falls back to numbered text.

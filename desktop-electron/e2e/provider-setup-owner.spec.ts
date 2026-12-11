@@ -268,11 +268,11 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
   const localHome = path.join(original.root, 'local')
   const remoteHome = path.join(original.root, 'remote')
   const sandbox: Sandbox = { ...original, ulnclawHome: path.join(localHome, '.ulnclaw') }
-  const remoteulnclawHome = path.join(remoteHome, '.ulnclaw')
-  const remoteProfileHome = path.join(remoteulnclawHome, 'profiles', PROFILE)
+  const remoteUlnclawHome = path.join(remoteHome, '.ulnclaw')
+  const remoteProfileHome = path.join(remoteUlnclawHome, 'profiles', PROFILE)
   const python = pythonBinary()
   const localEnv = isolatedEnv(localHome, sandbox.ulnclawHome)
-  const remoteEnv = isolatedEnv(remoteHome, remoteulnclawHome)
+  const remoteEnv = isolatedEnv(remoteHome, remoteUlnclawHome)
   const receipts: RpcReceipt[] = []
   const discoveryRequests: string[] = []
   let advertisedModel = 'remote-first'
@@ -297,7 +297,7 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
   try {
     const endpointUrl = `http://127.0.0.1:${await listen(endpoint)}`
     seedConfig(sandbox.ulnclawHome, endpointUrl, 'local-sentinel')
-    seedConfig(remoteulnclawHome, endpointUrl, 'remote-default-sentinel')
+    seedConfig(remoteUlnclawHome, endpointUrl, 'remote-default-sentinel')
     seedConfig(remoteProfileHome, endpointUrl, 'remote-before-setup')
     await test
       .info()
@@ -351,7 +351,7 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
       timeout: 60_000
     })
     const localConfig = fs.readFileSync(path.join(sandbox.ulnclawHome, 'config.yaml'), 'utf8')
-    const remoteDefault = fs.readFileSync(path.join(remoteulnclawHome, 'config.yaml'), 'utf8')
+    const remoteDefault = fs.readFileSync(path.join(remoteUlnclawHome, 'config.yaml'), 'utf8')
 
     const localProfiles = () =>
       fs.existsSync(path.join(sandbox.ulnclawHome, 'profiles'))
@@ -412,7 +412,7 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
         .toMatchObject({ ok: true, model, profile: PROFILE })
       expect(fs.readFileSync(path.join(sandbox.ulnclawHome, 'config.yaml'), 'utf8')).toBe(localConfig)
       expect(localProfiles()).toEqual([])
-      expect(fs.readFileSync(path.join(remoteulnclawHome, 'config.yaml'), 'utf8')).toBe(remoteDefault)
+      expect(fs.readFileSync(path.join(remoteUlnclawHome, 'config.yaml'), 'utf8')).toBe(remoteDefault)
       await page.screenshot({ path: test.info().outputPath(`${model}-saved.png`) })
       await page.getByRole('button', { name: 'Close settings', exact: true }).click()
       await selectGateway(page, 'local', 'This device', 'default')

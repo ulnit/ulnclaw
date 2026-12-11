@@ -33,7 +33,7 @@ describe('boot copy by host', () => {
   it('drops the Desktop wording in a browser tab (the Webapp)', () => {
     document.documentElement.dataset.ulnclawDesktopHost = 'browser'
 
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw…')
     expect(bootStepCopy('startingDesktopConnection')).toBe('Starting connection')
     expect(bootReadyCopy()).toBe('ulnclaw is ready')
   })
@@ -41,12 +41,12 @@ describe('boot copy by host', () => {
   it('drops it before the bridge writes the marker, from the serving globals', () => {
     win.__ULNCLAW_UI_SURFACE__ = 'webapp'
 
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw…')
     expect(bootReadyCopy()).toBe('ulnclaw is ready')
   })
 
   it('keeps the shipped Desktop wording in native Electron', () => {
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw Desktop…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw Desktop…')
     expect(bootStepCopy('startingDesktopConnection')).toBe('Starting desktop connection')
     expect(bootReadyCopy()).toBe('ulnclaw Desktop is ready')
   })
@@ -55,14 +55,14 @@ describe('boot copy by host', () => {
     win.ulnclawDesktop = {}
     win.__ULNCLAW_UI_SURFACE__ = 'webapp'
 
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw Desktop…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw Desktop…')
     expect(bootReadyCopy()).toBe('ulnclaw Desktop is ready')
   })
 
   it('follows the host marker written after module import', () => {
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw Desktop…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw Desktop…')
     document.documentElement.dataset.ulnclawDesktopHost = 'browser'
-    expect(bootStepCopy('startingulnclawDesktop')).toBe('Starting ulnclaw…')
+    expect(bootStepCopy('startingUlnclawDesktop')).toBe('Starting ulnclaw…')
   })
 })
 
@@ -73,7 +73,7 @@ describe('boot.webapp locale coverage', () => {
     const boot = TRANSLATIONS[locale].boot
 
     expect(boot.webapp.ready).not.toBe(boot.ready)
-    expect(boot.webapp.steps.startingulnclaw).not.toBe(boot.steps.startingulnclawDesktop)
+    expect(boot.webapp.steps.startingulnclaw).not.toBe(boot.steps.startingUlnclawDesktop)
     expect(boot.webapp.steps.startingConnection).not.toBe(boot.steps.startingDesktopConnection)
   })
 })

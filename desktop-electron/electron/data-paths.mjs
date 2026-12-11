@@ -11,7 +11,7 @@ import path from 'node:path'
 
 /** A ULNCLAW_HOME rooted inside a `profiles/` directory names the profile's
  * parent (the home), not the profile directory itself. */
-function normalizeulnclawHomeRoot(ulnclawHome, pathModule) {
+function normalizeUlnclawHomeRoot(ulnclawHome, pathModule) {
   if (!ulnclawHome) {
     return ulnclawHome
   }
@@ -23,7 +23,7 @@ function normalizeulnclawHomeRoot(ulnclawHome, pathModule) {
   return resolved
 }
 
-export function platformDefaultulnclawHome(home, env = process.env, platform = process.platform) {
+export function platformDefaultUlnclawHome(home, env = process.env, platform = process.platform) {
   const suffix = env.ULNCLAW_DATA_DIR_SUFFIX || ''
   if (platform === 'win32') {
     const base = (env.LOCALAPPDATA || '').trim() || path.win32.join(home, 'AppData', 'Local')
@@ -38,10 +38,10 @@ export function resolveDesktopUserData(defaultPath, env = process.env) {
     : defaultPath + (env.ULNCLAW_DATA_DIR_SUFFIX || '')
 }
 
-export function resolveDesktopulnclawHome({ home, env = process.env, platform = process.platform, directoryExists = () => false, readWindowsHome = () => null }) {
+export function resolveDesktopUlnclawHome({ home, env = process.env, platform = process.platform, directoryExists = () => false, readWindowsHome = () => null }) {
   const paths = platform === 'win32' ? path.win32 : path.posix
   if (env.ULNCLAW_HOME) {
-    return normalizeulnclawHomeRoot(env.ULNCLAW_HOME, paths)
+    return normalizeUlnclawHomeRoot(env.ULNCLAW_HOME, paths)
   }
   // Fresh-install rehearsals must not touch the real ulnclaw home.
   if (env.ULNCLAW_DESKTOP_USER_DATA_DIR) {
@@ -51,10 +51,10 @@ export function resolveDesktopulnclawHome({ home, env = process.env, platform = 
     // Explorer can miss setx changes. An explicit empty value opts out of that fallback.
     const registryHome = readWindowsHome()
     if (registryHome) {
-      return normalizeulnclawHomeRoot(registryHome, paths)
+      return normalizeUlnclawHomeRoot(registryHome, paths)
     }
   }
-  const defaultHome = platformDefaultulnclawHome(home, env, platform)
+  const defaultHome = platformDefaultUlnclawHome(home, env, platform)
   // Keep the legacy migration for ordinary installs, not isolated suffix runs.
   if (platform === 'win32' && !env.ULNCLAW_DATA_DIR_SUFFIX) {
     const legacy = paths.join(home, '.ulnclaw')

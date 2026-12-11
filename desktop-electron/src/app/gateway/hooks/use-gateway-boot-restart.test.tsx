@@ -84,7 +84,7 @@ function Harness() {
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshulnclawConfig: async () => undefined,
+    refreshUlnclawConfig: async () => undefined,
     refreshSessions: async () => undefined
   })
 
@@ -171,7 +171,6 @@ describe('local canonical gateway restart reconnect (#162473)', () => {
       token: '',
       wsUrl: 'ws://127.0.0.1:42001/api/ws?native_dial=unminted'
     }
-
     const port2Conn = {
       ...port1Conn,
       baseUrl: 'http://127.0.0.1:42002',
@@ -179,7 +178,6 @@ describe('local canonical gateway restart reconnect (#162473)', () => {
     }
 
     let currentConn = port1Conn
-
     let mintAttempt = 0
 
     ;(window as { ulnclawDesktop?: unknown }).ulnclawDesktop = {

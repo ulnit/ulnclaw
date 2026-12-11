@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { Wing as InstallerWing } from '../../../../bootstrap-installer/src/components/wing'
+import { Wing as InstallerWing } from '../installer-wing/wing'
 
 import { Wing } from './wing'
 

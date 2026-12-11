@@ -8,21 +8,21 @@
  *   the Desktop app on this machine still updates itself.
  */
 
-import { isulnclawCloudUrl } from '@ulnclaw/shared'
+import { isUlnclawCloudUrl } from '@ulnclaw/shared'
 import { computed } from 'nanostores'
 
 import type { ulnclawConnection } from '@/global'
-import { servedByulnclawCloud } from '@/lib/ulnclaw-cloud-host'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 import type { UpdateTarget } from '@/lib/update-copy'
 import { $connection } from '@/store/session'
 
-function connectedToulnclawCloud(connection: ulnclawConnection | null): boolean {
-  return connection?.mode === 'remote' && (connection.remoteKind === 'cloud' || isulnclawCloudUrl(connection.baseUrl))
+function connectedToUlnclawCloud(connection: ulnclawConnection | null): boolean {
+  return connection?.mode === 'remote' && (connection.remoteKind === 'cloud' || isUlnclawCloudUrl(connection.baseUrl))
 }
 
 /** Whether ulnclaw Cloud owns updates for `target` under `connection`. */
 export function cloudOwnsUpdates(target: UpdateTarget, connection: ulnclawConnection | null = $connection.get()): boolean {
-  return servedByulnclawCloud() || (target === 'backend' && connectedToulnclawCloud(connection))
+  return servedByUlnclawCloud() || (target === 'backend' && connectedToUlnclawCloud(connection))
 }
 
 /**

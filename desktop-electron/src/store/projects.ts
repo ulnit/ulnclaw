@@ -59,7 +59,7 @@ import {
   tombstoneRowIds
 } from '@/store/session-removal'
 import type { ProjectInfo, ProjectsPayload } from '@/types/ulnclaw'
-import { getulnclawConfig, type SessionInfo, ulnclawApi, type ulnclawGateway } from '@/ulnclaw'
+import { getUlnclawConfig, type SessionInfo, ulnclawApi, type ulnclawGateway } from '@/ulnclaw'
 
 import { recordFeatureUse } from './desktop-metrics'
 
@@ -1198,7 +1198,7 @@ async function scanAndRecordLocalRepos(force: boolean): Promise<void> {
   }
 
   try {
-    policy = repoDiscoveryPolicyFromConfig(await getulnclawConfig(context.profile))
+    policy = repoDiscoveryPolicyFromConfig(await getUlnclawConfig(context.profile))
   } catch {
     return
   }

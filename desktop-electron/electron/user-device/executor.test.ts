@@ -53,7 +53,6 @@ describe('runDeviceExec on a real bash child', () => {
 
   it('kills the whole process tree on timeout', async () => {
     const started = Date.now()
-
     // The grandchild would print after 5s if only the shell were killed.
     const outcome = await runDeviceExec({
       ...base,

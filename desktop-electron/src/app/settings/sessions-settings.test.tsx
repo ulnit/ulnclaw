@@ -18,7 +18,7 @@ vi.mock('@/i18n', () => ({
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  getulnclawConfigRecord: vi.fn().mockResolvedValue({ config: {} }),
+  getUlnclawConfigRecord: vi.fn().mockResolvedValue({ config: {} }),
   setSessionArchived: vi.fn().mockResolvedValue(undefined)
 }))
 

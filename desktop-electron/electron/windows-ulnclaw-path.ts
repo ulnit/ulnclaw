@@ -3,7 +3,7 @@
  *
  * Pure, dependency-injected pieces of Windows `ulnclaw` resolution pulled out
  * of main.ts's findOnPath(), handOffWindowsBootstrapRecovery(), and
- * unwrapWindowsVenvulnclawCommand(). Each of the three functions here pins one
+ * unwrapWindowsVenvUlnclawCommand(). Each of the three functions here pins one
  * of the Windows resolution bugs that caused desktop reinstall loops:
  *
  *   1. buildPathExtCandidates() — findOnPath() tried the empty extension
@@ -16,7 +16,7 @@
  *      can outlive a deleted venv, while the updater needs BOTH the venv Python
  *      and ulnclaw launcher. Marker-only or partial runtimes must use --repair;
  *      only a runnable pair can use --update.
- *   3. resolveVenvulnclawCommand() — unwrapWindowsVenvulnclawCommand() returned
+ *   3. resolveVenvUlnclawCommand() — unwrapWindowsVenvUlnclawCommand() returned
  *      the venv python with NO runtime probe (bypassing the caller's
  *      --version check too), so a venv broken mid-update (e.g. missing
  *      python-dotenv) was re-selected forever: Retry / "Repair install"
@@ -74,12 +74,12 @@ export function chooseUpdaterArgs(signals: BootstrapRecoverySignals, branch: str
   return signals.runtimeUsable ? ['--update', '--branch', branch] : ['--repair', '--branch', branch]
 }
 
-export interface ResolveVenvulnclawCommandDeps {
+export interface ResolveVenvUlnclawCommandDeps {
   isWindows: boolean
   isCommandScript: (command: string) => boolean
   fileExists: (filePath: string) => boolean
   directoryExists: (filePath: string) => boolean
-  canImportulnclawCli: (python: string, opts?: { env?: Record<string, string>; cwd?: string }) => Promise<boolean>
+  canImportUlnclawCli: (python: string, opts?: { env?: Record<string, string>; cwd?: string }) => Promise<boolean>
   getVenvPython: (venvRoot: string) => string
   buildDesktopBackendEnv: () => Record<string, string>
   resolvePath: (...segments: string[]) => string
@@ -92,7 +92,7 @@ export interface ResolveVenvulnclawCommandDeps {
  * If `command` is a Windows venv `ulnclaw`/`ulnclaw.exe` console-script shim
  * (i.e. `<venvRoot>/Scripts/ulnclaw(.exe)`), resolve it to the underlying
  * venv python invoked as `python -m ulnclaw_cli.main <backendArgs>` — but
- * ONLY after smoke-testing that interpreter with canImportulnclawCli(). A
+ * ONLY after smoke-testing that interpreter with canImportUlnclawCli(). A
  * venv whose update died mid-`pip install` still has python.exe + ulnclaw.exe
  * on disk, but the backend dies on its first import (e.g.
  * ModuleNotFoundError: dotenv) before the gateway ever binds. Returning it
@@ -107,10 +107,10 @@ export interface ResolveVenvulnclawCommandDeps {
  * python doesn't exist, or the import probe fails. Otherwise returns the
  * resolved backend descriptor.
  */
-export async function resolveVenvulnclawCommand(
+export async function resolveVenvUlnclawCommand(
   command: string,
   backendArgs: string[],
-  deps: ResolveVenvulnclawCommandDeps
+  deps: ResolveVenvUlnclawCommandDeps
 ): Promise<{
   label: string
   command: string
@@ -126,7 +126,7 @@ export async function resolveVenvulnclawCommand(
     isCommandScript,
     fileExists,
     directoryExists,
-    canImportulnclawCli,
+    canImportUlnclawCli,
     getVenvPython,
     buildDesktopBackendEnv,
     resolvePath,
@@ -162,7 +162,7 @@ export async function resolveVenvulnclawCommand(
 
   // Probe with the same semantics the real spawn uses: venv interpreter,
   // cwd at the checkout root, no PYTHONPATH.
-  if (!(await canImportulnclawCli(python, { cwd: directoryExists(root) ? root : undefined }))) {
+  if (!(await canImportUlnclawCli(python, { cwd: directoryExists(root) ? root : undefined }))) {
     rememberLog?.(
       `Ignoring venv ulnclaw at ${python}: runtime import probe failed (broken/partial venv); falling through to bootstrap.`
     )

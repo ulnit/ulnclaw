@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { afterEach, test, vi } from 'vitest'
 
-import { platformDefaultulnclawHome, resolveDesktopulnclawHome, resolveDesktopUserData } from './data-paths'
+import { platformDefaultUlnclawHome, resolveDesktopUlnclawHome, resolveDesktopUserData } from './data-paths'
 import { controlSocketPath } from './ssh-connection'
 
 afterEach((): void => {
@@ -15,7 +15,7 @@ test.skipIf(process.platform === 'win32')('local SSH sockets use the suffixed de
   vi.stubEnv('ULNCLAW_DATA_DIR_SUFFIX', 'magic-test')
   const socket: string = controlSocketPath('user', 'host', 22)
 
-  assert.equal(path.dirname(socket), path.join(platformDefaultulnclawHome(os.homedir()), 'desktop-ssh'))
+  assert.equal(path.dirname(socket), path.join(platformDefaultUlnclawHome(os.homedir()), 'desktop-ssh'))
 })
 
 test('default data roots append the suffix literally on each platform', (): void => {
@@ -29,10 +29,10 @@ test('default data roots append the suffix literally on each platform', (): void
     for (const suffix of ['', '-asdfasdf', 'magic-test', ' spaced ']) {
       const env: NodeJS.ProcessEnv = { LOCALAPPDATA: local, ULNCLAW_DATA_DIR_SUFFIX: suffix }
 
-      assert.equal(platformDefaultulnclawHome(home, env, platform), base + suffix)
+      assert.equal(platformDefaultUlnclawHome(home, env, platform), base + suffix)
       assert.equal(resolveDesktopUserData(userData, env), userData + suffix)
       assert.equal(
-        resolveDesktopulnclawHome({ home, env, platform, directoryExists: (): boolean => false }),
+        resolveDesktopUlnclawHome({ home, env, platform, directoryExists: (): boolean => false }),
         base + suffix
       )
     }
@@ -49,16 +49,16 @@ test('explicit homes and userData retain precedence, and suffixed Windows homes 
   }
 
   assert.equal(resolveDesktopUserData('/default/electron', env), path.resolve(env.ULNCLAW_DESKTOP_USER_DATA_DIR!))
-  assert.equal(resolveDesktopulnclawHome({ home, env, platform: 'linux' }), env.ULNCLAW_HOME)
+  assert.equal(resolveDesktopUlnclawHome({ home, env, platform: 'linux' }), env.ULNCLAW_HOME)
   delete env.ULNCLAW_HOME
-  assert.equal(resolveDesktopulnclawHome({ home, env, platform: 'linux' }), '/explicit/electron/ulnclaw-home')
+  assert.equal(resolveDesktopUlnclawHome({ home, env, platform: 'linux' }), '/explicit/electron/ulnclaw-home')
 
   const windowsHome: string = 'C:\\Users\\test'
   const windowsEnv: NodeJS.ProcessEnv = { ULNCLAW_DATA_DIR_SUFFIX: 'magic-test' }
   const expected: string = path.win32.join(windowsHome, 'AppData', 'Local', 'ulnclawmagic-test')
 
   assert.equal(
-    resolveDesktopulnclawHome({
+    resolveDesktopUlnclawHome({
       home: windowsHome,
       env: windowsEnv,
       platform: 'win32',
@@ -67,7 +67,7 @@ test('explicit homes and userData retain precedence, and suffixed Windows homes 
     expected
   )
   assert.equal(
-    resolveDesktopulnclawHome({
+    resolveDesktopUlnclawHome({
       home: windowsHome,
       env: windowsEnv,
       platform: 'win32',

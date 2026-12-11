@@ -93,7 +93,7 @@ function browserConnectionConfig(bootstrap: BrowserBootstrap, profile?: null | s
     sshHost: '',
     sshKeyPath: '',
     sshPort: null,
-    sshRemoteulnclawPath: '',
+    sshRemoteUlnclawPath: '',
     sshRemoteProfile: '',
     sshUser: ''
   }

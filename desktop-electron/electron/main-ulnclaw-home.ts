@@ -3,19 +3,19 @@
 // home's (and every profile's) credential stores are refused before any IPC
 // read can be served.
 
-import { resolveDesktopulnclawHome } from './data-paths'
+import { resolveDesktopUlnclawHome } from './data-paths'
 import { directoryExists } from './fs-probes'
-import { setSensitiveulnclawHome } from './hardening'
+import { setSensitiveUlnclawHome } from './hardening'
 import { readWindowsUserEnvVar } from './windows-user-env'
 
-export function resolveMainulnclawHome(home: string): string {
-  const ulnclawHome = resolveDesktopulnclawHome({
+export function resolveMainUlnclawHome(home: string): string {
+  const ulnclawHome = resolveDesktopUlnclawHome({
     home,
     directoryExists,
     readWindowsHome: (): string | null => readWindowsUserEnvVar('ULNCLAW_HOME')
   })
 
-  setSensitiveulnclawHome(ulnclawHome)
+  setSensitiveUlnclawHome(ulnclawHome)
 
   return ulnclawHome
 }

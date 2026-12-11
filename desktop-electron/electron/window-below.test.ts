@@ -40,10 +40,10 @@ describe('pickWindowBelow', () => {
   })
 
   it('skips our own other windows (same pid) while walking down', () => {
-    const secondulnclawWindow = win(SELF_PID, 150, 150)
+    const secondUlnclawWindow = win(SELF_PID, 150, 150)
     const target = win(7, 160, 160)
 
-    const { below } = pickWindowBelow([win(SELF_PID, 100, 100), secondulnclawWindow, target], SELF_PID, SELF_BOUNDS)
+    const { below } = pickWindowBelow([win(SELF_PID, 100, 100), secondUlnclawWindow, target], SELF_PID, SELF_BOUNDS)
 
     expect(below).toBe(target)
   })

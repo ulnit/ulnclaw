@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as ulnclawApi from '@/ulnclaw'
-import { saveulnclawConfig } from '@/ulnclaw'
+import { saveUlnclawConfig } from '@/ulnclaw'
 
 import { type ConfigSettingsDraft, saveDraftSnapshot } from './config-draft'
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<typeof ulnclawApi>()),
-  saveulnclawConfig: vi.fn()
+  saveUlnclawConfig: vi.fn()
 }))
 
 const draft = (baseline: Record<string, unknown>, removals: ConfigSettingsDraft['removals']): ConfigSettingsDraft => ({
@@ -20,7 +20,7 @@ const draft = (baseline: Record<string, unknown>, removals: ConfigSettingsDraft[
   queue: Promise.resolve()
 })
 
-beforeEach(() => vi.mocked(saveulnclawConfig).mockReset().mockResolvedValue({ ok: true }))
+beforeEach(() => vi.mocked(saveUlnclawConfig).mockReset().mockResolvedValue({ ok: true }))
 
 describe('saveDraftSnapshot', () => {
   it('sends a Delete even when the baseline never held the entry', async () => {
@@ -30,7 +30,7 @@ describe('saveDraftSnapshot', () => {
 
     await saveDraftSnapshot(pending, 2, { display: { personality: '' } }, 'failed')
 
-    expect(saveulnclawConfig).toHaveBeenCalledWith({}, 'research', { unset: [['personalities', 'poet']] })
+    expect(saveUlnclawConfig).toHaveBeenCalledWith({}, 'research', { unset: [['personalities', 'poet']] })
     expect(pending.removals).toEqual([])
   })
 
@@ -44,7 +44,7 @@ describe('saveDraftSnapshot', () => {
     const recreated = { personalities: { poet: { description: 'Verse', system_prompt: 'new' } } }
     await saveDraftSnapshot(pending, 2, recreated, 'failed')
 
-    expect(saveulnclawConfig).toHaveBeenCalledWith(recreated, 'research', { unset: [['personalities', 'poet']] })
+    expect(saveUlnclawConfig).toHaveBeenCalledWith(recreated, 'research', { unset: [['personalities', 'poet']] })
     expect(pending.removals).toEqual([{ path: ['personalities', 'poet'], version: 3 }])
   })
 })

@@ -28,6 +28,7 @@ import { ShellModalHosts } from '@/components/shell-modal-hosts'
 import { TipHost } from '@/components/tips'
 import { UpdateHoldOverlay } from '@/components/update-hold-overlay'
 import { emitGatewayEvent } from '@/contrib/events'
+import { getLatestSessionMessages } from '@/ulnclaw'
 import { translateNow } from '@/i18n'
 import { type ChatMessage, chatMessageText } from '@/lib/chat-messages'
 import { isMessagingSource } from '@/lib/session-source'
@@ -88,7 +89,6 @@ import { armWakeWord, stopClientCapture } from '@/store/wake-word'
 import { isAuxiliaryWindow, isBrowserWindow, isHudWindow } from '@/store/windows'
 import { useSkinCommand } from '@/themes/use-skin-command'
 import type { SessionInfo } from '@/types/ulnclaw'
-import { getLatestSessionMessages } from '@/ulnclaw'
 
 import { closeWorkspaceTab } from '../chat/close-tab'
 import { requestComposerInsert } from '../chat/composer/focus'
@@ -145,6 +145,7 @@ import { SessionSwitcher } from '../session-switcher'
 import { useBackgroundQueueDrain } from '../session/hooks/use-background-queue-drain'
 import { useContextSuggestions } from '../session/hooks/use-context-suggestions'
 import { useCwdActions } from '../session/hooks/use-cwd-actions'
+import { useUlnclawConfig } from '../session/hooks/use-ulnclaw-config'
 import { useMessageStream } from '../session/hooks/use-message-stream'
 import { useModelControls } from '../session/hooks/use-model-controls'
 import { useOwnerQueueReconcile } from '../session/hooks/use-owner-queue-reconcile'
@@ -152,12 +153,12 @@ import { usePreviewRouting } from '../session/hooks/use-preview-routing'
 import { usePromptActions } from '../session/hooks/use-prompt-actions'
 import { retryManualRouteResume, useRouteResume } from '../session/hooks/use-route-resume'
 import { useSessionActions } from '../session/hooks/use-session-actions'
+import type { BranchTarget } from '../session/hooks/use-session-actions/options'
 import { transcriptRestScope } from '../session/hooks/use-session-actions/provisional-transcript'
 import { ambientResumeConnectionId } from '../session/hooks/use-session-actions/resume-owner'
 import { useSessionListActions } from '../session/hooks/use-session-list-actions'
 import { useSessionStateCache } from '../session/hooks/use-session-state-cache'
 import { useTranscriptPeerSync } from '../session/hooks/use-transcript-peer-sync'
-import { useUlnclawConfig } from '../session/hooks/use-ulnclaw-config'
 import { startWorkspaceSession } from '../session/workspace-session-target'
 import { commandCenterRedirectTarget } from '../settings/command-center-redirect'
 import { PluginInstallModal } from '../settings/plugin-install-modal'
@@ -175,7 +176,7 @@ import {
 } from '../shell/titlebar'
 import { TitlebarControls, TitlebarSessionTab } from '../shell/titlebar-controls'
 import { useTouchTitlebar } from '../shell/use-touch-titlebar'
-import { WslgWindowControls } from '../shell/wslg-window-controls'
+import { WindowControls } from '../shell/window-controls'
 import { StableNavigateContext, useStableNavigateSource } from '../stable-navigate'
 import { UpdatesOverlay } from '../updates-overlay'
 
@@ -293,7 +294,6 @@ function useStatusbarSurfaces(
     [actions, agentsOpen, chatOpen, commandCenterOpen]
   )
 }
-
 // Recovery actions raised by toast buttons (Restart ulnclaw, Open Billing, cron
 // review) fire from stores with no router context. Each counter is
 // consumed here: the ref skips the initial mount value, and only a fresh
@@ -317,14 +317,14 @@ function useRecoveryRequestToasts(): void {
 
     if (backendRestartRequest > 0) {
       if ($connection.get()?.mode === 'remote') {
-        void reconnectGateway().catch(err => notifyError(err, translateNow('notifications.errors.restartulnclawFailed')))
+        void reconnectGateway().catch(err => notifyError(err, translateNow('notifications.errors.restartUlnclawFailed')))
 
         return
       }
 
       void window.ulnclawDesktop
         ?.recycleBackend?.(normalizeProfileKey($activeGatewayProfile.get()))
-        .catch(err => notifyError(err, translateNow('notifications.errors.restartulnclawFailed')))
+        .catch(err => notifyError(err, translateNow('notifications.errors.restartUlnclawFailed')))
     }
   }, [backendRestartRequest])
 
@@ -581,7 +581,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     requestGateway
   })
 
-  const { refreshulnclawConfig, sttEnabled, voiceMaxRecordingSeconds } = useUlnclawConfig({ activeSessionIdRef })
+  const { refreshUlnclawConfig, sttEnabled, voiceMaxRecordingSeconds } = useUlnclawConfig({ activeSessionIdRef })
 
   const { applySavedMainModel, followDefaultModel, refreshCurrentModel, selectModel } = useModelControls({
     cacheOwnerConnectionId: activeConnectionId || undefined,
@@ -643,7 +643,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     activeSessionIdRef,
     hydrateFromStoredSession,
     queryClient,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions,
     sessionStateByRuntimeIdRef,
     updateSessionState
@@ -705,7 +705,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   })
 
   useFreshSessionRequest(startFreshSessionDraft)
-  useGatewayScopeRefresh(activeConnectionId, activeGatewayProfile, refreshCurrentModel, refreshulnclawConfig)
+  useGatewayScopeRefresh(activeConnectionId, activeGatewayProfile, refreshCurrentModel, refreshUlnclawConfig)
 
   // New session anchored to a workspace. Seeds cwd + branch from the clicked
   // workspace; an explicit worktree path also drills the sidebar into that
@@ -795,8 +795,8 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const composer = useComposerActions({ activeSessionId, currentCwd, requestGateway })
 
   const branchInNewChat = useCallback(
-    async (messageId?: string) => {
-      const branched = await branchCurrentSession(messageId)
+    async (messageId?: string, target?: BranchTarget) => {
+      const branched = await branchCurrentSession(messageId, target)
 
       if (branched) {
         await refreshSessions().catch(() => undefined)
@@ -823,7 +823,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   } = usePromptActions({
     activeSessionId,
     activeSessionIdRef,
-    branchCurrentSession: branchInNewChat,
+    branchCurrentSession: target => branchInNewChat(undefined, target),
     busyRef,
     createBackendSessionForSend,
     getRoutedStoredSessionId,
@@ -996,7 +996,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     onGatewayReady: g => {
       gatewayRef.current = g
     },
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions
   })
 
@@ -1052,7 +1052,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     refreshActiveTranscript,
     refreshCronJobs,
     refreshCurrentModel,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshMessagingSessions,
     refreshSessions,
     requestGateway,
@@ -1068,7 +1068,6 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // the record is still loading holds the restore latch open; a failed fetch
   // falls back to the historical behavior (resume).
   const configRecord = useUlnclawConfigRecord()
-
   const resumeLastSession = configRecord.isPending
     ? undefined
     : (configRecord.data?.display as { resume_last_session?: unknown } | undefined)?.resume_last_session !== false
@@ -1302,10 +1301,10 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     windowButtonPosition: connection?.windowButtonPosition
   }
 
-  const titlebarToolsRight = titlebarToolsRightCss(nativeOverlayWidth, titlebarChrome)
-  // WSLg: Electron's native overlay drifts its hit-region under RAIL, so the
-  // renderer paints its own min/max/close (main decides via customWindowControls).
   const customWindowControls = connection?.customWindowControls ?? window.ulnclawDesktop?.windowControls?.custom ?? false
+  // Windows/Linux/WSLg: the window has no native caption buttons, so the
+  // renderer paints its own min/max/close (main decides via customWindowControls).
+  const titlebarToolsRight = titlebarToolsRightCss(nativeOverlayWidth, titlebarChrome, customWindowControls)
   const interfaceMode = useStore($interfaceMode)
   const shownTool = shownInMode(interfaceMode)
   const paneToolCount = rightTitlebarTools.filter(tool => !tool.hidden && shownTool(tool)).length
@@ -1351,14 +1350,14 @@ export function ContribWiring({ children }: { children: ReactNode }) {
               tools={rightTitlebarTools}
             />
           )}
+          {children}
+          {!isHudWindow() && !isBrowserWindow() && <TitlebarSessionTab />}
           {!isHudWindow() && customWindowControls && (
-            <WslgWindowControls
+            <WindowControls
               isFullscreen={Boolean(connection?.isFullscreen)}
               isMaximized={Boolean(connection?.isMaximized)}
             />
           )}
-          {children}
-          {!isHudWindow() && !isBrowserWindow() && <TitlebarSessionTab />}
         </div>
 
         {/* The full real overlay set (mirrors DesktopController's `overlays`). */}
@@ -1366,7 +1365,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
         <MainWindowOverlays
           enabled={gatewayState === 'open'}
           onCompleted={() => {
-            void refreshulnclawConfig()
+            void refreshUlnclawConfig()
             void refreshCurrentModel()
             void queryClient.invalidateQueries({ queryKey: ['model-options'] })
           }}
@@ -1406,7 +1405,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
               gateway={gateway}
               onClose={closeOverlayToPreviousRoute}
               onConfigSaved={() => {
-                void refreshulnclawConfig()
+                void refreshUlnclawConfig()
                 void refreshCurrentModel()
                 void queryClient.invalidateQueries({ queryKey: ['model-options'] })
               }}

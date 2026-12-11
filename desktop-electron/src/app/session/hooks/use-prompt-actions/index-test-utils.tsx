@@ -175,7 +175,7 @@ export function Harness({
     queryClient: queryClient.current,
     updateSessionState,
     hydrateFromStoredSession: async () => undefined,
-    refreshulnclawConfig: async () => undefined,
+    refreshUlnclawConfig: async () => undefined,
     refreshSessions
   })
 

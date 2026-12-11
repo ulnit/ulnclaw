@@ -25,22 +25,22 @@ import {
 } from '@/store/updates'
 import type { ActionStatusResponse } from '@/types/ulnclaw'
 
-const updateulnclawMock = vi.fn()
+const updateUlnclawMock = vi.fn()
 const getActionStatusMock = vi.fn()
 const getUpdateActiveWorkMock = vi.fn()
-const cancelulnclawUpdateMock = vi.fn()
-const checkulnclawUpdateMock = vi.fn()
+const cancelUlnclawUpdateMock = vi.fn()
+const checkUlnclawUpdateMock = vi.fn()
 
 vi.mock('@/ulnclaw', async importOriginal => {
   const actual = await importOriginal<Record<string, unknown>>()
 
   return {
     ...actual,
-    cancelulnclawUpdate: (...args: unknown[]) => cancelulnclawUpdateMock(...args),
-    checkulnclawUpdate: (...args: unknown[]) => checkulnclawUpdateMock(...args),
+    cancelUlnclawUpdate: (...args: unknown[]) => cancelUlnclawUpdateMock(...args),
+    checkUlnclawUpdate: (...args: unknown[]) => checkUlnclawUpdateMock(...args),
     getActionStatus: (...args: unknown[]) => getActionStatusMock(...args),
     getUpdateActiveWork: (...args: unknown[]) => getUpdateActiveWorkMock(...args),
-    updateulnclaw: (...args: unknown[]) => updateulnclawMock(...args)
+    updateulnclaw: (...args: unknown[]) => updateUlnclawMock(...args)
   }
 })
 
@@ -67,7 +67,7 @@ describe('backend update wait store (HADESK-425)', () => {
     $updateOverlayOpen.set(true)
     resetUpdateApplyState()
     resetBackendUpdateWait()
-    checkulnclawUpdateMock.mockResolvedValue({
+    checkUlnclawUpdateMock.mockResolvedValue({
       behind: 0,
       can_apply: true,
       commits: [],
@@ -93,7 +93,7 @@ describe('backend update wait store (HADESK-425)', () => {
   })
 
   it('keeps polling past 6 minutes while waiting_for_idle is true and finishes cleanly', async () => {
-    updateulnclawMock.mockResolvedValue({
+    updateUlnclawMock.mockResolvedValue({
       action_id: 'act-1',
       name: 'ulnclaw-update',
       ok: true,
@@ -148,7 +148,7 @@ describe('backend update wait store (HADESK-425)', () => {
   })
 
   it('cancels a waiting update cleanly without triggering an error state', async () => {
-    updateulnclawMock.mockResolvedValue({
+    updateUlnclawMock.mockResolvedValue({
       action_id: 'act-cancel',
       name: 'ulnclaw-update',
       ok: true,
@@ -166,7 +166,7 @@ describe('backend update wait store (HADESK-425)', () => {
       wait_remaining_s: 900,
       waiting_for_idle: true
     })
-    cancelulnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
+    cancelUlnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
 
     const promise = applyBackendUpdate()
 
@@ -177,7 +177,7 @@ describe('backend update wait store (HADESK-425)', () => {
     const cancelRes = await cancelBackendUpdate()
 
     expect(cancelRes.ok).toBe(true)
-    expect(cancelulnclawUpdateMock).toHaveBeenCalledTimes(1)
+    expect(cancelUlnclawUpdateMock).toHaveBeenCalledTimes(1)
 
     // Starting a new update immediately after cancel must not return the cancelled in-flight promise.
     const outcome = await promise
@@ -197,7 +197,7 @@ describe('backend update wait store (HADESK-425)', () => {
       running: false,
       waiting_for_idle: false
     })
-    updateulnclawMock.mockResolvedValueOnce({
+    updateUlnclawMock.mockResolvedValueOnce({
       action_id: 'act-retry',
       name: 'ulnclaw-update',
       ok: true,
@@ -209,11 +209,11 @@ describe('backend update wait store (HADESK-425)', () => {
     const restartOutcome = await restartPromise
 
     expect(restartOutcome.ok).toBe(true)
-    expect(updateulnclawMock).toHaveBeenCalledTimes(2)
+    expect(updateUlnclawMock).toHaveBeenCalledTimes(2)
   })
 
   it('escalates an already-waiting update when forceBackendUpdate is called', async () => {
-    updateulnclawMock.mockResolvedValue({
+    updateUlnclawMock.mockResolvedValue({
       action_id: 'act-force',
       name: 'ulnclaw-update',
       ok: true,
@@ -258,7 +258,7 @@ describe('backend update wait store (HADESK-425)', () => {
     forced = true
     const forcePromise = forceBackendUpdate()
 
-    expect(updateulnclawMock).toHaveBeenLastCalledWith(expect.objectContaining({ force: true }))
+    expect(updateUlnclawMock).toHaveBeenLastCalledWith(expect.objectContaining({ force: true }))
     await vi.advanceTimersByTimeAsync(1500)
 
     const [applyRes, forceRes] = await Promise.all([promise, forcePromise])
@@ -359,7 +359,7 @@ describe('backend update wait store (HADESK-425)', () => {
 
   it('pins polling, force, and cancel to the starting backend after switching connections', async () => {
     $apiRequestScope.set({ connectionId: 'conn-A', profile: 'alpha' })
-    updateulnclawMock.mockResolvedValue({
+    updateUlnclawMock.mockResolvedValue({
       action_id: 'act-owner',
       name: 'ulnclaw-update',
       ok: true,
@@ -377,7 +377,7 @@ describe('backend update wait store (HADESK-425)', () => {
       wait_remaining_s: 900,
       waiting_for_idle: true
     })
-    cancelulnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
+    cancelUlnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
 
     const run = applyBackendUpdate()
 
@@ -401,7 +401,7 @@ describe('backend update wait store (HADESK-425)', () => {
 
     // Confirming force or cancel while viewing B must still target A and carry actionId.
     void forceBackendUpdate()
-    expect(updateulnclawMock).toHaveBeenLastCalledWith({
+    expect(updateUlnclawMock).toHaveBeenLastCalledWith({
       actionId: 'act-owner',
       escalate: true,
       force: true,
@@ -411,7 +411,7 @@ describe('backend update wait store (HADESK-425)', () => {
     const cancelled = await cancelBackendUpdate()
 
     expect(cancelled.ok).toBe(true)
-    expect(cancelulnclawUpdateMock).toHaveBeenLastCalledWith({
+    expect(cancelUlnclawUpdateMock).toHaveBeenLastCalledWith({
       actionId: 'act-owner',
       owner: { connectionId: 'conn-A', profile: 'alpha' }
     })
@@ -420,13 +420,13 @@ describe('backend update wait store (HADESK-425)', () => {
   })
 
   it('ignores late status resolve and reject replies arriving after cancelBackendUpdate', async () => {
-    updateulnclawMock.mockResolvedValue({
+    updateUlnclawMock.mockResolvedValue({
       action_id: 'act-race',
       name: 'ulnclaw-update',
       ok: true,
       pid: 600
     })
-    cancelulnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
+    cancelUlnclawUpdateMock.mockResolvedValue({ cancelled: true, ok: true, pending_exit: false })
 
     // 1) Late resolving getActionStatus must not re-dirty either store after cancel.
     let resolveLate!: (v: ActionStatusResponse) => void
@@ -494,11 +494,11 @@ describe('backend update wait store (HADESK-425)', () => {
     expect($updateOverlayOpen.get()).toBe(true)
     expect($backendUpdateApply.get().applying).toBe(false)
     expect($backendUpdateWait.get().preflightWork).toHaveLength(1)
-    expect(updateulnclawMock).not.toHaveBeenCalled()
+    expect(updateUlnclawMock).not.toHaveBeenCalled()
 
     // When idle, startActiveUpdate('backend') proceeds directly to applyBackendUpdate.
     getUpdateActiveWorkMock.mockResolvedValueOnce({ active_work: [], count: 0 })
-    updateulnclawMock.mockResolvedValueOnce({
+    updateUlnclawMock.mockResolvedValueOnce({
       action_id: 'act-idle',
       name: 'ulnclaw-update',
       ok: true,
@@ -516,12 +516,12 @@ describe('backend update wait store (HADESK-425)', () => {
     })
 
     startActiveUpdate('backend')
-    await vi.waitFor(() => expect(updateulnclawMock).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(updateUlnclawMock).toHaveBeenCalledTimes(1))
     await vi.advanceTimersByTimeAsync(1500)
   })
 
   it('recovers forcing state and surfaces an error when live force escalation returns forced: false', async () => {
-    updateulnclawMock
+    updateUlnclawMock
       .mockResolvedValueOnce({
         action_id: 'act-refuse-force',
         name: 'ulnclaw-update',
@@ -601,7 +601,7 @@ describe('backend update wait store (HADESK-425)', () => {
 
     expect($updateOverlayOpen.get()).toBe(true)
     expect($backendUpdateWait.get().preflightWork).toHaveLength(1)
-    expect(updateulnclawMock).not.toHaveBeenCalled()
+    expect(updateUlnclawMock).not.toHaveBeenCalled()
 
     // Confirming "Update when idle" runs the backend leg and then finishes the remaining everything-flow legs.
     const updateAll = vi.fn().mockResolvedValue({ results: [] })
@@ -620,7 +620,7 @@ describe('backend update wait store (HADESK-425)', () => {
       }
     } as typeof window.ulnclawDesktop
 
-    updateulnclawMock.mockResolvedValueOnce({
+    updateUlnclawMock.mockResolvedValueOnce({
       action_id: 'act-everything',
       name: 'ulnclaw-update',
       ok: true,
@@ -644,7 +644,7 @@ describe('backend update wait store (HADESK-425)', () => {
       const res = await run
 
       expect(res.ok).toBe(true)
-      expect(updateulnclawMock).toHaveBeenCalledTimes(1)
+      expect(updateUlnclawMock).toHaveBeenCalledTimes(1)
       await vi.waitFor(() => expect(updateAll).toHaveBeenCalledWith({ excludeIds: ['local', 'remote-1'] }))
     } finally {
       window.ulnclawDesktop = prevDesktop
@@ -652,7 +652,7 @@ describe('backend update wait store (HADESK-425)', () => {
   })
 
   it('retires wait controls instead of transferring confirmation when another tab replaces action_id', async () => {
-    updateulnclawMock.mockResolvedValueOnce({
+    updateUlnclawMock.mockResolvedValueOnce({
       action_id: 'act-A',
       name: 'ulnclaw-update',
       ok: true,
@@ -737,12 +737,12 @@ describe('backend update wait store (HADESK-425)', () => {
       await Promise.resolve()
 
       let resolveCancel!: (v: { ok: boolean; cancelled: boolean; pending_exit?: boolean }) => void
-      cancelulnclawUpdateMock.mockReturnValueOnce(
+      cancelUlnclawUpdateMock.mockReturnValueOnce(
         new Promise(resolve => {
           resolveCancel = resolve
         })
       )
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-cancel-race',
         name: 'ulnclaw-update',
         ok: true,
@@ -828,13 +828,13 @@ describe('backend update wait store (HADESK-425)', () => {
       await vi.waitFor(() => expect(getUpdateActiveWorkMock).toHaveBeenCalledTimes(1))
       await Promise.resolve()
 
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-pending-exit',
         name: 'ulnclaw-update',
         ok: true,
         pid: 910
       })
-      cancelulnclawUpdateMock.mockResolvedValueOnce({
+      cancelUlnclawUpdateMock.mockResolvedValueOnce({
         cancelled: true,
         ok: true,
         pending_exit: true
@@ -912,7 +912,7 @@ describe('backend update wait store (HADESK-425)', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(updateulnclawMock).not.toHaveBeenCalled()
+    expect(updateUlnclawMock).not.toHaveBeenCalled()
   })
 
   it('does not skip outdated backend B after switching from an up-to-date backend A', async () => {
@@ -998,7 +998,7 @@ describe('backend update wait store (HADESK-425)', () => {
     const { checkBackendUpdates } = await import('@/store/updates')
     $backendUpdateStatus.set(null)
     let resolveCheckA!: (v: unknown) => void
-    checkulnclawUpdateMock.mockReturnValueOnce(
+    checkUlnclawUpdateMock.mockReturnValueOnce(
       new Promise(resolve => {
         resolveCheckA = resolve
       })
@@ -1053,7 +1053,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-cross-tab',
         name: 'ulnclaw-update',
         ok: true,
@@ -1155,7 +1155,7 @@ describe('backend update wait store (HADESK-425)', () => {
       }
     } as unknown as typeof window.ulnclawDesktop
 
-    checkulnclawUpdateMock.mockResolvedValue({
+    checkUlnclawUpdateMock.mockResolvedValue({
       behind: 1,
       commits: [],
       current_version: '1.0.0',
@@ -1178,7 +1178,7 @@ describe('backend update wait store (HADESK-425)', () => {
         profile: 'default'
       } as never)
       startUpdatePoller()
-      await vi.waitFor(() => expect(checkulnclawUpdateMock).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(checkUlnclawUpdateMock).toHaveBeenCalledTimes(1))
       await vi.waitFor(() => expect(getActionStatusMock).toHaveBeenCalledTimes(1))
 
       // Switch to conn-B sharing the exact same baseUrl and profile.
@@ -1189,7 +1189,7 @@ describe('backend update wait store (HADESK-425)', () => {
         profile: 'default'
       } as never)
 
-      await vi.waitFor(() => expect(checkulnclawUpdateMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(checkUlnclawUpdateMock).toHaveBeenCalledTimes(2))
       await vi.waitFor(() => expect(getActionStatusMock).toHaveBeenCalledTimes(2))
     } finally {
       stopUpdatePoller()
@@ -1216,7 +1216,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-A',
         name: 'ulnclaw-update',
         ok: true,
@@ -1330,7 +1330,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-quick-cancel',
         name: 'ulnclaw-update',
         ok: true,
@@ -1381,7 +1381,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-quick-replaced',
         name: 'ulnclaw-update',
         ok: true,
@@ -1435,7 +1435,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-cancelled-first',
         name: 'ulnclaw-update',
         ok: true,
@@ -1495,7 +1495,7 @@ describe('backend update wait store (HADESK-425)', () => {
     } as typeof window.ulnclawDesktop
 
     try {
-      updateulnclawMock.mockResolvedValueOnce({
+      updateUlnclawMock.mockResolvedValueOnce({
         action_id: 'act-restart-cancel',
         name: 'ulnclaw-update',
         ok: true,
@@ -1556,14 +1556,14 @@ describe('backend update wait store (HADESK-425)', () => {
   it('ignores a late Cancel reply from a retired run after the user retries', async () => {
     const { applyBackendUpdate, cancelBackendUpdate } = await import('@/store/updates')
     let resolveLateCancel!: (value: { ok: boolean; cancelled: boolean; pending_exit?: boolean }) => void
-    cancelulnclawUpdateMock.mockImplementationOnce(
+    cancelUlnclawUpdateMock.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveLateCancel = resolve
         })
     )
 
-    updateulnclawMock
+    updateUlnclawMock
       .mockResolvedValueOnce({ action_id: 'act-old-1', name: 'ulnclaw-update', ok: true, pid: 901 })
       .mockResolvedValueOnce({ action_id: 'act-retry-2', name: 'ulnclaw-update', ok: true, pid: 902 })
 
@@ -1688,13 +1688,13 @@ describe('backend update wait store (HADESK-425)', () => {
 
     try {
       let resolveCancel!: (value: { ok: boolean; cancelled: boolean; pending_exit?: boolean }) => void
-      cancelulnclawUpdateMock.mockImplementationOnce(
+      cancelUlnclawUpdateMock.mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveCancel = resolve
           })
       )
-      updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-a1-old', name: 'ulnclaw-update', ok: true, pid: 951 })
+      updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-a1-old', name: 'ulnclaw-update', ok: true, pid: 951 })
 
       let replaced = false
       getActionStatusMock.mockImplementation(async (): Promise<ActionStatusResponse> => {
@@ -1751,7 +1751,7 @@ describe('backend update wait store (HADESK-425)', () => {
     let resolveLateForce!: (value: { ok: boolean; forced: boolean; already_running?: boolean }) => void
     let phase: 'old-waiting' | 'old-failed' | 'retry-waiting' | 'retry-done' = 'old-waiting'
 
-    updateulnclawMock
+    updateUlnclawMock
       .mockResolvedValueOnce({ action_id: 'act-force-1', name: 'ulnclaw-update', ok: true, pid: 961 })
       .mockImplementationOnce(
         () =>
@@ -1869,12 +1869,12 @@ describe('backend update wait store (HADESK-425)', () => {
     await vi.waitFor(() => expect(getUpdateActiveWorkMock).toHaveBeenCalledTimes(1))
     await Promise.resolve()
 
-    expect(updateulnclawMock).not.toHaveBeenCalled()
+    expect(updateUlnclawMock).not.toHaveBeenCalled()
     expect($backendUpdateWait.get().preflightError).toContain('500')
 
     // 2. Retrying after recovery clears preflightError and starts cleanly when idle.
     getUpdateActiveWorkMock.mockResolvedValueOnce({ active_work: [], count: 0 })
-    updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-after-retry', name: 'ulnclaw-update', ok: true, pid: 990 })
+    updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-after-retry', name: 'ulnclaw-update', ok: true, pid: 990 })
     getActionStatusMock.mockResolvedValueOnce({
       action_id: 'act-after-retry',
       exit_code: 0,
@@ -1885,13 +1885,13 @@ describe('backend update wait store (HADESK-425)', () => {
     })
 
     retryBackendUpdatePreflight()
-    await vi.waitFor(() => expect(updateulnclawMock).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(updateUlnclawMock).toHaveBeenCalledTimes(1))
     expect($backendUpdateWait.get().preflightError).toBeNull()
     await vi.advanceTimersByTimeAsync(1500)
 
     // 3. Missing endpoint (404 / older backend) falls back cleanly and starts the update.
     getUpdateActiveWorkMock.mockRejectedValueOnce(new Error('404: {"detail":"No such API endpoint"}'))
-    updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-legacy', name: 'ulnclaw-update', ok: true, pid: 991 })
+    updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-legacy', name: 'ulnclaw-update', ok: true, pid: 991 })
     getActionStatusMock.mockResolvedValueOnce({
       action_id: 'act-legacy',
       exit_code: 0,
@@ -1902,7 +1902,7 @@ describe('backend update wait store (HADESK-425)', () => {
     })
 
     startActiveUpdate('backend')
-    await vi.waitFor(() => expect(updateulnclawMock).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(updateUlnclawMock).toHaveBeenCalledTimes(2))
     expect($backendUpdateWait.get().preflightError).toBeNull()
     await vi.advanceTimersByTimeAsync(1500)
   })

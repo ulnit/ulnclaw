@@ -177,11 +177,11 @@ function fakeDesktop() {
 
 function Harness({
   beforeConnectionSwitch = () => undefined,
-  refreshulnclawConfig = async () => undefined,
+  refreshUlnclawConfig = async () => undefined,
   refreshSessions
 }: {
   beforeConnectionSwitch?: () => void
-  refreshulnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
+  refreshUlnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
   refreshSessions?: (shouldPublish?: () => boolean) => Promise<void>
 } = {}) {
   useGatewayBoot({
@@ -190,7 +190,7 @@ function Harness({
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions: refreshSessions ?? (async () => undefined)
   })
 
@@ -1286,7 +1286,7 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
 
     ;(window as { ulnclawDesktop?: unknown }).ulnclawDesktop = desktop
 
-    const refreshulnclawConfig = async (_force = false, shouldPublish?: () => boolean) => {
+    const refreshUlnclawConfig = async (_force = false, shouldPublish?: () => boolean) => {
       if (!shouldPublish) {
         return
       }
@@ -1303,7 +1303,7 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
       }
     }
 
-    render(<Harness refreshulnclawConfig={refreshulnclawConfig} />)
+    render(<Harness refreshUlnclawConfig={refreshUlnclawConfig} />)
     await flushAsync()
     expect($gatewayState.get()).toBe('open')
 
@@ -2217,15 +2217,15 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
     }))
     ;(window as { ulnclawDesktop?: unknown }).ulnclawDesktop = desktop
 
-    const refreshulnclawConfig = vi.fn(async () => {
+    const refreshUlnclawConfig = vi.fn(async () => {
       FakeWebSocket.instances[0]?.drop()
       throw new Error('post-connect initialization failed')
     })
 
-    render(<Harness refreshulnclawConfig={refreshulnclawConfig} />)
+    render(<Harness refreshUlnclawConfig={refreshUlnclawConfig} />)
     await flushAsync()
 
-    expect(refreshulnclawConfig).toHaveBeenCalledTimes(1)
+    expect(refreshUlnclawConfig).toHaveBeenCalledTimes(1)
     expect($desktopBoot.get().error).toBeTruthy()
     expect(desktop.getConnection).toHaveBeenCalledTimes(1)
     await advanceBackoff()

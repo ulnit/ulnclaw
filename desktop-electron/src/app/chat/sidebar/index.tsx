@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useContributions } from '@/contrib/react/use-contributions'
+import { type SessionInfo, type SessionSearchResult } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { comboTokens } from '@/lib/keybinds/combo'
 import { sessionMatchesSearch } from '@/lib/session-search'
@@ -138,7 +139,6 @@ import { markSessionUnread } from '@/store/session-unread-remote'
 import { $archivedSessions, loadArchivedSessions } from '@/store/sidebar-archive'
 import { SIDEBAR_NAV_PREFS_AREA } from '@/store/sidebar-nav'
 import { $sidebarSessionRankIds } from '@/store/sidebar-sort'
-import { type SessionInfo, type SessionSearchResult } from '@/ulnclaw'
 
 import { type AppView, SIDEBAR_NAV_AREA, type SidebarNavContribution } from '../../routes'
 import type { SidebarNavItem } from '../../types'
@@ -274,7 +274,15 @@ export function mergeSearchResults(
     }
 
     const loaded = sessionByAnyId.get(match.session_id)
-    out.set(match.session_id, loaded ?? searchResultToSession(match))
+    // Stored ids are unique only within an owner. A search hit names the profile that served it,
+    // so a loaded row from another profile that happens to share its id is a different chat and
+    // must not stand in for the hit's actions (HADESK-608).
+    const servedProfile = match.profile?.trim()
+    // An omitted profile on the loaded row means `default`, never "any profile": otherwise a hit
+    // served by `research` would render the default profile's same-id chat and its actions.
+    const loadedOwnsHit =
+      !loaded || !servedProfile || normalizeProfileKey(loaded.profile) === normalizeProfileKey(servedProfile)
+    out.set(match.session_id, (loadedOwnsHit ? loaded : undefined) ?? searchResultToSession(match))
   }
 
   // Client-only matches that the server didn't return (e.g. cwd/git-branch

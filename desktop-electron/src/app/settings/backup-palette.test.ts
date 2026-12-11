@@ -6,7 +6,7 @@ import { backupPaletteEntries, backupSettingsHrefForLegacy } from './backup-pale
 
 const host = vi.hoisted(() => ({ cloud: false }))
 
-vi.mock('@/lib/ulnclaw-cloud-host', () => ({ servedByulnclawCloud: () => host.cloud }))
+vi.mock('@/lib/ulnclaw-cloud-host', () => ({ servedByUlnclawCloud: () => host.cloud }))
 
 afterEach(() => {
   host.cloud = false

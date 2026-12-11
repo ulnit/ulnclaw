@@ -1,6 +1,6 @@
 // Relative, not `@ulnclaw/shared`: esbuild bundles electron/ without tsconfig paths.
 import { BACKEND_BOOT_WAIT_TIMEOUT_MS } from '../shared/src/desktop-wait-budgets'
-import { isulnclawCloudUrl } from '../shared/src/ulnclaw-cloud'
+import { isUlnclawCloudUrl } from '../shared/src/ulnclaw-cloud'
 
 import { shellMessages } from './shell-wording'
 
@@ -43,7 +43,7 @@ export interface ulnclawReadyOptions {
   probeHealth?: (url: string, options?: { timeoutMs?: number }) => Promise<unknown>
   /**
    * Whether `probeHealth` actually presents credentials. Distinguishes the
-   * two very different meanings of a 401 (see `waitForulnclawReady`).
+   * two very different meanings of a 401 (see `waitForUlnclawReady`).
    */
   probeIsCredentialed?: boolean
   /**
@@ -116,7 +116,7 @@ export function isServerSideHttpError(error: unknown): {
  *
  *  - OAuth WS-ticket mint (buildRemoteConnection → mintGatewayWsTicket), which
  *    runs BEFORE the readiness loop; and
- *  - readiness-probe exhaustion in waitForulnclawReady().
+ *  - readiness-probe exhaustion in waitForUlnclawReady().
  *
  * Returns null unless the backend is a *.agents.nousresearch.com host AND the
  * error classifies as 502/503/504. When it matches, returns an error carrying:
@@ -170,7 +170,7 @@ export function makeNousCloudBackendDownError(baseUrl: string, error: unknown): 
  * the server is down and the recovery path is Portal/Discord/wait.
  */
 export function isNousCloudAgentUrl(baseUrl: string): boolean {
-  return isulnclawCloudUrl(baseUrl)
+  return isUlnclawCloudUrl(baseUrl)
 }
 
 export function isMissingHealthEndpointError(error: unknown): boolean {
@@ -243,7 +243,7 @@ function supersededError() {
   return error
 }
 
-export async function waitForulnclawReady(baseUrl: string, options: ulnclawReadyOptions): Promise<void> {
+export async function waitForUlnclawReady(baseUrl: string, options: ulnclawReadyOptions): Promise<void> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_BACKEND_READY_TIMEOUT_MS
   const pollMs = options.pollMs ?? DEFAULT_BACKEND_READY_POLL_MS
   const healthProbeTimeoutMs = options.healthProbeTimeoutMs ?? DEFAULT_HEALTH_PROBE_TIMEOUT_MS

@@ -57,7 +57,7 @@ async function flushAsync() {
 
 interface MountFixtureOptions {
   onMint?: (callNumber: number) => Promise<string>
-  refreshulnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
+  refreshUlnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
   refreshSessions?: (shouldPublish?: () => boolean) => Promise<void>
 }
 
@@ -110,7 +110,7 @@ function mountBootWithRequesters(options: MountFixtureOptions = {}) {
       handleServerRequest: () => false,
       onConnectionReady: () => undefined,
       onGatewayReady: () => undefined,
-      refreshulnclawConfig: options.refreshulnclawConfig ?? (async () => undefined),
+      refreshUlnclawConfig: options.refreshUlnclawConfig ?? (async () => undefined),
       refreshSessions: options.refreshSessions ?? (async () => undefined)
     })
 
@@ -216,7 +216,7 @@ describe('useGatewayBoot primary request recovery', () => {
 
     const fixture = mountBootWithRequesters({
       onMint: callNumber => (callNumber === 2 ? attempt1Mint.promise : Promise.resolve(oauthConn.wsUrl)),
-      refreshulnclawConfig: async () => {
+      refreshUlnclawConfig: async () => {
         configCalls += 1
 
         if (configCalls === 2) {
@@ -296,7 +296,7 @@ describe('useGatewayBoot primary request recovery', () => {
 
     const fixture = mountBootWithRequesters({
       onMint: callNumber => (callNumber === 2 ? attempt1Mint.promise : Promise.resolve(oauthConn.wsUrl)),
-      refreshulnclawConfig: async () => {
+      refreshUlnclawConfig: async () => {
         configCalls += 1
 
         if (configCalls === 2) {
@@ -397,7 +397,7 @@ describe('useGatewayBoot primary request recovery', () => {
     const sessionPublishPredicates: Array<(() => boolean) | undefined> = []
 
     const fixture = mountBootWithRequesters({
-      refreshulnclawConfig: async (_force, shouldPublish) => {
+      refreshUlnclawConfig: async (_force, shouldPublish) => {
         configCalls += 1
         configPublishPredicates.push(shouldPublish)
 
@@ -470,7 +470,7 @@ describe('useGatewayBoot primary request recovery', () => {
 
     const fixture = mountBootWithRequesters({
       onMint: callNumber => (callNumber === 1 ? initialBootMint.promise : Promise.resolve(oauthConn.wsUrl)),
-      refreshulnclawConfig: async () => {
+      refreshUlnclawConfig: async () => {
         configCalls += 1
 
         if (configCalls === 1) {
@@ -535,7 +535,7 @@ describe('useGatewayBoot primary request recovery', () => {
 
     const fixture = mountBootWithRequesters({
       onMint: callNumber => (callNumber === 1 ? Promise.resolve(oauthConn.wsUrl) : Promise.reject(reauthErr)),
-      refreshulnclawConfig: async () => {
+      refreshUlnclawConfig: async () => {
         configCalls += 1
 
         if (configCalls === 1) {
@@ -592,7 +592,7 @@ describe('useGatewayBoot primary request recovery', () => {
 
         return Promise.resolve(callNumber === 3 ? gatewayBWsUrl : oauthConn.wsUrl)
       },
-      refreshulnclawConfig: async () => {
+      refreshUlnclawConfig: async () => {
         configCalls += 1
 
         if (configCalls === 2) {

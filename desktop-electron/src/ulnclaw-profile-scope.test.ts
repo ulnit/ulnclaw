@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  checkulnclawUpdate,
+  checkUlnclawUpdate,
   getActionStatus,
   getElevenLabsVoices,
   getMemoryProviderConfig,
@@ -56,7 +56,7 @@ describe('backend action helpers are profile-scoped', () => {
     void getStatus()
     void restartGateway()
     void updateulnclaw()
-    void checkulnclawUpdate()
+    void checkUlnclawUpdate()
     void getActionStatus('gateway-restart')
 
     for (const call of api.mock.calls) {

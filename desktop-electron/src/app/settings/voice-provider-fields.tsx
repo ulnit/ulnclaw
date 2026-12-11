@@ -6,10 +6,10 @@ import { notifyError } from '@/store/notifications'
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
 import {
   getElevenLabsVoices,
-  getulnclawConfigSchema,
+  getUlnclawConfigSchema,
   type ProfileScope,
   profileScopeKey,
-  saveulnclawConfigRecord
+  saveUlnclawConfigRecord
 } from '@/ulnclaw'
 
 import { ulnclawConfigCacheWriter, useUlnclawConfigRecord } from '../hooks/use-config-record'
@@ -64,7 +64,7 @@ export function VoiceProviderFields({
 
   const { data: schemaResponse } = useQuery({
     queryKey: ['ulnclaw-config-schema'],
-    queryFn: () => getulnclawConfigSchema(),
+    queryFn: () => getUlnclawConfigSchema(),
     staleTime: 5 * 60 * 1000
   })
 
@@ -97,7 +97,7 @@ export function VoiceProviderFields({
     }
 
     const timeout = window.setTimeout(() => {
-      void saveulnclawConfigRecord(diffConfig(baseline ?? {}, config), writeScope ?? profile)
+      void saveUlnclawConfigRecord(diffConfig(baseline ?? {}, config), writeScope ?? profile)
         .then(() => {
           setBaseline(config)
           writeConfigCache(config)

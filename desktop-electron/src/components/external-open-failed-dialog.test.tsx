@@ -11,7 +11,7 @@ const windowsMock = vi.hoisted(() => ({
 vi.mock('@/store/windows', () => windowsMock)
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 function installBridge() {
   const onExternalOpenFailed = vi.fn()
@@ -37,8 +37,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   cleanup()
 
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

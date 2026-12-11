@@ -52,7 +52,7 @@ import { recordIaAction } from '@/store/ia-metrics'
 import { $notifications, dismissNotification, notify } from '@/store/notifications'
 import { $connection } from '@/store/session'
 import type { BackendUpdateCheckResponse, UpdateReceiptSummary } from '@/types/ulnclaw'
-import { checkulnclawUpdate, getActionStatus, updateulnclaw } from '@/ulnclaw'
+import { checkUlnclawUpdate, getActionStatus, updateulnclaw } from '@/ulnclaw'
 
 /** Keyed per retired-channel revision: a new retirement (or a revision bump on
  *  the same channel) re-shows the notice, a plain re-check never does. */
@@ -788,7 +788,7 @@ export async function checkBackendUpdates({
   $backendUpdateChecking.set(true)
 
   try {
-    const status = mapBackendCheck(await checkulnclawUpdate(force))
+    const status = mapBackendCheck(await checkUlnclawUpdate(force))
 
     if (backendStatusScopeKey() === requestKey) {
       $backendUpdateStatus.set(status)
@@ -1284,7 +1284,7 @@ async function resolveFinishedBackendPoll(
   if (!ctx.actionId && last.exit_code === null) {
     try {
       const pinned = explicitOwner(ctx.owner)
-      const status = pinned ? await checkulnclawUpdate(true, pinned) : await checkulnclawUpdate(true)
+      const status = pinned ? await checkUlnclawUpdate(true, pinned) : await checkUlnclawUpdate(true)
 
       if (isBackendFollowCancelled(cancelGen)) {
         return CANCELLED_RESULT

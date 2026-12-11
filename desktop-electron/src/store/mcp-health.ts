@@ -30,7 +30,7 @@ import { requestGatewayForAgent } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { $gatewayState } from '@/store/session'
-import { getulnclawConfigRecord, setMcpServerEnabled } from '@/ulnclaw'
+import { getUlnclawConfigRecord, setMcpServerEnabled } from '@/ulnclaw'
 
 // A constant, not a config knob: the sweep is one cached-state read, and the
 // notification is transition-gated below, so there is nothing to tune.
@@ -193,7 +193,7 @@ async function sweep(): Promise<void> {
 
   try {
     ;[config, status] = await Promise.all([
-      getulnclawConfigRecord(connectionId ? { connectionId, profile: profileKey } : undefined),
+      getUlnclawConfigRecord(connectionId ? { connectionId, profile: profileKey } : undefined),
       requestGatewayForAgent<McpServersStatusResult>(
         connectionId,
         profileKey,

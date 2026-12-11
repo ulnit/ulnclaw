@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 type ZoomBridge = NonNullable<Window['ulnclawDesktop']['zoom']>
 type ZoomPayload = Awaited<ReturnType<ZoomBridge['get']>>
@@ -16,8 +16,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

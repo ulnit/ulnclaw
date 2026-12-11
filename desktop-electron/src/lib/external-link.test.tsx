@@ -22,7 +22,7 @@ import {
 } from './external-link'
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 function installDesktopBridge(partial: Partial<Window['ulnclawDesktop']> = {}) {
   desktopWindow.ulnclawDesktop = {
@@ -50,8 +50,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   cleanup()
 
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

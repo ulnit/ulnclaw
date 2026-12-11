@@ -19,24 +19,24 @@ import {
   setDefaultReasoningEffort
 } from '@/store/session'
 import { $showToolActivity, setShowToolActivityFromConfig } from '@/store/tool-activity'
-import { getulnclawConfig } from '@/ulnclaw'
+import { getUlnclawConfig } from '@/ulnclaw'
 
 import { deferred } from '../../../test/deferred'
 
 import { useUlnclawConfig } from './use-ulnclaw-config'
 
 vi.mock('@/ulnclaw', () => ({
-  getulnclawConfig: vi.fn(),
+  getUlnclawConfig: vi.fn(),
   setApiRequestProfile: vi.fn(),
-  getulnclawConfigDefaults: vi.fn().mockResolvedValue({})
+  getUlnclawConfigDefaults: vi.fn().mockResolvedValue({})
 }))
 
 const WORKSPACE_CWD_KEY = 'ulnclaw.desktop.workspace-cwd'
 
 const mockConfig = (config: Record<string, unknown>) =>
-  vi.mocked(getulnclawConfig).mockResolvedValue(config as Awaited<ReturnType<typeof getulnclawConfig>>)
+  vi.mocked(getUlnclawConfig).mockResolvedValue(config as Awaited<ReturnType<typeof getUlnclawConfig>>)
 
-describe('useUlnclawConfig refreshulnclawConfig', () => {
+describe('useUlnclawConfig refreshUlnclawConfig', () => {
   beforeEach(() => {
     // Reset atoms and localStorage between tests
     setShowReasoningFromConfig(undefined)
@@ -58,13 +58,13 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
     expect($showReasoning.get()).toBe(false)
 
     mockConfig({})
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
     expect($showReasoning.get()).toBe(true)
   })
@@ -74,13 +74,13 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
     expect($showToolActivity.get()).toBe(false)
 
     mockConfig({ display: { show_reasoning: false } })
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
     expect($showToolActivity.get()).toBe(true)
   })
@@ -98,7 +98,7 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
 
     expect($defaultReasoningEffort.get()).toBe('high')
@@ -113,7 +113,7 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
 
     expect($currentCwd.get()).toBe('/Users/example/repo/.worktrees/feature')
@@ -126,23 +126,23 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: 'session-1' } }))
 
     await act(async () => {
-      await result.current.refreshulnclawConfig()
+      await result.current.refreshUlnclawConfig()
     })
 
     expect($currentCwd.get()).toBe('/Users/example/repo/.worktrees/attached')
   })
 
   it('does not let a stale forced config refresh overwrite newer draft selector intent', async () => {
-    const profileConfig = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    vi.mocked(getulnclawConfig).mockReturnValueOnce(profileConfig.promise)
+    const profileConfig = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    vi.mocked(getUlnclawConfig).mockReturnValueOnce(profileConfig.promise)
 
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     let pendingRefresh!: Promise<void>
     act(() => {
-      pendingRefresh = result.current.refreshulnclawConfig(true)
+      pendingRefresh = result.current.refreshUlnclawConfig(true)
     })
-    expect(getulnclawConfig).toHaveBeenCalled()
+    expect(getUlnclawConfig).toHaveBeenCalled()
 
     // The user turns Fast off and chooses a different effort while the profile
     // defaults are still loading. That newer picker intent owns the composer.
@@ -151,7 +151,7 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
     setCurrentFastMode(false)
     profileConfig.resolve({
       agent: { reasoning_effort: 'low', service_tier: 'priority' }
-    } as Awaited<ReturnType<typeof getulnclawConfig>>)
+    } as Awaited<ReturnType<typeof getUlnclawConfig>>)
 
     await act(async () => {
       await pendingRefresh
@@ -162,14 +162,14 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
   })
 
   it('does not publish config after its switch loses ownership', async () => {
-    const staleConfig = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    vi.mocked(getulnclawConfig).mockReturnValueOnce(staleConfig.promise)
+    const staleConfig = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    vi.mocked(getUlnclawConfig).mockReturnValueOnce(staleConfig.promise)
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
     let ownsSwitch = true
 
     let refresh!: Promise<void>
     act(() => {
-      refresh = result.current.refreshulnclawConfig(false, () => ownsSwitch)
+      refresh = result.current.refreshUlnclawConfig(false, () => ownsSwitch)
     })
 
     ownsSwitch = false
@@ -177,7 +177,7 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
       display: { show_reasoning: false },
       agent: { reasoning_effort: 'high', service_tier: 'priority' },
       terminal: { font_family: 'MesloLGS NF' }
-    } as Awaited<ReturnType<typeof getulnclawConfig>>)
+    } as Awaited<ReturnType<typeof getUlnclawConfig>>)
 
     await act(async () => {
       await refresh
@@ -191,17 +191,17 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
   })
 
   it('does not let an older profile config overwrite a newer profile', async () => {
-    const profileB = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    const profileC = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    vi.mocked(getulnclawConfig).mockReturnValueOnce(profileB.promise).mockReturnValueOnce(profileC.promise)
+    const profileB = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    const profileC = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    vi.mocked(getUlnclawConfig).mockReturnValueOnce(profileB.promise).mockReturnValueOnce(profileC.promise)
 
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     let refreshB!: Promise<void>
     let refreshC!: Promise<void>
     act(() => {
-      refreshB = result.current.refreshulnclawConfig(true)
-      refreshC = result.current.refreshulnclawConfig(true)
+      refreshB = result.current.refreshUlnclawConfig(true)
+      refreshC = result.current.refreshUlnclawConfig(true)
     })
 
     // A raw OpenAI tier word the composer cannot send (create would 4002) seeds Standard.
@@ -220,16 +220,16 @@ describe('useUlnclawConfig refreshulnclawConfig', () => {
   })
 
   it('does not let an older profile response restore its terminal font', async () => {
-    const profileB = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    const profileC = deferred<Awaited<ReturnType<typeof getulnclawConfig>>>()
-    vi.mocked(getulnclawConfig).mockReturnValueOnce(profileB.promise).mockReturnValueOnce(profileC.promise)
+    const profileB = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    const profileC = deferred<Awaited<ReturnType<typeof getUlnclawConfig>>>()
+    vi.mocked(getUlnclawConfig).mockReturnValueOnce(profileB.promise).mockReturnValueOnce(profileC.promise)
     const { result } = renderHook(() => useUlnclawConfig({ activeSessionIdRef: { current: null } }))
 
     let refreshB!: Promise<void>
     let refreshC!: Promise<void>
     act(() => {
-      refreshB = result.current.refreshulnclawConfig(true)
-      refreshC = result.current.refreshulnclawConfig(true)
+      refreshB = result.current.refreshUlnclawConfig(true)
+      refreshC = result.current.refreshUlnclawConfig(true)
     })
 
     profileC.resolve({ terminal: { font_family: 'Hack Nerd Font' } })

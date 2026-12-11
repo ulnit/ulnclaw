@@ -23,7 +23,7 @@ export function hasWindowsPathPrefix(exePath: string, venvScriptsDir: string): b
  * references `hindsight_api.main` (the memory daemon the memory plugin
  * spawns DETACHED — it outlives ulnclaw and holds venv shims mapped).
  */
-export function isulnclawOwnedVenvDaemon(
+export function isUlnclawOwnedVenvDaemon(
   exePath: string | null | undefined,
   cmdline: string | null | undefined,
   venvScriptsDir: string

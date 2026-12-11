@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ulnclawConnection } from '@/global'
 
-const checkulnclawUpdateSpy = vi.fn()
-const updateulnclawSpy = vi.fn()
+const checkUlnclawUpdateSpy = vi.fn()
+const updateUlnclawSpy = vi.fn()
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  checkulnclawUpdate: (...args: unknown[]) => checkulnclawUpdateSpy(...args),
+  checkUlnclawUpdate: (...args: unknown[]) => checkUlnclawUpdateSpy(...args),
   getActionStatus: vi.fn(),
-  updateulnclaw: (...args: unknown[]) => updateulnclawSpy(...args)
+  updateulnclaw: (...args: unknown[]) => updateUlnclawSpy(...args)
 }))
 const notifySpy = vi.fn()
 
@@ -38,8 +38,8 @@ const remote = (baseUrl: string): ulnclawConnection => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  checkulnclawUpdateSpy.mockResolvedValue({ behind: 1, can_apply: true, current_version: '1', update_available: true })
-  updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update' })
+  checkUlnclawUpdateSpy.mockResolvedValue({ behind: 1, can_apply: true, current_version: '1', update_available: true })
+  updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update' })
   window.ulnclawDesktop = { updates: { apply: clientApply, check: clientCheck, onProgress: () => () => {} } } as never
   updates.$updateOverlayOpen.set(false)
 })
@@ -65,8 +65,8 @@ describe('update entry points under ulnclaw Cloud', () => {
 
     expect(clientCheck).not.toHaveBeenCalled()
     expect(clientApply).not.toHaveBeenCalled()
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
     expect(updates.$updateOverlayOpen.get()).toBe(false)
   })
 
@@ -75,8 +75,8 @@ describe('update entry points under ulnclaw Cloud', () => {
 
     await updates.checkBackendUpdates({ force: true })
     expect(await updates.applyBackendUpdate()).toMatchObject({ ok: false, error: 'cloud-managed' })
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
 
     await updates.checkUpdates({ force: true })
     expect(clientCheck).toHaveBeenCalled()
@@ -92,7 +92,7 @@ describe('update entry points under ulnclaw Cloud', () => {
 
     await vi.waitFor(() => expect(clientApply).toHaveBeenCalled())
     expect(updates.$updateOverlayTarget.get()).toBe('client')
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
   })
 
   it('a Cloud-served tab running older code than its agent offers Reload, not an updater', () => {

@@ -107,6 +107,7 @@ pub mod debug_cmd;
 pub mod delivery_ledger;
 pub mod desktop;
 pub mod desktop_bridge;
+pub mod user_device;
 pub mod dingtalk;
 pub mod discord_tool;
 pub mod display_config;

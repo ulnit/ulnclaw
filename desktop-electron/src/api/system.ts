@@ -191,7 +191,7 @@ export function getUpdateActiveWork(owner?: ResolvedOwner): Promise<UpdateActive
     : ulnclawApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
 }
 
-export function cancelulnclawUpdate(
+export function cancelUlnclawUpdate(
   options?: { owner?: ResolvedOwner; actionId?: string }
 ): Promise<CancelUpdateResponse> {
   const owner = options?.owner
@@ -211,7 +211,7 @@ export function cancelulnclawUpdate(
 /** Query the connected backend's own update state. In remote mode this is the
  *  authoritative source for the backend's behind-count + "what's changed",
  *  distinct from the Electron client clone's git state. */
-export function checkulnclawUpdate(force = false, owner?: ResolvedOwner): Promise<BackendUpdateCheckResponse> {
+export function checkUlnclawUpdate(force = false, owner?: ResolvedOwner): Promise<BackendUpdateCheckResponse> {
   const request = { path: `/api/ulnclaw/update/check${force ? '?force=true' : ''}` }
 
   return owner

@@ -18,11 +18,11 @@ import {
 import { UpdatesOverlay } from './updates-overlay'
 
 const openSessionMock = vi.fn()
-const updateulnclawMock = vi.fn()
+const updateUlnclawMock = vi.fn()
 const getActionStatusMock = vi.fn()
 const getUpdateActiveWorkMock = vi.fn()
-const cancelulnclawUpdateMock = vi.fn()
-const checkulnclawUpdateMock = vi.fn()
+const cancelUlnclawUpdateMock = vi.fn()
+const checkUlnclawUpdateMock = vi.fn()
 
 vi.mock('@/app/open-session', () => ({
   openSession: (...args: unknown[]) => openSessionMock(...args)
@@ -33,11 +33,11 @@ vi.mock('@/ulnclaw', async importOriginal => {
 
   return {
     ...actual,
-    cancelulnclawUpdate: (...args: unknown[]) => cancelulnclawUpdateMock(...args),
-    checkulnclawUpdate: (...args: unknown[]) => checkulnclawUpdateMock(...args),
+    cancelUlnclawUpdate: (...args: unknown[]) => cancelUlnclawUpdateMock(...args),
+    checkUlnclawUpdate: (...args: unknown[]) => checkUlnclawUpdateMock(...args),
     getActionStatus: (...args: unknown[]) => getActionStatusMock(...args),
     getUpdateActiveWork: (...args: unknown[]) => getUpdateActiveWorkMock(...args),
-    updateulnclaw: (...args: unknown[]) => updateulnclawMock(...args)
+    updateulnclaw: (...args: unknown[]) => updateUlnclawMock(...args)
   }
 })
 
@@ -312,7 +312,7 @@ describe('UpdatesOverlay backend active-work wait UX (HADESK-425)', () => {
       requestActiveUpdate()
 
       await vi.waitFor(() => expect(applyClientMock).toHaveBeenCalledTimes(1))
-      expect(updateulnclawMock).not.toHaveBeenCalled()
+      expect(updateUlnclawMock).not.toHaveBeenCalled()
     } finally {
       window.ulnclawDesktop = prevDesktop
     }
@@ -345,7 +345,7 @@ describe('UpdatesOverlay backend active-work wait UX (HADESK-425)', () => {
       count: 1
     })
 
-    updateulnclawMock.mockResolvedValueOnce({
+    updateUlnclawMock.mockResolvedValueOnce({
       message: 'Backend unavailable',
       ok: false
     })
@@ -356,11 +356,11 @@ describe('UpdatesOverlay backend active-work wait UX (HADESK-425)', () => {
 
       // Busy confirmation renders even when the version check errored — NO update POST until confirmed!
       expect(await screen.findByText('Unknown backend task')).toBeTruthy()
-      expect(updateulnclawMock).not.toHaveBeenCalled()
+      expect(updateUlnclawMock).not.toHaveBeenCalled()
 
       // Clicking "Update when idle" confirms and starts the backend leg (plus remaining everything-flow legs).
       fireEvent.click(screen.getByRole('button', { name: 'Update when idle' }))
-      await vi.waitFor(() => expect(updateulnclawMock).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(updateUlnclawMock).toHaveBeenCalledTimes(1))
       await vi.waitFor(() => expect($updateEverything.get().running).toBe(false))
     } finally {
       window.ulnclawDesktop = prevDesktop

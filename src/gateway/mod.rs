@@ -1193,6 +1193,72 @@ fn validate_provider_slug(raw: &str) -> std::result::Result<String, Response> {
 /// `GET /api/providers/custom-endpoints` — configured `[providers.*]`
 /// custom endpoints (hermes parity): id/base_url/model/mode plus key
 /// posture (`literal` | `env` | `missing`).
+
+/// v1.0 parity (`_endpoint_context_length`): the context ceiling the
+/// editor must show — the one the runtime resolves for this endpoint's
+/// model and route. `model.context_length` when it describes this route,
+/// else the endpoint's per-model, then entry-level, override.
+fn endpoint_context_length(doc: &toml::Value, provider: &str, model: &str, base_url: &str) -> Option<i64> {
+    if model.is_empty() || base_url.is_empty() {
+        return None;
+    }
+    // The durable `model.context_length` pin applies when it describes this
+    // runtime: same provider (or the route matches by base_url), same model.
+    let pin_applies = doc
+        .get("model")
+        .and_then(|m| m.get("context_length"))
+        .and_then(|v| v.as_integer())
+        .map(|_| {
+            let pin_model = doc
+                .get("model")
+                .and_then(|m| m.get("default"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let pin_provider = doc
+                .get("model")
+                .and_then(|m| m.get("provider"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            (pin_model.is_empty() || pin_model == model)
+                && (pin_provider.is_empty() || pin_provider == provider)
+        })
+        .unwrap_or(false);
+    if pin_applies {
+        if let Some(v) = doc
+            .get("model")
+            .and_then(|m| m.get("context_length"))
+            .and_then(|v| v.as_integer())
+        {
+            return Some(v);
+        }
+    }
+    let entry = doc.get("providers").and_then(|p| p.get(provider));
+    let per_model = entry
+        .and_then(|e| e.get("models"))
+        .and_then(|m| m.get(model))
+        .and_then(|m| m.get("context_length"))
+        .and_then(|v| v.as_integer());
+    if per_model.is_some() {
+        return per_model;
+    }
+    entry
+        .and_then(|e| e.get("context_length"))
+        .and_then(|v| v.as_integer())
+        .or_else(|| {
+            // route-matching fallback: another provider entry with the same base_url
+            let providers = doc.get("providers").and_then(|p| p.as_table())?;
+            for (_id, other) in providers {
+                let other_url = other.get("base_url").and_then(|v| v.as_str()).unwrap_or("");
+                if other_url == base_url {
+                    if let Some(v) = other.get("context_length").and_then(|v| v.as_integer()) {
+                        return Some(v);
+                    }
+                }
+            }
+            None
+        })
+}
+
 async fn custom_endpoints_list() -> Response {
     let path = crate::config_cmd::config_path();
     let doc = match crate::config_cmd::load_toml(&path) {
@@ -1233,11 +1299,24 @@ async fn custom_endpoints_list() -> Response {
             } else {
                 "missing"
             };
+            let models: Vec<String> = entry
+                .get("models")
+                .and_then(|m| m.as_table())
+                .map(|t| t.keys().cloned().collect())
+                .unwrap_or_default();
+            let context_length = endpoint_context_length(&doc, id, &model, base_url);
+            let discover_models = entry
+                .get("discover_models")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             endpoints.push(json!({
                 "id": id,
                 "base_url": base_url,
                 "model": model,
                 "mode": mode,
+                "models": models,
+                "context_length": context_length,
+                "discover_models": discover_models,
                 "key_state": key_state,
             }));
         }
@@ -1325,6 +1404,31 @@ async fn custom_endpoints_upsert(Json(body): Json<Value>) -> Response {
             crate::config_cmd::unset_nested(&mut doc, &format!("{prefix}.api_key"));
         }
         None => { /* keep the stored key as-is */ }
+    }
+    // v1.0 parity (`_apply_context_length`): a PRESENT `context_length`
+    // that is null or <= 0 (the panel's "Auto") CLEARS the stored override
+    // at both levels; an omitted one is a partial update and leaves it.
+    if let Some(cl_obj) = body.get("context_length") {
+        let levels = [
+            format!("{prefix}.context_length"),
+            format!("{prefix}.models.{model}.context_length"),
+        ];
+        match cl_obj.as_i64() {
+            Some(v) if v > 0 => {
+                for level in &levels {
+                    let _ = crate::config_cmd::set_nested(
+                        &mut doc,
+                        level,
+                        toml::Value::Integer(v),
+                    );
+                }
+            }
+            _ => {
+                for level in &levels {
+                    crate::config_cmd::unset_nested(&mut doc, level);
+                }
+            }
+        }
     }
     if let Err(e) = crate::config_cmd::save_toml(&path, &doc) {
         return server_error(&e);
@@ -20575,6 +20679,7 @@ async fn deliver_job_result(
     job: &CronJob,
     content: &str,
     wrap_response: bool,
+    run_session_id: Option<&str>,
 ) -> Option<String> {
     let targets = crate::cron::delivery::resolve_delivery_targets(job);
     if targets.is_empty() {
@@ -20655,7 +20760,9 @@ async fn deliver_job_result(
                 if let Some(id) = &obligation {
                     crate::delivery_ledger::mark_attempting(store, id);
                 }
-                sender.send_text(&target.chat_id, &cleaned).await;
+                sender
+                    .send_text_meta(&target.chat_id, &cleaned, run_session_id)
+                    .await;
                 if let Some(id) = &obligation {
                     crate::delivery_ledger::mark_delivered(store, id);
                 }
@@ -20753,6 +20860,7 @@ async fn spawn_job_run(
     let job_store = Arc::clone(&store);
     let job_snapshot = job.clone();
     let job_id = job.id.clone();
+    let deliver_session_id = session_id.clone();
     let runs = state.runs.clone();
     let outcome_run_id = run_id.clone();
     let session_store = state.store.clone();
@@ -20796,7 +20904,7 @@ async fn spawn_job_run(
         if success {
             if !crate::cron::delivery::is_cron_silence_response(&result_text) {
                 delivery_error =
-                    deliver_job_result(&session_store, &job_snapshot, &result_text, wrap_response)
+                    deliver_job_result(&session_store, &job_snapshot, &result_text, wrap_response, Some(&deliver_session_id))
                         .await;
             }
         } else {
@@ -20806,7 +20914,7 @@ async fn spawn_job_run(
             );
             if !summary.trim().is_empty() {
                 delivery_error =
-                    deliver_job_result(&session_store, &job_snapshot, &summary, wrap_response)
+                    deliver_job_result(&session_store, &job_snapshot, &summary, wrap_response, Some(&deliver_session_id))
                         .await;
             }
         }

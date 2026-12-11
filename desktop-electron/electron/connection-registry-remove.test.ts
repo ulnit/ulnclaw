@@ -212,7 +212,7 @@ it('saving a corrected key or ulnclaw path updates the matching SSH entry in pla
         user: 'ulnclaw',
         remoteProfile: 'coder',
         keyPath: '/old/key',
-        remoteulnclawPath: '/old/ulnclaw'
+        remoteUlnclawPath: '/old/ulnclaw'
       }
     ]
   })
@@ -221,15 +221,15 @@ it('saving a corrected key or ulnclaw path updates the matching SSH entry in pla
 
   const fixed = registerGlobalRoute(registry, {
     mode: 'ssh',
-    remote: { ...route, keyPath: '/new/key', remoteulnclawPath: '/new/ulnclaw' }
+    remote: { ...route, keyPath: '/new/key', remoteUlnclawPath: '/new/ulnclaw' }
   })
 
   const entry = fixed.connections.find(c => c.id === 'coder')
   expect(fixed.connections.filter(c => c.kind === 'ssh')).toHaveLength(1)
-  expect([entry?.label, entry?.keyPath, entry?.remoteulnclawPath]).toEqual(['Box (coder)', '/new/key', '/new/ulnclaw'])
+  expect([entry?.label, entry?.keyPath, entry?.remoteUlnclawPath]).toEqual(['Box (coder)', '/new/key', '/new/ulnclaw'])
 
   const cleared = registerGlobalRoute(fixed, { mode: 'ssh', remote: route }).connections.find(c => c.id === 'coder')
-  expect([cleared?.keyPath, cleared?.remoteulnclawPath]).toEqual([undefined, undefined])
+  expect([cleared?.keyPath, cleared?.remoteUlnclawPath]).toEqual([undefined, undefined])
 })
 
 it('Apply routes the window to each applied SSH profile, back to one already saved; Save never re-picks', () => {

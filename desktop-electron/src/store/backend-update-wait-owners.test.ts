@@ -22,20 +22,20 @@ import {
   startActiveUpdate
 } from '@/store/updates'
 
-const updateulnclawMock = vi.fn()
+const updateUlnclawMock = vi.fn()
 const getActionStatusMock = vi.fn()
 const getUpdateActiveWorkMock = vi.fn()
-const checkulnclawUpdateMock = vi.fn()
+const checkUlnclawUpdateMock = vi.fn()
 
 vi.mock('@/ulnclaw', async importOriginal => {
   const actual = await importOriginal<Record<string, unknown>>()
 
   return {
     ...actual,
-    checkulnclawUpdate: (...args: unknown[]) => checkulnclawUpdateMock(...args),
+    checkUlnclawUpdate: (...args: unknown[]) => checkUlnclawUpdateMock(...args),
     getActionStatus: (...args: unknown[]) => getActionStatusMock(...args),
     getUpdateActiveWork: (...args: unknown[]) => getUpdateActiveWorkMock(...args),
-    updateulnclaw: (...args: unknown[]) => updateulnclawMock(...args)
+    updateulnclaw: (...args: unknown[]) => updateUlnclawMock(...args)
   }
 })
 
@@ -62,7 +62,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
     $updateOverlayOpen.set(true)
     resetUpdateApplyState()
     resetBackendUpdateWait()
-    checkulnclawUpdateMock.mockResolvedValue({
+    checkUlnclawUpdateMock.mockResolvedValue({
       behind: 0,
       can_apply: true,
       commits: [],
@@ -104,7 +104,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
     expect($backendUpdateWait.get().preflightWork).toEqual([])
 
     await forceBackendUpdate()
-    expect(updateulnclawMock).not.toHaveBeenCalled()
+    expect(updateUlnclawMock).not.toHaveBeenCalled()
 
     resolveB({ active_work: [], count: 0 })
     await pendingB
@@ -113,7 +113,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
   })
 
   it('preserves a running background backend update wait when closing a client error or manual view', async () => {
-    updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-bg-keep', name: 'ulnclaw-update', ok: true, pid: 505 })
+    updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-bg-keep', name: 'ulnclaw-update', ok: true, pid: 505 })
     getActionStatusMock.mockResolvedValue({
       action_id: 'act-bg-keep',
       active_work: [{ kind: 'chat', profile: 'default', session_id: 's-bg', title: 'Long task' }],
@@ -203,7 +203,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
       startActiveUpdate()
       await vi.waitFor(() => expect($backendUpdateWait.get().preflightWork).toHaveLength(1))
 
-      updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-a', name: 'ulnclaw-update', ok: true, pid: 601 })
+      updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-a', name: 'ulnclaw-update', ok: true, pid: 601 })
       getActionStatusMock
         .mockResolvedValueOnce({
           action_id: 'act-a',
@@ -292,7 +292,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
       })
 
       // 1. Machine A starts a standalone backend update and enters wait state.
-      updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-in-flight-a', name: 'ulnclaw-update', ok: true, pid: 701 })
+      updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-in-flight-a', name: 'ulnclaw-update', ok: true, pid: 701 })
       getActionStatusMock
         .mockResolvedValueOnce({
           action_id: 'act-in-flight-a',
@@ -386,7 +386,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
         wsUrl: 'ws://machine-a:8443/api/ws'
       })
 
-      updateulnclawMock.mockResolvedValueOnce({ action_id: 'act-cloud-switch', name: 'ulnclaw-update', ok: true, pid: 702 })
+      updateUlnclawMock.mockResolvedValueOnce({ action_id: 'act-cloud-switch', name: 'ulnclaw-update', ok: true, pid: 702 })
       getActionStatusMock
         .mockResolvedValueOnce({
           action_id: 'act-cloud-switch',

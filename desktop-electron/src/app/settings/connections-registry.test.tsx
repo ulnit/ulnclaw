@@ -279,7 +279,7 @@ describe('ConnectionsRegistrySection', () => {
       host: 'dev@build.test:2222',
       kind: 'ssh',
       label: 'Build host',
-      remoteulnclawPath: '/opt/ulnclaw/bin/ulnclaw'
+      remoteUlnclawPath: '/opt/ulnclaw/bin/ulnclaw'
     })
   })
 
@@ -293,7 +293,7 @@ describe('ConnectionsRegistrySection', () => {
           id: 'build-host',
           kind: 'ssh',
           label: 'Build host',
-          remoteulnclawPath: '/opt/ulnclaw/bin/ulnclaw',
+          remoteUlnclawPath: '/opt/ulnclaw/bin/ulnclaw',
           tokenPreview: null,
           tokenSet: false,
           user: 'dev'
@@ -312,7 +312,7 @@ describe('ConnectionsRegistrySection', () => {
     fireEvent.click(screen.getByText('Save connection').closest('button')!)
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
-    expect(save.mock.calls[0][0]).toMatchObject({ id: 'build-host', remoteulnclawPath: '' })
+    expect(save.mock.calls[0][0]).toMatchObject({ id: 'build-host', remoteUlnclawPath: '' })
   })
 
   it('disables Local on create while the managed entry exists', async () => {

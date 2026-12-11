@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deleteSession, type SessionInfo } from '@/ulnclaw'
 import { textPart } from '@/lib/chat-messages'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { clearQueuedPrompts, enqueueQueuedPrompt, getQueuedPrompts } from '@/store/composer-queue'
@@ -30,7 +31,6 @@ import { $sessionStates, $sessionTiles, clearAllSessionStates, recordSessionEven
 import { $shellChoice } from '@/store/shell-variant'
 import { $archivedSessions } from '@/store/sidebar-archive'
 import { clearTranscriptTails, loadTranscriptTail, saveTranscriptTail } from '@/store/transcript-tail-cache'
-import { deleteSession, type SessionInfo } from '@/ulnclaw'
 
 import { deferred } from '../../../../test/deferred'
 import { NEW_CHAT_ROUTE } from '../../../routes'
@@ -196,7 +196,6 @@ it.each([
     if (!tiled) {
       $sessionTiles.set([])
     }
-
     saveTranscriptTail(id, messages, {
       connectionId: owner.connectionId,
       profile: owner.targetProfile ?? owner.profile
@@ -236,6 +235,30 @@ it.each([
     expect(refreshProjectTree).toHaveBeenCalledOnce()
   }
 )
+
+// Classic search merges an FTS hit (a profile label, no registry tag) with a loaded row that omits
+// its profile (default). The clicked hit — not the listed default chat sharing its id — is the row
+// whose owner the delete must use (HADESK-608).
+it('deletes the clicked research search hit, not the loaded default row with the same id', async () => {
+  $shellChoice.set(false)
+  const listedDefault = row(ownerA)
+  setSessions([listedDefault])
+  const researchHit: SessionInfo = { ...row(ownerB), connection_id: undefined }
+  const view = mountDeletion(ownerA)
+  // Delete it as a background sidebar row: nothing about the loaded default twin's runtime is in play.
+  view.selectedStoredSessionIdRef.current = null
+  view.runtimeIdByStoredSessionIdRef.current.clear()
+  $sessionTiles.set([])
+  $sessionStates.set({})
+
+  try {
+    await act(() => view.result.current.removeSession(id, researchHit))
+
+    expect(deleteSession).toHaveBeenCalledWith(id, 'research')
+  } finally {
+    $shellChoice.set(null)
+  }
+})
 
 it('removes only the matching owner from listed and archived same-id rows', async () => {
   const kept = row(ownerA)

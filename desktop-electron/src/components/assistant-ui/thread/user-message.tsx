@@ -3,7 +3,7 @@ import { useStore } from '@nanostores/react'
 import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { $widthClass } from '@/app/redesign/breakpoints'
-import { DirectiveContent } from '@/components/assistant-ui/directive-text'
+import { DirectiveContent, isMediaAttachmentRef } from '@/components/assistant-ui/directive-content'
 import { isAttachmentRef } from '@/components/assistant-ui/reference-kinds'
 import { useClampLineDirection } from '@/components/assistant-ui/thread/clamp-line-direction'
 import {
@@ -263,7 +263,11 @@ const ProcessNotificationNote: FC<{ text: string }> = ({ text }) => {
 }
 
 function isChipOnlyTurn(hasBody: boolean, attachmentRefs: readonly string[]): boolean {
-  return !hasBody && attachmentRefs.length > 0 && attachmentRefs.every(isAttachmentRef)
+  return (
+    !hasBody &&
+    attachmentRefs.length > 0 &&
+    attachmentRefs.every(ref => isAttachmentRef(ref) && !isMediaAttachmentRef(ref))
+  )
 }
 
 interface UserBubbleActionsProps {
@@ -543,7 +547,6 @@ function useUserBubbleClamp(readOnly: boolean, touch: boolean) {
   const measureClamp = useCallback(
     (entries: readonly ResizeObserverEntry[]) => {
       const inner = clampInnerRef.current
-
       // Prefer the size the ResizeObserver already computed — reading
       // `scrollHeight` outside RO timing forces a synchronous layout, and with
       // many user bubbles observed at once those reads interleave with the

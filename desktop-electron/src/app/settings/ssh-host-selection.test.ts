@@ -8,7 +8,7 @@ const state = {
   sshUser: 'operator',
   sshPort: 2222,
   sshKeyPath: '/keys/linux',
-  sshRemoteulnclawPath: '/opt/ulnclaw'
+  sshRemoteUlnclawPath: '/opt/ulnclaw'
 }
 
 describe('selectSshHost', () => {
@@ -19,7 +19,7 @@ describe('selectSshHost', () => {
       sshUser: '',
       sshPort: null,
       sshKeyPath: '',
-      sshRemoteulnclawPath: ''
+      sshRemoteUlnclawPath: ''
     })
   })
 

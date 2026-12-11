@@ -6,10 +6,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { queryClient } from '@/lib/query-client'
 import { $connection } from '@/store/session'
 import type * as ulnclawApi from '@/ulnclaw'
-import { bindConfigReadOrigin, getulnclawConfigRecord } from '@/ulnclaw'
+import { bindConfigReadOrigin, getUlnclawConfigRecord } from '@/ulnclaw'
 
 import {
-  setulnclawConfigCache,
+  setUlnclawConfigCache,
   ULNCLAW_CONFIG_KEY,
   ulnclawConfigCacheWriter,
   useUlnclawConfigRecord
@@ -17,7 +17,7 @@ import {
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<typeof ulnclawApi>()),
-  getulnclawConfigRecord: vi.fn()
+  getUlnclawConfigRecord: vi.fn()
 }))
 
 afterEach(() => {
@@ -35,7 +35,7 @@ it('updates the write origin when a refetch replaces the displayed record', asyn
   const second = { display: { theme: 'light' } }
   bindConfigReadOrigin(first, { connectionId: 'connection-a', profile: 'worker' })
   bindConfigReadOrigin(second, { connectionId: 'connection-b', profile: 'worker' })
-  vi.mocked(getulnclawConfigRecord).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+  vi.mocked(getUlnclawConfigRecord).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
 
   const { result } = renderHook(() => useUlnclawConfigRecord(), { wrapper })
 
@@ -67,7 +67,7 @@ it('does not share one config record across two gateways', async () => {
     releaseDevbox = resolve
   })
 
-  vi.mocked(getulnclawConfigRecord).mockImplementation(() =>
+  vi.mocked(getUlnclawConfigRecord).mockImplementation(() =>
     $connection.get()?.connectionId === 'devbox' ? devboxFetch : Promise.resolve(laptop)
   )
 
@@ -105,11 +105,11 @@ it('a settings cache write after switching gateways does not replace the other g
   const writer = ulnclawConfigCacheWriter('default')
 
   useGateway('laptop')
-  setulnclawConfigCache(laptop)
+  setUlnclawConfigCache(laptop)
   writer({ agent: { model: 'laptop-model' } })
 
   useGateway('devbox')
-  setulnclawConfigCache(devbox)
+  setUlnclawConfigCache(devbox)
   writer({ agent: { model: 'devbox-model' } })
 
   const cached = queryClient.getQueriesData({ queryKey: ULNCLAW_CONFIG_KEY }).map(([, data]) => data)

@@ -32,8 +32,8 @@ const setModelAssignment = vi.fn()
 const getRecommendedDefaultModel = vi.fn()
 const saveMoaModels = vi.fn()
 const setEnvVar = vi.fn()
-const getulnclawConfigRecord = vi.fn()
-const saveulnclawConfig = vi.fn()
+const getUlnclawConfigRecord = vi.fn()
+const saveUlnclawConfig = vi.fn()
 const startManualLocalEndpoint = vi.fn()
 const startManualOnboarding = vi.fn()
 const startManualProviderOAuth = vi.fn()
@@ -55,8 +55,8 @@ vi.mock('@/ulnclaw', async () => ({
   getRecommendedDefaultModel: (slug: string) => getRecommendedDefaultModel(slug),
   saveMoaModels: (body: unknown) => saveMoaModels(body),
   setEnvVar: (key: string, value: string) => setEnvVar(key, value),
-  getulnclawConfigRecord: () => getulnclawConfigRecord(),
-  saveulnclawConfig: (config: unknown) => saveulnclawConfig(config),
+  getUlnclawConfigRecord: () => getUlnclawConfigRecord(),
+  saveUlnclawConfig: (config: unknown) => saveUlnclawConfig(config),
   setApiRequestProfile: () => {}
 }))
 
@@ -94,8 +94,8 @@ beforeEach(() => {
   setModelAssignment.mockResolvedValue({ ok: true, provider: 'nous', model: 'ulnclaw-4', gateway_tools: [] })
   getRecommendedDefaultModel.mockResolvedValue({ provider: 'nous', model: 'ulnclaw-4', free_tier: null })
   setEnvVar.mockResolvedValue({ ok: true })
-  getulnclawConfigRecord.mockResolvedValue({ agent: { reasoning_effort: 'medium', service_tier: 'normal' } })
-  saveulnclawConfig.mockResolvedValue({ ok: true })
+  getUlnclawConfigRecord.mockResolvedValue({ agent: { reasoning_effort: 'medium', service_tier: 'normal' } })
+  saveUlnclawConfig.mockResolvedValue({ ok: true })
 })
 
 afterEach(() => {
@@ -390,17 +390,17 @@ describe('ModelSettings', () => {
     // The cached record is a default-expanded snapshot; a CLI pin made after it
     // loaded is not in it. Echoing the whole record back would reset that
     // auxiliary slot to auto/'' (#95460) — only the edited key may be sent.
-    getulnclawConfigRecord.mockResolvedValue({
+    getUlnclawConfigRecord.mockResolvedValue({
       agent: { reasoning_effort: 'medium', service_tier: 'normal' },
       auxiliary: { curator: { provider: 'auto', model: '', reasoning_effort: 'high' } }
     })
     renderModelSettings()
-    await waitFor(() => expect(getulnclawConfigRecord).toHaveBeenCalled())
+    await waitFor(() => expect(getUlnclawConfigRecord).toHaveBeenCalled())
 
     const fastSwitch = await screen.findByRole('switch')
     fireEvent.click(fastSwitch)
 
-    await waitFor(() => expect(saveulnclawConfig).toHaveBeenCalledWith({ agent: { service_tier: 'fast' } }))
+    await waitFor(() => expect(saveUlnclawConfig).toHaveBeenCalledWith({ agent: { service_tier: 'fast' } }))
   })
 
   it('hides the reasoning/speed defaults when the main model reports no capabilities', async () => {
@@ -417,7 +417,7 @@ describe('ModelSettings', () => {
     })
 
     renderModelSettings()
-    await waitFor(() => expect(getulnclawConfigRecord).toHaveBeenCalled())
+    await waitFor(() => expect(getUlnclawConfigRecord).toHaveBeenCalled())
 
     expect(screen.queryByRole('switch')).toBeNull()
   })

@@ -1,9 +1,10 @@
 import type { AppendMessage, ThreadMessage } from '@assistant-ui/react'
-import { useStore } from '@nanostores/react'
 import { isUndeliveredCorrectionRefusal, JsonRpcGatewayError } from '@ulnclaw/shared'
 import { stripAnsi } from '@ulnclaw/shared/ansi'
+import { useStore } from '@nanostores/react'
 import { type MutableRefObject, useCallback, useEffect, useRef } from 'react'
 
+import { type ResolvedOwner, transcribeAudio } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { attachmentPathNeedsUpload } from '@/lib/attachment-upload-policy'
 import { type ChatMessage, textPart } from '@/lib/chat-messages'
@@ -44,7 +45,6 @@ import { flushStreamDeltas } from '@/store/stream-delta-flush'
 import { runGatewayRestart } from '@/store/system-actions'
 import { clearSessionTodos } from '@/store/todos'
 import { $signUpRequired } from '@/store/visitor-access'
-import { type ResolvedOwner, transcribeAudio } from '@/ulnclaw'
 
 import type {
   ClientSessionState,
@@ -56,6 +56,7 @@ import type {
   SessionRedirectResponse
 } from '../../../types'
 import type { CreateBackendSessionForSend } from '../use-session-actions/create-overrides'
+import type { BranchTarget } from '../use-session-actions/options'
 
 import {
   appendMidTurnUserMessage,
@@ -262,7 +263,7 @@ interface PromptActionsOptions {
   activeSessionId: string | null
   activeSessionIdRef: MutableRefObject<string | null>
   busyRef: MutableRefObject<boolean>
-  branchCurrentSession: () => Promise<boolean>
+  branchCurrentSession: (target?: BranchTarget) => Promise<boolean>
   createBackendSessionForSend: CreateBackendSessionForSend
   getRoutedStoredSessionId: () => null | string
   getRuntimeIdForStoredSession: (storedSessionId: string) => null | string
@@ -807,7 +808,6 @@ export function usePromptActions({
             }
           }
         )
-
         // A new send while the Stop was pending owns the chat now: leave its panels and busy flag.
         if (finishStop(attempt, currentState())) {
           clearStoppedTurnPanels(sessionId)
@@ -1619,8 +1619,8 @@ export function usePromptActions({
   return {
     cancelRun,
     editMessage,
-    // Session tiles route their slash input here (targets THEIR session via
-    // options.sessionId; app-level effects — branch, handoff — act on main).
+    // Session tiles route their slash input here; every command, /branch and
+    // /handoff included, targets THEIR session via options.sessionId.
     executeSlashCommand,
     handleThreadMessagesChange,
     handoffSession,

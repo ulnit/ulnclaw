@@ -5,7 +5,6 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { WorkspacePageHeaderHostContext } from '@/app/contrib/workspace-page-header'
 import { $workspaceIsPage } from '@/app/routes'
 import { $openSheet, closeOpenSheet } from '@/app/shell/shell-sheet'
-import { PORTAL_CHAT_BAR_HEIGHT } from '@/app/shell/titlebar'
 import { PANE_TOGGLE_REVEAL_EVENT } from '@/components/pane-shell'
 import { group, split } from '@/components/pane-shell/tree/model'
 import { TreeGroup } from '@/components/pane-shell/tree/renderer/tree-group'
@@ -80,7 +79,7 @@ it('Engineer mode: the chat bar is a 48px in-flow row with the chat tab strip, n
   try {
     const { container } = renderZone()
 
-    expect(header(container)?.style.height).toBe(`${PORTAL_CHAT_BAR_HEIGHT}px`)
+    expect(header(container)?.style.height).toBe('var(--portal-chat-bar-height)')
     // The lone chat tab now lives in the bar (the band pill is gone).
     expect(screen.getByRole('tab', { name: /My chat/ })).toBeTruthy()
     expect(container.querySelector('[data-slot="portal-chat-bar-tools"]')).not.toBeNull()
@@ -115,7 +114,6 @@ it('Simple mode: hides the 48px chat bar and keeps only the floating right-sideb
     expect(
       wrap.querySelector<HTMLElement>('[data-slot="portal-simple-chip-host"]')!.className
     ).toContain('[-webkit-app-region:no-drag]')
-
     for (const toggle of wrap.querySelectorAll('.portal-simple-panel-toggle')) {
       expect(toggle.className).toContain('[-webkit-app-region:no-drag]')
     }
@@ -173,7 +171,7 @@ it('a second side-panel tab opens its own tab row in Simple mode', () => {
     // A tool zone (not a chat column): its strip is the side panel's own tab row.
     const { container } = renderZone(group(['test-tool', 'workspace'], { id: 'tools', active: 'test-tool' }))
 
-    expect(header(container)?.style.height).toBe(`${PORTAL_CHAT_BAR_HEIGHT}px`)
+    expect(header(container)?.style.height).toBe('var(--portal-chat-bar-height)')
     expect(screen.getByRole('tab', { name: /Tool/ })).toBeTruthy()
   } finally {
     dispose()
@@ -200,7 +198,6 @@ it('switches between Simple and Engineer bar controls without remounting the zon
 it('hides the tab bar in Simple mode for plugin-workspace group chat tabs and restores the 48px chat bar in Engineer mode', () => {
   const groupPaneId = 'plugin-workspace:ulnclaw-bots:group:design-team'
   const dispose = panes()
-
   const disposeGroup = registry.register({
     area: 'panes',
     data: { placement: 'main' },
@@ -208,7 +205,6 @@ it('hides the tab bar in Simple mode for plugin-workspace group chat tabs and re
     render: () => <div data-testid="group-room" />,
     title: 'Design Team'
   })
-
   $shellChoice.set(true)
 
   try {
@@ -224,7 +220,7 @@ it('hides the tab bar in Simple mode for plugin-workspace group chat tabs and re
         <TreeGroup node={group(['workspace', groupPaneId], { active: groupPaneId, id: 'main' })} parentAxis="column" topEdge />
       </MemoryRouter>
     )
-    expect(header(container)?.style.height).toBe(`${PORTAL_CHAT_BAR_HEIGHT}px`)
+    expect(header(container)?.style.height).toBe('var(--portal-chat-bar-height)')
     expect(container.querySelector('[data-zone-tabstrip]')).not.toBeNull()
   } finally {
     disposeGroup()
@@ -300,7 +296,6 @@ it('compact workspace pages without PageStickyBar (e.g. /kanban) expose a leadin
         <TreeGroup node={group(['workspace'], { id: 'main' })} parentAxis="column" topEdge />
       </MemoryRouter>
     )
-
     const bar = header(container)!
     const toggle = bar.querySelector<HTMLButtonElement>('[data-slot="portal-workspace-page-nav-toggle"]')
     const pageHdr = bar.querySelector('[data-panel-page-header]')
@@ -407,7 +402,6 @@ it('compact workspace pages with neither headerContent nor PageStickyBar still r
         <TreeGroup node={group(['workspace'], { id: 'main' })} parentAxis="column" topEdge />
       </MemoryRouter>
     )
-
     const toggle = container.querySelector<HTMLButtonElement>('[data-slot="portal-workspace-page-nav-toggle"]')
 
     expect(toggle).not.toBeNull()
@@ -423,7 +417,6 @@ it('Portal CompactTabPicker hides the count for 1 tab and shows a concise count 
     registry.register({ area: 'panes', data: { placement: 'main' }, id: 'workspace', render: () => null, title: 'Primary chat' }),
     registry.register({ area: 'panes', data: { placement: 'main' }, id: 'session-tile:two', render: () => null, title: 'Second chat' })
   ]
-
   const origMatchMedia = window.matchMedia
 
   globalThis.document.documentElement.dataset.ulnclawDesktopHost = 'browser'
@@ -529,7 +522,6 @@ it('a lone Simple-mode Overview body menu offers no strip toggle or dead close r
     render: () => <div>Overview</div>,
     title: 'Overview'
   })
-
   $shellChoice.set(true)
   setInterfaceMode('simple')
 
@@ -550,7 +542,6 @@ it('a lone Simple-mode Overview body menu offers no strip toggle or dead close r
 
 it('does not append a duplicate WCO flex spacer beside Engineer controls on Windows/Linux (HADESK-401)', () => {
   const dispose = panes()
-
   const disposeOverview = registry.register({
     area: 'panes',
     data: { uncloseable: true },
@@ -578,7 +569,6 @@ it('does not append a duplicate WCO flex spacer beside Engineer controls on Wind
         <TreeGroup node={group(['workspace'], { id: 'main' })} parentAxis="row" rightEdge topEdge />
       </MemoryRouter>
     )
-
     const zone = container.querySelector<HTMLElement>('[data-tree-group="main"]')!
     const bar = header(container)!
     const tools = bar.querySelector<HTMLElement>('[data-slot="portal-chat-bar-tools"]')!
@@ -628,7 +618,6 @@ it('marks Simple mode chat zone with data-window-end only when it touches the ri
         <TreeGroup node={group(['workspace'], { id: 'main' })} parentAxis="row" rightEdge topEdge />
       </MemoryRouter>
     )
-
     const zone = container.querySelector<HTMLElement>('[data-tree-group="main"]')!
     const wrap = container.querySelector<HTMLElement>('[data-slot="portal-simple-panel-toggle"]')!
 
@@ -651,7 +640,6 @@ it('marks Simple mode chat zone with data-window-end only when it touches the ri
 
 it('updates a mounted non-fixed zone strip live when tabStripDefault changes', () => {
   const dispose = panes()
-
   const disposeSecond = registry.register({
     area: 'panes',
     data: { placement: 'main' },
@@ -659,7 +647,6 @@ it('updates a mounted non-fixed zone strip live when tabStripDefault changes', (
     render: () => null,
     title: 'Tool 2'
   })
-
   const originalDefault = $tabStripDefault.get()
   $shellChoice.set(true)
   setInterfaceMode('advanced')
@@ -684,12 +671,10 @@ it('updates a mounted non-fixed zone strip live when tabStripDefault changes', (
 
 it('does not attach right-sidebar controls to a dedicated bottom-row terminal zone (HADESK-461)', () => {
   const dispose = panes()
-
   const disposeTools = registry.registerMany([
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' },
     { area: 'panes', data: { placement: 'bottom' }, id: 'terminal', render: () => null, title: 'Terminal' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('advanced')
 
@@ -720,12 +705,10 @@ it('does not attach right-sidebar controls to a dedicated bottom-row terminal zo
 
 it('keeps usePortalZoneHeader stripless state in lockstep with classifyPortalZone across every Portal zone kind', () => {
   const dispose = panes()
-
   const disposeExtra = registry.registerMany([
     { area: 'panes', data: { placement: 'left', uncloseable: true }, id: 'sessions', render: () => null, title: 'Chats' },
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('advanced')
 
@@ -756,7 +739,6 @@ it('keeps usePortalZoneHeader stripless state in lockstep with classifyPortalZon
         <Probe />
       </MemoryRouter>
     )
-
     rendered.unmount()
 
     return Boolean(result!.stripless)
@@ -788,11 +770,9 @@ it('keeps usePortalZoneHeader stripless state in lockstep with classifyPortalZon
 // meant leaving for the external browser.
 it('gives the Simple-mode side panel a "+" that opens a new Browser tab', () => {
   const dispose = panes()
-
   const disposeTools = registry.registerMany([
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('simple')
 
@@ -818,11 +798,9 @@ it('gives the Simple-mode side panel a "+" that opens a new Browser tab', () => 
 // the "+" lived inside that strip: the panel's first page was unreachable.
 it('keeps the Simple-mode "+" reachable when Overview is the side panel only tab', () => {
   const dispose = panes()
-
   const disposeTools = registry.registerMany([
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('simple')
 
@@ -857,12 +835,10 @@ it('opens a second Browser from Engineer "+ → Browser" while Overview is the a
 
   const first = $previewTabs.get().find(tab => tab.target.kind === 'url')!
   const browserPane = `${PREVIEW_TILE_PREFIX}:${first.id}`
-
   const disposeTools = registry.registerMany([
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' },
     { area: 'panes', data: { placement: 'right' }, id: browserPane, render: () => null, title: 'Browser' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('advanced')
 
@@ -894,11 +870,9 @@ it.each([
   ['a hidden tool tab beside it', [OVERVIEW_PANE_ID, 'test-tool']]
 ])('opens no zone menu from the Engineer side panel strip gap with %s', (_label, sidePanes) => {
   const dispose = panes()
-
   const disposeTools = registry.registerMany([
     { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
   ])
-
   $shellChoice.set(true)
   setInterfaceMode('advanced')
   $hiddenTreePanes.set(new Set(['test-tool']))

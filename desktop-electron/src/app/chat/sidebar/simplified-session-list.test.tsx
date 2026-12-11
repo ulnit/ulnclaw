@@ -7,6 +7,7 @@ import { $apiRequestScope } from '@/api/client'
 import { StableNavigateProvider } from '@/app/stable-navigate'
 import { PaneVisibleContext } from '@/components/pane-shell/pane-visibility'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
+import type { SessionInfo } from '@/ulnclaw'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { PROFILE_SWATCHES } from '@/lib/profile-color'
 import { setInterfaceMode } from '@/store/interface-mode'
@@ -17,7 +18,6 @@ import { $sessionColorOverrides, setSessionColorOverride } from '@/store/session
 import { $sessionTiles, clearAllSessionStates, publishSessionState } from '@/store/session-states'
 import { $subagentsBySession } from '@/store/subagents'
 import { makeCwdSession } from '@/test/session-info'
-import type { SessionInfo } from '@/ulnclaw'
 
 import type { PortalWorktreeTags } from './portal/portal-project-worktree-tags'
 import { closeSubagentPopover, PortalSubagentPopoverHost } from './portal/portal-subagent-popover'
@@ -714,8 +714,8 @@ describe('active running indicators (HADESK-284)', () => {
       act(() => rowOf('hold-a').rowButton.focus())
       expect(screen.getByRole('tooltip')).toBeTruthy()
 
-      // A twin with the same id drops the row's context menu wrapper: the row element is replaced
-      // while the row component stays mounted.
+      // A genuine twin with the same id drops the row's context menu wrapper: the row element is
+      // replaced while the row component stays mounted.
       act(() => controls.setAmbiguousIds(new Set(['hold-a'])))
 
       expect(screen.queryByRole('tooltip')).toBeNull()
@@ -993,7 +993,6 @@ describe('branched chat markers (HADESK-585)', () => {
     source: 'desktop',
     title: 'Plan a long weekend in Lisbon'
   })
-
   const branch = makeCwdSession('/repo/app', {
     _branched_from: 'parent',
     connection_id: 'local',
@@ -1004,7 +1003,6 @@ describe('branched chat markers (HADESK-585)', () => {
     source: 'desktop',
     title: 'Make day 2 a beach day'
   })
-
   const normal = makeCwdSession('/repo/app', {
     connection_id: 'local',
     id: 'normal',

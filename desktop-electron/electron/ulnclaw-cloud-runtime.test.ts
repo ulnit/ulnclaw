@@ -8,7 +8,7 @@ import os from 'node:os'
 
 import { expect, test } from 'vitest'
 
-import { createulnclawCloudRuntime, registerulnclawCloudIpc, type ulnclawCloudRuntime } from './ulnclaw-cloud-runtime'
+import { createUlnclawCloudRuntime, registerUlnclawCloudIpc, type ulnclawCloudRuntime } from './ulnclaw-cloud-runtime'
 
 function register(routes: (url: string) => boolean) {
   const handlers = new Map<string, (...args: any[]) => Promise<any>>()
@@ -27,7 +27,7 @@ function register(routes: (url: string) => boolean) {
     }
   } as unknown as ulnclawCloudRuntime
 
-  registerulnclawCloudIpc({ handle: (channel, handler) => void handlers.set(channel, handler as any) }, cloud, {
+  registerUlnclawCloudIpc({ handle: (channel, handler) => void handlers.set(channel, handler as any) }, cloud, {
     portalBaseUrl: () => 'https://portal.example.test',
     clearLegacyPortalCookies: async () => true,
     ensureAgentToken: async url => {
@@ -67,7 +67,7 @@ test('a hand-saved remote row the gateway adopted (machine link, kind kept) gets
   const link = { cloudAccountId: 'user-1:o1', cloudMachineId: 'm2' }
   let rows: Array<Record<string, unknown>> = [adopted]
 
-  const runtime = createulnclawCloudRuntime({
+  const runtime = createUlnclawCloudRuntime({
     userDataDir: () => os.tmpdir(),
     portalBaseUrl: () => 'https://portal.example.test',
     normalizeUrl: url => url.replace(/\/+$/, ''),

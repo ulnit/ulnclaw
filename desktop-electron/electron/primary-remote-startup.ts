@@ -10,7 +10,7 @@ interface ResolvedPrimaryRemote {
   headers?: Record<string, string>
   /** A desktop plugin's launcher on this computer serves this profile's backend. */
   launcher?: { plugin: string }
-  remoteulnclawVersion?: string
+  remoteUlnclawVersion?: string
   remoteHost?: string
   remoteKind?: 'cloud' | 'ssh' | 'url'
   source?: string
@@ -19,7 +19,7 @@ interface ResolvedPrimaryRemote {
     host?: string
     keyPath?: string
     port?: number
-    remoteulnclawPath?: string
+    remoteUlnclawPath?: string
     remoteProfile?: string
     user?: string
   }
@@ -44,7 +44,7 @@ export function createPrimaryRemoteConnection<State extends object>(
     authMode: remote.authMode || 'token',
     remoteHost: remote.remoteHost,
     remoteKind: remote.remoteKind,
-    remoteulnclawVersion: remote.remoteulnclawVersion,
+    remoteUlnclawVersion: remote.remoteUlnclawVersion,
     ...(remote.connectionId ? { connectionId: remote.connectionId } : {}),
     ...(remote.launcher ? { launcher: remote.launcher } : {}),
     ...(remote.ssh ? { ssh: remote.ssh } : {}),

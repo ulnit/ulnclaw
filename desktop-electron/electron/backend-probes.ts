@@ -103,7 +103,7 @@ async function execProbe(
 }
 
 /** Probe the checkout at cwd with the same dependency activation as launch. */
-async function canImportulnclawCli(
+async function canImportUlnclawCli(
   pythonPath: string | null | undefined,
   opts: { env?: NodeJS.ProcessEnv; cwd?: string } = {}
 ): Promise<boolean> {
@@ -150,7 +150,7 @@ async function canImportulnclawCli(
  * @param {boolean} [opts.shell] - Whether to run through a shell. For
  *   .cmd/.bat shims on Windows spawn needs shell:true to find
  *   the cmd interpreter; mirrors the same flag isCommandScript() drives
- *   in resolveulnclawBackend.
+ *   in resolveUlnclawBackend.
  * @returns {boolean}
  */
 /**
@@ -159,11 +159,11 @@ async function canImportulnclawCli(
  * its immutable, matching ulnclaw package; it must never fall through to the
  * mutable install-script bootstrap path if a best-effort probe is slow.
  */
-function shouldTrustulnclawOverride(ulnclawOverride?: string) {
+function shouldTrustUlnclawOverride(ulnclawOverride?: string) {
   return typeof ulnclawOverride === 'string' && ulnclawOverride.trim().length > 0
 }
 
-async function verifyulnclawCli(ulnclawCommand: string | null | undefined, opts?: { shell?: boolean }) {
+async function verifyUlnclawCli(ulnclawCommand: string | null | undefined, opts?: { shell?: boolean }) {
   if (!ulnclawCommand) {
     return false
   }
@@ -183,12 +183,12 @@ async function verifyulnclawCli(ulnclawCommand: string | null | undefined, opts?
 }
 
 export {
-  canImportulnclawCli,
+  canImportUlnclawCli,
   DEFAULT_PROBE_TIMEOUT_MS,
   execProbe,
   isTimeoutError,
   PROBE_TIMEOUT_MS,
   resolveProbeTimeoutMs,
-  shouldTrustulnclawOverride,
-  verifyulnclawCli
+  shouldTrustUlnclawOverride,
+  verifyUlnclawCli
 }

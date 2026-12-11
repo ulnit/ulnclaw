@@ -55,7 +55,7 @@ export function managedSshConfig(source: RegistryConnection, profile: null | str
     user: source.user,
     port: source.port,
     keyPath: source.keyPath,
-    remoteulnclawPath: source.remoteulnclawPath,
+    remoteUlnclawPath: source.remoteUlnclawPath,
     remoteProfile: source.remoteProfile || (profileKey === 'default' ? '' : profileKey)
   })
 }

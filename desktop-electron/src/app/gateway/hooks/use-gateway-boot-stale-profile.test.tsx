@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { getulnclawConfig } from '@/api/config'
+import { getUlnclawConfig } from '@/api/config'
 import { $desktopBoot } from '@/store/boot'
 import { closeSecondaryGateways } from '@/store/gateway'
 import { $activeGatewayProfile, $profiles, invalidateProfileListFetches, refreshProfiles } from '@/store/profile'
@@ -152,10 +152,10 @@ it.each(['default', 'deleted-workspace'])(
         onConnectionReady: () => undefined,
         onGatewayReady: () => undefined,
         refreshSessions: async () => undefined,
-        refreshulnclawConfig: async () => {
+        refreshUlnclawConfig: async () => {
           // Establish a successful authoritative roster, not an empty cache.
           await refreshProfiles()
-          await getulnclawConfig($settingsRequestProfile.get()).catch(error => {
+          await getUlnclawConfig($settingsRequestProfile.get()).catch(error => {
             configError = error
           })
         }

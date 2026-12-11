@@ -27,7 +27,7 @@ import {
   SAFE_STORAGE_ENCODING,
   SECRET_FILE_MODE,
   sensitiveFileBlockReason,
-  setSensitiveulnclawHome,
+  setSensitiveUlnclawHome,
   tightenSecretFileMode,
   writeSecretFileAtomic
 } from './hardening'
@@ -932,7 +932,7 @@ test('resolveReadableFileForIpc blocks ulnclaw credential stores in the home and
   const ulnclawHome = path.join(tempDir, 'ulnclaw-home')
 
   try {
-    setSensitiveulnclawHome(ulnclawHome)
+    setSensitiveUlnclawHome(ulnclawHome)
 
     const stores = [
       'auth.json',
@@ -967,7 +967,7 @@ test('resolveReadableFileForIpc blocks ulnclaw credential stores in the home and
       assert.equal((await resolveReadableFileForIpc(filePath, { purpose: 'File preview' })).resolvedPath, filePath)
     }
   } finally {
-    setSensitiveulnclawHome(null)
+    setSensitiveUlnclawHome(null)
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
 })
@@ -996,7 +996,7 @@ test('resolveReadableFileForIpc blocks a link outside the home that resolves to 
   try {
     fs.mkdirSync(ulnclawHome)
     fs.writeFileSync(path.join(ulnclawHome, 'auth.json'), 'TOKEN_MARKER', 'utf8')
-    setSensitiveulnclawHome(ulnclawHome)
+    setSensitiveUlnclawHome(ulnclawHome)
 
     const link = path.join(tempDir, 'innocent.json')
 
@@ -1006,7 +1006,7 @@ test('resolveReadableFileForIpc blocks a link outside the home that resolves to 
 
     await rejectsWithCode(resolveReadableFileForIpc(link, { purpose: 'File preview' }), 'sensitive-file')
   } finally {
-    setSensitiveulnclawHome(null)
+    setSensitiveUlnclawHome(null)
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
 })
@@ -1042,7 +1042,7 @@ test('resolveReadableFileForIpc blocks relocated ulnclaw stores read through the
       return
     }
 
-    setSensitiveulnclawHome(ulnclawHome)
+    setSensitiveUlnclawHome(ulnclawHome)
 
     for (const filePath of [
       path.join(workHome, 'auth.json'),
@@ -1057,7 +1057,7 @@ test('resolveReadableFileForIpc blocks relocated ulnclaw stores read through the
     const notes = path.join(workHome, 'notes.md')
     assert.equal((await resolveReadableFileForIpc(notes, { purpose: 'File preview' })).resolvedPath, notes)
   } finally {
-    setSensitiveulnclawHome(null)
+    setSensitiveUlnclawHome(null)
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
 })
@@ -1076,7 +1076,7 @@ test('sensitiveFileBlockReason re-resolves relocated ulnclaw stores at most once
     fs.mkdirSync(path.dirname(notes), { recursive: true })
     fs.writeFileSync(path.join(vaultDir, 'vault.key'), 'TOKEN_MARKER', 'utf8')
     fs.writeFileSync(notes, 'ok', 'utf8')
-    setSensitiveulnclawHome(ulnclawHome)
+    setSensitiveUlnclawHome(ulnclawHome)
     assert.equal(sensitiveFileBlockReason(notes), null)
 
     const sweep = realpath.mock.calls.length
@@ -1096,7 +1096,7 @@ test('sensitiveFileBlockReason re-resolves relocated ulnclaw stores at most once
   } finally {
     realpath.mockRestore()
     vi.useRealTimers()
-    setSensitiveulnclawHome(null)
+    setSensitiveUlnclawHome(null)
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
 })

@@ -14,7 +14,7 @@ export interface DesktopBootState extends DesktopBootProgress {
 const INITIAL_BOOT_STATE: DesktopBootState = {
   error: null,
   fakeMode: false,
-  message: bootStepCopy('startingulnclawDesktop'),
+  message: bootStepCopy('startingUlnclawDesktop'),
   phase: 'renderer.init',
   progress: 2,
   running: true,

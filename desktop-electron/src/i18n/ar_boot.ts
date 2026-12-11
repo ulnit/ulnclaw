@@ -13,7 +13,7 @@ export const arBoot = {
       loadingSessions: 'جار تحميل الجلسات الأخيرة',
       retryingRemoteBackend: 'جارٍ إعادة الاتصال بخادم ulnclaw البعيد…',
       startingDesktopConnection: 'جار بدء اتصال سطح المكتب',
-      startingulnclawDesktop: 'جار تشغيل ulnclaw Desktop...'
+      startingUlnclawDesktop: 'جار تشغيل ulnclaw Desktop...'
     },
     // نصوص تشغيل Webapp: تبويب المتصفح لا يسمّي تطبيق سطح المكتب (lib/boot-copy).
     webapp: {

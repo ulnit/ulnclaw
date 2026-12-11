@@ -5,10 +5,10 @@
  * settings manifest) can ask it without an import cycle.
  */
 
-import { isulnclawCloudUrl } from '@ulnclaw/shared'
+import { isUlnclawCloudUrl } from '@ulnclaw/shared'
 
 import { isBrowserHostedDesktop } from '@/lib/platform'
 
-export function servedByulnclawCloud(): boolean {
-  return typeof window !== 'undefined' && isBrowserHostedDesktop() && isulnclawCloudUrl(window.location.origin)
+export function servedByUlnclawCloud(): boolean {
+  return typeof window !== 'undefined' && isBrowserHostedDesktop() && isUlnclawCloudUrl(window.location.origin)
 }

@@ -76,7 +76,7 @@ interface MessageStreamOptions {
     runtimeSessionId?: string | null
   ) => Promise<void>
   queryClient: QueryClient
-  refreshulnclawConfig: () => Promise<void>
+  refreshUlnclawConfig: () => Promise<void>
   refreshSessions: () => Promise<void>
   sessionStateByRuntimeIdRef: MutableRefObject<Map<string, ClientSessionState>>
   updateSessionState: (
@@ -171,7 +171,7 @@ export function useMessageStream({
   activeSessionIdRef,
   hydrateFromStoredSession,
   queryClient,
-  refreshulnclawConfig,
+  refreshUlnclawConfig,
   refreshSessions,
   sessionStateByRuntimeIdRef,
   updateSessionState
@@ -1326,7 +1326,7 @@ export function useMessageStream({
     finalizeInterimAssistantMessage,
     hydrateFromStoredSession,
     queryClient,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     scheduleSessionsRefresh,
     sessionInterrupted,
     sessionStateByRuntimeIdRef,

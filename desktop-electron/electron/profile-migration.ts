@@ -23,7 +23,7 @@ export interface MigrationDeps {
   readFileSync: (path: string, encoding: 'utf8') => string
   statSync: (path: string) => { size: number; mtimeMs: number }
   readdirSync: (path: string, options?: { withFileTypes?: boolean }) => Dirent[]
-  isulnclawProcess: (pid: number) => boolean
+  isUlnclawProcess: (pid: number) => boolean
   now: () => number
   writeJson: (path: string, payload: MigrationDecision) => void
   isValidProfileName: (name: string) => boolean
@@ -47,7 +47,7 @@ export function profileGatewayPidPath(name: string, ulnclawHome: string, profile
   return name === 'default' ? `${ulnclawHome}/gateway.pid` : `${profilesRoot}/${name}/gateway.pid`
 }
 
-function resolveulnclawHome(profilesRoot: string, ulnclawHome?: string): string {
+function resolveUlnclawHome(profilesRoot: string, ulnclawHome?: string): string {
   if (ulnclawHome) {
     return ulnclawHome
   }
@@ -107,9 +107,9 @@ export function readLegacyActiveProfile(
 export function findRunningGatewayProfiles(
   profilesRoot: string,
   allProfiles: string[],
-  deps: Pick<MigrationDeps, 'existsSync' | 'readFileSync' | 'isulnclawProcess'> & { ulnclawHome?: string }
+  deps: Pick<MigrationDeps, 'existsSync' | 'readFileSync' | 'isUlnclawProcess'> & { ulnclawHome?: string }
 ): string[] {
-  const ulnclawHome = resolveulnclawHome(profilesRoot, deps.ulnclawHome)
+  const ulnclawHome = resolveUlnclawHome(profilesRoot, deps.ulnclawHome)
   const running: string[] = []
 
   for (const name of allProfiles) {
@@ -133,7 +133,7 @@ export function findRunningGatewayProfiles(
       continue
     }
 
-    if (deps.isulnclawProcess(pid)) {
+    if (deps.isUlnclawProcess(pid)) {
       running.push(name)
     }
   }

@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const dialed: { connectionId: string; profile: string }[] = []
 const sent: { method: string; params: Record<string, unknown>; url: string }[] = []
 
-class FakeulnclawGateway {
+class FakeUlnclawGateway {
   connectionState = 'closed'
   private url = ''
 
@@ -68,14 +68,14 @@ class FakeulnclawGateway {
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  ulnclawGateway: FakeulnclawGateway,
+  ulnclawGateway: FakeUlnclawGateway,
   setApiRequestConnection: vi.fn()
 }))
 
 // Loaded once at collection, outside every test's budget: vi.resetModules() keeps each module's
 // transformed code, so the fresh copy a test imports only re-evaluates it. session-states is the
 // graph a reopened secondary imports lazily (store/gateway.ts). Top-level await rather than a static
-// import: the mock above reads FakeulnclawGateway, which a hoisted import would reach before it exists.
+// import: the mock above reads FakeUlnclawGateway, which a hoisted import would reach before it exists.
 await import('@/store/gateway')
 await import('@/store/session-states')
 

@@ -165,7 +165,7 @@ export function mountLiveEnvironment(initialRevision = 5) {
         activeSessionIdRef: cache.activeSessionIdRef,
         hydrateFromStoredSession: vi.fn(async () => undefined),
         queryClient,
-        refreshulnclawConfig: vi.fn(async () => undefined),
+        refreshUlnclawConfig: vi.fn(async () => undefined),
         refreshSessions: vi.fn(async () => undefined),
         sessionStateByRuntimeIdRef: cache.sessionStateByRuntimeIdRef,
         updateSessionState: cache.updateSessionState

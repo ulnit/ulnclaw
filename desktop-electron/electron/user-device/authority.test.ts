@@ -9,7 +9,6 @@ const DEVICE = 'device-aaaa-1111'
 
 function authority(overrides: Partial<UserDeviceAuthorityDeps> = {}) {
   let clock = 1_000_000
-
   const subject = new UserDeviceAuthority({
     deviceId: DEVICE,
     execHost: () => ({ env: { PATH: process.env.PATH }, isWindows: false, spawnCwd: process.cwd() }),

@@ -7,6 +7,7 @@ import { ActionsContextMenu, ActionsMenu, type MenuKit } from '@/components/ui/a
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
+import type { SessionInfo } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { ChevronRight, MoreVertical, Pencil, Plus, Trash2 } from '@/lib/icons'
 import { useStoreSelector } from '@/lib/use-session-slice'
@@ -60,7 +61,6 @@ import {
   setActiveProject
 } from '@/store/projects'
 import { $selectedStoredSessionId } from '@/store/session'
-import type { SessionInfo } from '@/ulnclaw'
 
 import type { NewSessionSplitHandler } from '../../new-session-drag'
 import { ProjectAppearancePicker } from '../projects/project-appearance'
@@ -292,7 +292,6 @@ function ProjectRowHeader({
   const iconName = project.icon || 'folder'
   const iconStyle = project.color ? { color: project.color } : undefined
   const rollupSpoken = formatCollapsedRollupSpoken(collapsedLive.summary, t.sidebar.row)
-
   const labelSpan = (
     <span className="portal-project-name" onMouseEnter={event => checkTruncation(event.currentTarget)}>
       {project.name}
@@ -647,23 +646,19 @@ function PortalProjectRow({
     setDraft(project.name)
     setRenaming(true)
   }
-
   const cancelRename = () => {
     suppressCloseFocusRef.current = false
     setDraft(project.name)
     setRenaming(false)
   }
-
   const onMenuCloseAutoFocus = (event: Event) => {
     if (suppressCloseFocusRef.current) {
       suppressCloseFocusRef.current = false
       event.preventDefault()
     }
   }
-
   const dragHandlers = renaming ? {} : { onDragEnd, onDragLeave, onDragOver, onDragStart, onDrop }
   const rowTooltip = project.path ? `${project.name} — ${project.path}` : project.name
-
   const menuProps: PortalProjectMenuProps = {
     moveDownDisabled,
     moveUpDisabled,
@@ -801,11 +796,9 @@ export function PortalAgentProjects({
   const importing = useStore($portalProjectImporting)
   const showsAdvancedChrome = useStore($showsAdvancedChrome)
   const projectTreeSnapshots = useStore($portalProjectTrees)
-
   const ownerProjectTree = Object.values(projectTreeSnapshots[agentSidebarKey(owner)] ?? {}).map(
     snapshot => snapshot.node
   )
-
   const copy = usePortalProjectsCopy()
   const [dragProject, setDragProject] = useState<null | string>(null)
   const [dropTarget, setDropTarget] = useState<null | string>(null)
@@ -944,7 +937,6 @@ export function PortalAgentProjects({
 
         const open = searching || (expanded[project.id] ?? false)
         const order = orderFor(project.id, index)
-
         const localFiledKey = project.backend
           ? ''
           : Object.entries(entry.sessionProject)

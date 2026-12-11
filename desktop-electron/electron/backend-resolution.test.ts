@@ -40,15 +40,15 @@ describe('installed runtime gate', () => {
   it('uses the runtime this launch installed so the post-install re-resolve does not reinstall', async () => {
     const { runtime } = gate({ ULNCLAW_DESKTOP_IGNORE_EXISTING: '1' })
     const probe = vi.fn(async () => active)
-    // main.ts: resolveulnclawBackend's ACTIVE_ULNCLAW_ROOT rung, else bootstrap-needed.
-    const resolveulnclawBackend = async () => (await runtime.resolve(ROOT, probe)) ?? 'bootstrap-needed'
+    // main.ts: resolveUlnclawBackend's ACTIVE_ULNCLAW_ROOT rung, else bootstrap-needed.
+    const resolveUlnclawBackend = async () => (await runtime.resolve(ROOT, probe)) ?? 'bootstrap-needed'
 
-    await expect(resolveulnclawBackend()).resolves.toBe('bootstrap-needed')
+    await expect(resolveUlnclawBackend()).resolves.toBe('bootstrap-needed')
     expect(probe).not.toHaveBeenCalled()
     // main.ts ensureRuntime: the re-resolve after a successful bootstrap.
-    await expect(runtime.afterInstall(resolveulnclawBackend)).resolves.toBe(active)
+    await expect(runtime.afterInstall(resolveUlnclawBackend)).resolves.toBe(active)
     // Later resolves (pool backends, TUI resume) keep the new runtime too.
-    await expect(resolveulnclawBackend()).resolves.toBe(active)
+    await expect(resolveUlnclawBackend()).resolves.toBe(active)
     expect(probe).toHaveBeenCalledTimes(2)
   })
 

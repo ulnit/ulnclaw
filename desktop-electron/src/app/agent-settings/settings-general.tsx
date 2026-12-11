@@ -21,6 +21,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { ErrorState } from '@/components/ui/error-state'
 import { PathText } from '@/components/ui/path-text'
 import { Switch } from '@/components/ui/switch'
+import { getProfileSoul, updateProfileSoul } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { PORTAL_AGENT_MASKS } from '@/lib/portal-profile-color'
 import { PROFILE_SWATCHES, resolveProfileColor } from '@/lib/profile-color'
@@ -33,7 +34,6 @@ import {
 } from '@/store/portal-agent-avatar-sync'
 import { $profileColors, setProfileColor } from '@/store/profile'
 import { usePortalShell } from '@/store/shell-variant'
-import { getProfileSoul, updateProfileSoul } from '@/ulnclaw'
 
 import { PageCard, PageSection } from '../redesign/page-section'
 import { ListRow, ToggleRow } from '../settings/primitives'
@@ -282,7 +282,14 @@ export function AgentInstructionsSettings({ owner }: { owner: AgentSettingsOwner
             filePath="SOUL.md"
             framed
             initialValue={draft.text ?? soul.data.content}
-            onChange={text => setDraft(current => ({ ...current, text, revision: current.revision + 1 }))}
+            // Typing back to the saved text is not a draft: Save rests and leaving does not ask.
+            onChange={text =>
+              setDraft(current => ({
+                ...current,
+                text: text === soul.data.content ? null : text,
+                revision: current.revision + 1
+              }))
+            }
             onSave={() => void save()}
           />
           <div className="agent-settings-instructions-footer">
@@ -352,12 +359,10 @@ function normalizeAvatarPhoto(file: File, edge = 256): Promise<string> {
   const reader = new FileReader()
 
   reader.onerror = () => reject(reader.error ?? new Error('Could not read the photo.'))
-
   reader.onload = () => {
     const image = new Image()
 
     image.onerror = () => reject(new Error('Could not read the photo.'))
-
     image.onload = () => {
       try {
         const width = image.naturalWidth || image.width
@@ -379,10 +384,8 @@ function normalizeAvatarPhoto(file: File, edge = 256): Promise<string> {
         reject(error)
       }
     }
-
     image.src = typeof reader.result === 'string' ? reader.result : ''
   }
-
   reader.readAsDataURL(file)
 
   return promise
@@ -394,7 +397,6 @@ function PortalColorSwatches({ owner, label }: PortalAppearanceProps) {
   const storedAvatars = useStore($portalAgentAvatars)
   const colors = useStore($profileColors)
   const current = resolvePortalAgentAvatar(profile, storedAvatars, colors, undefined, connectionId).mask.id
-
   return (
     <div aria-label={label} className="agent-color-swatches" data-variant="portal" role="group">
       {PORTAL_AGENT_MASKS.map(mask => (

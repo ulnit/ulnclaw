@@ -36,7 +36,7 @@ function fakeDesktop() {
 function Harness({ handleGatewayEvent, handleServerRequest }: Pick<Parameters<typeof useGatewayBoot>[0], 'handleGatewayEvent' | 'handleServerRequest'>) {
   useGatewayBoot({ handleGatewayEvent, handleServerRequest, beforeConnectionSwitch: () => undefined,
     onConnectionReady: () => undefined, onGatewayReady: () => undefined,
-    refreshulnclawConfig: async () => undefined, refreshSessions: async () => undefined })
+    refreshUlnclawConfig: async () => undefined, refreshSessions: async () => undefined })
 
   return null
 }

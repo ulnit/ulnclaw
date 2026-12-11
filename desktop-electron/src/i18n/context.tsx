@@ -3,7 +3,7 @@ import { applyDocumentLocale, isRecord } from '@ulnclaw/shared/i18n'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { usePortalPresentation } from '@/store/shell-presentation'
-import { getulnclawConfigRecord, retainConfigReadOrigin, saveulnclawConfig, type ulnclawConfigRecord } from '@/ulnclaw'
+import { getUlnclawConfigRecord, retainConfigReadOrigin, saveUlnclawConfig, type ulnclawConfigRecord } from '@/ulnclaw'
 
 import { TRANSLATIONS } from './catalog'
 import {
@@ -31,17 +31,17 @@ const defaultConfigClient: I18nConfigClient = {
 
     // Merged defaults make an unset language indistinguishable from saved English.
     // Older backends ignore the option and keep returning English as before.
-    return getulnclawConfigRecord(undefined, { includeDefaults: false })
+    return getUlnclawConfigRecord(undefined, { includeDefaults: false })
   },
   saveConfig: config => {
     if (typeof window === 'undefined' || !window.ulnclawDesktop?.api) {
       return Promise.resolve({ ok: true })
     }
 
-    // No explicit scope: saveulnclawConfig resolves the record's captured read
+    // No explicit scope: saveUlnclawConfig resolves the record's captured read
     // origin itself (resolveConfigWriteScope), and withConfigDisplayLanguage
     // retains that origin onto the derived record.
-    return saveulnclawConfig(config, undefined, { preserveLanguage: true })
+    return saveUlnclawConfig(config, undefined, { preserveLanguage: true })
   }
 }
 

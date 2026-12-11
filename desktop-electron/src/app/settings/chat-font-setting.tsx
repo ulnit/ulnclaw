@@ -10,9 +10,9 @@ import {
   setChatFontFamilyFromConfig
 } from '@/themes/chat-font'
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
-import { saveulnclawConfig } from '@/ulnclaw'
+import { saveUlnclawConfig } from '@/ulnclaw'
 
-import { setulnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
+import { setUlnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { useProfileSwitchLatch } from '../hooks/use-profile-switch-latch'
 
@@ -85,7 +85,7 @@ export function ChatFontSetting() {
 
       // Sparse patch: PUT /api/config deep-merges; echoing the cached snapshot
       // would overwrite keys other surfaces changed since it loaded.
-      void saveulnclawConfig(setNested({}, CONFIG_PATH, value), writeScope)
+      void saveUlnclawConfig(setNested({}, CONFIG_PATH, value), writeScope)
         .then(result => {
           if (!result.ok) {
             throw new Error(t.settings.config.autosaveFailed)
@@ -95,7 +95,7 @@ export function ChatFontSetting() {
             return
           }
 
-          setulnclawConfigCache(next)
+          setUlnclawConfigCache(next)
         })
         .catch(error => {
           if (saveVersionRef.current !== version) {

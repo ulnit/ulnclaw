@@ -132,7 +132,7 @@ export function getLogs(
   })
 }
 
-export function getulnclawConfig(profile?: ProfileScope): Promise<ulnclawConfig> {
+export function getUlnclawConfig(profile?: ProfileScope): Promise<ulnclawConfig> {
   return ulnclawApi<ulnclawConfig>({
     ...capabilityScoped(profile),
     path: '/api/config',
@@ -157,7 +157,7 @@ async function fetchBoundConfigRecord(
   return record
 }
 
-export function getulnclawConfigRecord(
+export function getUlnclawConfigRecord(
   profile?: ProfileScope,
   { includeDefaults = true }: { includeDefaults?: boolean } = {}
 ): Promise<ulnclawConfigRecord> {
@@ -166,15 +166,15 @@ export function getulnclawConfigRecord(
   })
 }
 
-/** `profile` binds the read to the backend a following saveulnclawConfig (reset) writes to. */
-export function getulnclawConfigDefaults(profile?: ProfileScope): Promise<ulnclawConfigRecord> {
+/** `profile` binds the read to the backend a following saveUlnclawConfig (reset) writes to. */
+export function getUlnclawConfigDefaults(profile?: ProfileScope): Promise<ulnclawConfigRecord> {
   return fetchBoundConfigRecord(profile, {
     path: '/api/config/defaults',
     timeoutMs: STARTUP_REQUEST_TIMEOUT_MS
   })
 }
 
-export function getulnclawConfigSchema(profile?: ProfileScope): Promise<ConfigSchemaResponse> {
+export function getUlnclawConfigSchema(profile?: ProfileScope): Promise<ConfigSchemaResponse> {
   return ulnclawApi<ConfigSchemaResponse>({
     ...capabilityScoped(profile),
     path: '/api/config/schema'
@@ -195,7 +195,7 @@ export function getConfigIssues(profile?: ProfileScope): Promise<{ issues: Confi
   })
 }
 
-export function saveulnclawConfig(
+export function saveUlnclawConfig(
   config: ulnclawConfigRecord,
   profile?: ProfileScope,
   { preserveLanguage = false, unset = [] }: { preserveLanguage?: boolean; unset?: readonly string[][] } = {}
@@ -209,10 +209,10 @@ export function saveulnclawConfig(
   })
 }
 
-/** Capability-scoped counterpart of saveulnclawConfig — writes the config of
+/** Capability-scoped counterpart of saveUlnclawConfig — writes the config of
  *  the profile/connection the Capabilities scope selector points at (possibly
- *  on another registered gateway), mirroring getulnclawConfigRecord. */
-export function saveulnclawConfigRecord(config: ulnclawConfigRecord, profile?: ProfileScope): Promise<{ ok: boolean }> {
+ *  on another registered gateway), mirroring getUlnclawConfigRecord. */
+export function saveUlnclawConfigRecord(config: ulnclawConfigRecord, profile?: ProfileScope): Promise<{ ok: boolean }> {
   return window.ulnclawDesktop.api<{ ok: boolean }>({
     ...resolveConfigWriteScope(config, profile),
     path: '/api/config',

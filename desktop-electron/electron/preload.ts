@@ -358,7 +358,6 @@ contextBridge.exposeInMainWorld('ulnclawDesktop', {
         route: DesktopProfileRoute | null,
         change?: DesktopDefaultProfileChange
       ) => callback(route, change)
-
       ipcRenderer.on('ulnclaw:profile:default:changed', listener)
 
       return () => ipcRenderer.removeListener('ulnclaw:profile:default:changed', listener)

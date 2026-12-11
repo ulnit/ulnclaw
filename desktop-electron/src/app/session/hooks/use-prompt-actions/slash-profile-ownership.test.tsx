@@ -19,8 +19,8 @@ const fixture = vi.hoisted(() => ({ activate: vi.fn<() => Promise<void>>() }))
 vi.mock('@/ulnclaw', () => ({
   getLatestSessionMessages: vi.fn(async () => ({ messages: [], session_id: 'session' })),
   getProfiles: vi.fn(async () => ({ profiles: [{ name: 'alpha' }, { name: 'beta' }] })),
-  getulnclawConfig: vi.fn(async () => ({ display: { timestamps: false } })),
-  getulnclawConfigDefaults: vi.fn(async () => ({})),
+  getUlnclawConfig: vi.fn(async () => ({ display: { timestamps: false } })),
+  getUlnclawConfigDefaults: vi.fn(async () => ({})),
   getSession: vi.fn(),
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS: 1_800_000,
   setApiRequestProfile: vi.fn(),

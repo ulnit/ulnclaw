@@ -19,7 +19,7 @@ import { PRE_TURN_LIVE_SETTLE_GRACE_MS } from './utils'
 const ACTIVE_SID = 'session-active'
 const ACTIVE_PROFILE = 'compass'
 let stream: MessageStreamHarness
-let refreshulnclawConfig: ReturnType<typeof vi.fn<() => Promise<void>>>
+let refreshUlnclawConfig: ReturnType<typeof vi.fn<() => Promise<void>>>
 let refreshSessions: ReturnType<typeof vi.fn<() => Promise<void>>>
 let hydrateFromStoredSession: ReturnType<typeof vi.fn<() => Promise<void>>>
 let queryClient: QueryClient
@@ -30,7 +30,7 @@ function mountStream() {
     activeGatewayProfile: ACTIVE_PROFILE,
     hydrateFromStoredSession,
     queryClient,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions
   })
   sessionStates = stream.states
@@ -41,7 +41,7 @@ const sessionInfo = (sessionId: string, payload: Record<string, unknown>) =>
 
 beforeEach(() => {
   sessionStates = null
-  refreshulnclawConfig = vi.fn<() => Promise<void>>(async () => undefined)
+  refreshUlnclawConfig = vi.fn<() => Promise<void>>(async () => undefined)
   refreshSessions = vi.fn<() => Promise<void>>(async () => undefined)
   hydrateFromStoredSession = vi.fn<() => Promise<void>>(async () => undefined)
   queryClient = new QueryClient()
@@ -67,13 +67,13 @@ describe('session.info config refetch gating', () => {
     sessionInfo(ACTIVE_SID, { model: 'm1', running: false })
     sessionInfo(ACTIVE_SID, { model: 'm1', title: 't' })
 
-    expect(refreshulnclawConfig).not.toHaveBeenCalled()
+    expect(refreshUlnclawConfig).not.toHaveBeenCalled()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400)
     })
 
-    expect(refreshulnclawConfig).toHaveBeenCalledTimes(1)
+    expect(refreshUlnclawConfig).toHaveBeenCalledTimes(1)
   })
 
   it('never fetches config for a background session heartbeat', async () => {
@@ -87,7 +87,7 @@ describe('session.info config refetch gating', () => {
       await vi.advanceTimersByTimeAsync(400)
     })
 
-    expect(refreshulnclawConfig).not.toHaveBeenCalled()
+    expect(refreshUlnclawConfig).not.toHaveBeenCalled()
   })
 })
 

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/ulnclaw', () => ({
-  saveulnclawConfigRecord: async (config: Record<string, unknown>) => {
+  saveUlnclawConfigRecord: async (config: Record<string, unknown>) => {
     mocks.order.push(`save:${JSON.stringify(config)}`)
 
     return mocks.save(config)

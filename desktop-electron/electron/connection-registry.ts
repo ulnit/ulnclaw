@@ -28,7 +28,7 @@
  */
 
 // Relative, not `@ulnclaw/shared`: esbuild bundles electron/ without tsconfig paths.
-import { isulnclawCloudUrl, ULNCLAW_CLOUD_MANAGED } from '../shared/src/ulnclaw-cloud'
+import { isUlnclawCloudUrl, ULNCLAW_CLOUD_MANAGED } from '../shared/src/ulnclaw-cloud'
 
 import {
   cloudMachineLink,
@@ -81,7 +81,7 @@ export interface RegistryConnection {
   user?: string
   port?: number
   keyPath?: string
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
   /** ssh: adopted served-token envelopes keyed by SSH ownership id. Each
    * Desktop profile on one SSH connection owns its own remote serve and lock
@@ -305,7 +305,7 @@ export interface ResolvedConnectionSshDescriptor {
   host?: string
   keyPath?: string
   port?: number
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
   user?: string
 }
@@ -504,7 +504,7 @@ export async function reuseMatchingPrimarySshBackend({
     !sourceFingerprint ||
     !activeSsh ||
     sourceFingerprint !== String(activeSsh.effectiveConfigFingerprint || '').trim() ||
-    String(source.remoteulnclawPath || '').trim() !== String(activeSsh.remoteulnclawPath || '').trim() ||
+    String(source.remoteUlnclawPath || '').trim() !== String(activeSsh.remoteUlnclawPath || '').trim() ||
     rootProfile(source.remoteProfile) !== rootProfile(activeSsh.remoteProfile)
   ) {
     return null
@@ -1009,7 +1009,7 @@ export interface UpdateEligibility {
  * are all eligible (reachability and busy checks happen at dispatch time).
  */
 export function updateEligibility(connection: RegistryConnection): UpdateEligibility {
-  if (connection.kind === 'cloud' || cloudMachineLink(connection) !== null || isulnclawCloudUrl(connection.url)) {
+  if (connection.kind === 'cloud' || cloudMachineLink(connection) !== null || isUlnclawCloudUrl(connection.url)) {
     return { eligible: false, reason: ULNCLAW_CLOUD_MANAGED }
   }
 
@@ -1079,7 +1079,7 @@ export interface ConnectionInput {
   user?: string
   port?: number | string
   keyPath?: string
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
 }
 
@@ -1148,7 +1148,7 @@ export function normalizeConnectionInput(input: ConnectionInput, registry: Conne
       user: input.user,
       port: input.port,
       keyPath: input.keyPath,
-      remoteulnclawPath: input.remoteulnclawPath,
+      remoteUlnclawPath: input.remoteUlnclawPath,
       remoteProfile: input.remoteProfile
     })
 
@@ -1246,7 +1246,7 @@ export function normalizeConnectionInput(input: ConnectionInput, registry: Conne
  * editor doesn't carry survive a save. Renaming a migrated cloud entry must
  * not drop its `org` (downstream update-fanout uses it to skip
  * platform-managed instances), and renaming an ssh entry must not drop
- * `remoteulnclawPath`/`remoteProfile`. Only fields the payload explicitly
+ * `remoteUlnclawPath`/`remoteProfile`. Only fields the payload explicitly
  * carries (non-undefined) override; `token` is deliberately NOT merged here —
  * the caller owns secret handling.
  */
@@ -1276,7 +1276,7 @@ export function mergeConnectionInput(input: ConnectionInput, existing?: null | R
 
   inherit('host')
   inherit('keyPath')
-  inherit('remoteulnclawPath')
+  inherit('remoteUlnclawPath')
   inherit('remoteProfile')
   // Headers inherit like other dial fields: an edit payload that omits the
   // field keeps the stored set; an explicit payload (even {}) is
@@ -1318,7 +1318,7 @@ export function connectionDialFieldsChanged(before: RegistryConnection, after: R
     'user',
     'port',
     'keyPath',
-    'remoteulnclawPath',
+    'remoteUlnclawPath',
     'remoteProfile'
   ]
 
@@ -1897,7 +1897,7 @@ export function reconcileRegistryDrift(
       //
       // Known by target is not enough, though: the router tags the live
       // window by the FULL route identity (matchingConnectionId also compares
-      // keyPath, remoteulnclawPath and remoteProfile). A v1 route carrying a
+      // keyPath, remoteUlnclawPath and remoteProfile). A v1 route carrying a
       // keyPath the registered entry never had resolves to no connectionId,
       // the renderer treats the untagged window as the unscoped local backend
       // ("This device") and the roster force-spawns a phantom local child.
@@ -1910,7 +1910,7 @@ export function reconcileRegistryDrift(
       const { host: _host, user: _user, port: _port, ...identityFields } = sshFields
       const aligned: RegistryConnection = { ...registered }
       delete aligned.keyPath
-      delete aligned.remoteulnclawPath
+      delete aligned.remoteUlnclawPath
       delete aligned.remoteProfile
       Object.assign(aligned, identityFields)
 

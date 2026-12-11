@@ -43,7 +43,7 @@ interface RemoteGateway {
   close: () => Promise<void>
 }
 
-function findulnclawBinary(): string {
+function findUlnclawBinary(): string {
   const venv = path.join(REPO_ROOT, '.venv', 'bin', 'ulnclaw')
 
   if (fs.existsSync(venv)) {
@@ -96,7 +96,7 @@ async function startRemoteGateway(root: string, mockUrl: string, profiles: strin
   const url = `http://127.0.0.1:${port}`
 
   const child: ChildProcess = spawn(
-    findulnclawBinary(),
+    findUlnclawBinary(),
     ['serve', '--host', '127.0.0.1', '--port', String(port), '--skip-build'],
     {
       cwd: REPO_ROOT,

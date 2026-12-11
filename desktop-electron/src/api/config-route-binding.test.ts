@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
 import {
-  getulnclawConfigRecord,
+  getUlnclawConfigRecord,
   peekConfigReadOrigin,
   retainConfigReadOrigin,
-  saveulnclawConfig,
+  saveUlnclawConfig,
   setApiRequestConnection,
   setApiRequestProfile
 } from '@/ulnclaw'
@@ -37,7 +37,7 @@ describe('config read/write route binding', () => {
     setApiRequestConnection('connection-a')
     setApiRequestProfile('default')
 
-    const record = await getulnclawConfigRecord()
+    const record = await getUlnclawConfigRecord()
 
     expect(peekConfigReadOrigin(record)).toEqual({ connectionId: 'connection-a', profile: 'default' })
     expect(api).toHaveBeenCalledWith(
@@ -45,7 +45,7 @@ describe('config read/write route binding', () => {
     )
 
     setApiRequestConnection('connection-b')
-    await saveulnclawConfig(record)
+    await saveUlnclawConfig(record)
 
     const puts = api.mock.calls.filter(call => call[0].method === 'PUT')
 
@@ -69,17 +69,17 @@ describe('config read/write route binding', () => {
 
     const ownerA = Object.freeze({ connectionId: 'connection-a', profile: 'worker' })
     const ownerB = Object.freeze({ connectionId: 'connection-b', profile: 'worker' })
-    const pendingA = getulnclawConfigRecord(ownerA)
-    const pendingB = getulnclawConfigRecord(ownerB)
+    const pendingA = getUlnclawConfigRecord(ownerA)
+    const pendingB = getUlnclawConfigRecord(ownerB)
     setApiRequestConnection('unrelated-gateway')
     setApiRequestProfile('unrelated-profile')
 
     readB.resolve({ model: 'model-b' })
     const recordB = await pendingB
-    await saveulnclawConfig(retainConfigReadOrigin({ ...recordB, model: 'updated-b' }, recordB))
+    await saveUlnclawConfig(retainConfigReadOrigin({ ...recordB, model: 'updated-b' }, recordB))
     readA.resolve({ model: 'model-a' })
     const recordA = await pendingA
-    await saveulnclawConfig(retainConfigReadOrigin({ ...recordA, model: 'updated-a' }, recordA))
+    await saveUlnclawConfig(retainConfigReadOrigin({ ...recordA, model: 'updated-a' }, recordA))
 
     expect(api.mock.calls.map(([request]) => request)).toEqual([
       { ...ownerA, priority: 'foreground', path: '/api/config' },

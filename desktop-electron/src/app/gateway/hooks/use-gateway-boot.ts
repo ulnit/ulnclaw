@@ -16,6 +16,7 @@ import { reportStartupLatency } from '@/app/gateway/report-startup-latency'
 import { routeSessionId } from '@/app/routes'
 import { shouldApplyPostBootProgressError } from '@/components/boot-failure-reauth'
 import type { DesktopBootProgress, ulnclawConnection, ulnclawWindowState } from '@/global'
+import { ulnclawGateway } from '@/ulnclaw'
 import { translateNow } from '@/i18n'
 import { bootStepCopy } from '@/lib/boot-copy'
 import { desktopDefaultCwd } from '@/lib/desktop-fs'
@@ -121,7 +122,6 @@ import {
   resetTileRuntimeBindings
 } from '@/store/session-states'
 import { isPeerInstanceWindow, relayedWindowOwnerRoute, windowProfileOverride } from '@/store/windows'
-import { ulnclawGateway } from '@/ulnclaw'
 
 import { sshGatewayAttachErrorKind } from '../../../../shared/src/ssh-gateway-attach-errors'
 
@@ -208,7 +208,6 @@ export function primaryRuntimeConnectionId(connection: Pick<ulnclawConnection, '
  */
 async function openWebappTabProfile(desktop: Window['ulnclawDesktop'], primary: string, startup: boolean) {
   const hashTargetsSession = Boolean(routeSessionId(window.location.hash.replace(/^#/, '')))
-
   const profile =
     windowProfileOverride() ??
     (startup && !isPeerInstanceWindow() && !hashTargetsSession
@@ -299,7 +298,7 @@ interface GatewayBootOptions {
     connection: Awaited<ReturnType<NonNullable<typeof window.ulnclawDesktop>['getConnection']>> | null
   ) => void
   onGatewayReady: (gateway: ulnclawGateway | null) => void
-  refreshulnclawConfig: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
+  refreshUlnclawConfig: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
   refreshSessions: (shouldPublish?: () => boolean) => Promise<void>
 }
 
@@ -316,7 +315,7 @@ export function useGatewayBoot({
   handleServerRequest,
   onConnectionReady,
   onGatewayReady,
-  refreshulnclawConfig,
+  refreshUlnclawConfig,
   refreshSessions
 }: GatewayBootOptions) {
   useDefaultProfilePreference()
@@ -328,7 +327,7 @@ export function useGatewayBoot({
     handleServerRequest,
     onConnectionReady,
     onGatewayReady,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions
   })
 
@@ -338,7 +337,7 @@ export function useGatewayBoot({
     handleServerRequest,
     onConnectionReady,
     onGatewayReady,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions
   }
 
@@ -441,7 +440,6 @@ export function useGatewayBoot({
     // reconnect attempt); null while healthy. Drives the time-based
     // escalation below. Reset on a stable open or a manual/wake reconnect.
     let reconnectFailingSince: number | null = null
-
     // After boot, a primary auth failure must not cover a healthy secondary.
     const primaryReauth = createPrimaryReauthState({
       isBootCompleted: () => bootCompleted,
@@ -607,7 +605,6 @@ export function useGatewayBoot({
           onRefreshed: refreshed => {
             recordPrimaryConnection(refreshed)
             dialRevision = primaryRouteRevision
-
             if (isActivePrimary()) {
               publish(refreshed)
             }
@@ -705,7 +702,7 @@ export function useGatewayBoot({
         const shouldPublish = () => !cancelled && primaryRouteRevision === refreshRevision
 
         await Promise.all([
-          callbacksRef.current.refreshulnclawConfig(false, shouldPublish).catch(() => undefined),
+          callbacksRef.current.refreshUlnclawConfig(false, shouldPublish).catch(() => undefined),
           callbacksRef.current.refreshSessions().catch(() => undefined)
         ])
       }
@@ -1058,7 +1055,7 @@ export function useGatewayBoot({
 
         await Promise.all([
           seedDefaultCwd(ownsSwitch),
-          callbacksRef.current.refreshulnclawConfig(false, ownsSwitch).catch(() => undefined),
+          callbacksRef.current.refreshUlnclawConfig(false, ownsSwitch).catch(() => undefined),
           callbacksRef.current.refreshSessions(ownsSwitch).catch(() => undefined)
         ])
 
@@ -1406,7 +1403,6 @@ export function useGatewayBoot({
       startRequestReconnect,
       wakeRecovery
     })
-
     const offPrimaryRecovery = registerPrimaryGatewayRecovery(gateway, primaryRecovery)
 
     const offGatewayReconnect = registerGatewayReconnect(async (options?: GatewayReconnectOptions) => {
@@ -1785,7 +1781,7 @@ export function useGatewayBoot({
           // post-connect pass covers the remote backend default. Non-fatal: a
           // failed sync must not abort boot (the remembered cwd remains).
           seedDefaultCwd().catch(err => console.warn('Failed to sync default workspace cwd post-connect', err)),
-          callbacksRef.current.refreshulnclawConfig(),
+          callbacksRef.current.refreshUlnclawConfig(),
           // Session-list population is never boot-fatal. The gateway WS is
           // already open by this point — a failed sidebar fetch (transient
           // blip, or an endpoint the fallback couldn't cover) must leave the
@@ -1891,7 +1887,7 @@ export function useGatewayBoot({
       // input doesn't sit disabled after the swap.
       reportPrimaryGatewayState(gateway.connectionState)
 
-      await callbacksRef.current.refreshulnclawConfig().catch(() => undefined)
+      await callbacksRef.current.refreshUlnclawConfig().catch(() => undefined)
 
       if (cancelled) {
         return

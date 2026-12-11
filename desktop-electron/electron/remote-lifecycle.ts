@@ -201,7 +201,7 @@ function expandRemotePath(p) {
 // (throws a path-naming error if not executable — never silently falls back to a
 // different install). A BLANK path auto-detects: login-shell `command -v` (a
 // non-login `ssh host cmd` PATH misses user installs), then known install paths.
-async function locateulnclaw(ssh, remoteulnclawPath) {
+async function locateulnclaw(ssh, remoteUlnclawPath) {
   const resolveLauncher = async (candidate: string) => {
     // Return the candidate path directly. The ulnclaw binary or wrapper script
     // is executable and handles argument forwarding (e.g. `exec <python> <script> "$@"`)
@@ -225,13 +225,13 @@ async function locateulnclaw(ssh, remoteulnclawPath) {
     }
   }
 
-  if (remoteulnclawPath) {
-    if (await isExecutable(remoteulnclawPath)) {
-      return resolveLauncher(remoteulnclawPath)
+  if (remoteUlnclawPath) {
+    if (await isExecutable(remoteUlnclawPath)) {
+      return resolveLauncher(remoteUlnclawPath)
     }
 
     const err: any = new Error(
-      `The ulnclaw path you set is not an executable on the remote host: "${remoteulnclawPath}". ` +
+      `The ulnclaw path you set is not an executable on the remote host: "${remoteUlnclawPath}". ` +
         'Check the path (it must be the full path to the `ulnclaw` binary on the remote, e.g. ' +
         '~/ulnclaw-agent/.venv/bin/ulnclaw), or clear it to auto-detect.'
     )
@@ -281,7 +281,7 @@ async function locateulnclaw(ssh, remoteulnclawPath) {
 // Probe the resolved binary's version string (first line of `<ulnclaw> --version`,
 // e.g. "ulnclaw Agent v0.18.2 ..."), or '' on failure. Surfaces WHICH ulnclaw a
 // connection uses, so a stale/unexpected install is visible.
-async function probeulnclawVersion(ssh, ulnclawPath) {
+async function probeUlnclawVersion(ssh, ulnclawPath) {
   try {
     // Watchdogged: a hung remote CLI must die remotely instead of orphaning
     // when the local ssh child is SIGKILLed (#110478).
@@ -313,7 +313,7 @@ async function probeRemotePlatform(ssh) {
 // The ULNCLAW_HOME the remote dashboard will use (explicit env wins, else
 // ~/.ulnclaw). Recorded in the lockfile so a future reuse can tell it's the same
 // state store; best-effort.
-async function probeRemoteulnclawHome(ssh) {
+async function probeRemoteUlnclawHome(ssh) {
   try {
     const out = (await ssh.exec('echo "${ULNCLAW_HOME:-$HOME/.ulnclaw}"')).trim().split('\n').pop()
 
@@ -385,14 +385,14 @@ async function assertRemoteInstallUpdateClear(ssh, ulnclawHome, ulnclawPath = ''
   throw error
 }
 
-async function listRemoteulnclawProfiles(ssh, platform: any = null) {
+async function listRemoteUlnclawProfiles(ssh, platform: any = null) {
   if (platform?.os === 'Windows') {
     const { listWindowsRemoteProfiles } = await import('./windows-remote-inventory')
 
     return listWindowsRemoteProfiles(ssh, platform)
   }
 
-  const home = assertSafeRemoteHome(await probeRemoteulnclawHome(ssh))
+  const home = assertSafeRemoteHome(await probeRemoteUlnclawHome(ssh))
   const dir = expandRemotePath(`${home}/profiles`)
   let listing = ''
 
@@ -420,7 +420,7 @@ async function readRemoteInstallId(ssh, platform: any = null) {
   // pinned to `<root>/profiles/<name>` reports the same id as one pointed at the root — they are
   // one backend. Read-only: a missing file is left missing (minting identity is the install's job,
   // never a visiting client's) and simply means "no id", exactly as an older backend reports.
-  const root = remoteInstallRoot(assertSafeRemoteHome(await probeRemoteulnclawHome(ssh)))
+  const root = remoteInstallRoot(assertSafeRemoteHome(await probeRemoteUlnclawHome(ssh)))
   const file = expandRemotePath(`${root}/install_id`)
   let out = ''
 
@@ -1542,7 +1542,7 @@ async function connect(deps) {
   const {
     ssh,
     profile: requestedProfile = '',
-    remoteulnclawPath = '',
+    remoteUlnclawPath = '',
     ownershipId,
     forward,
     pickLocalPort,
@@ -1567,11 +1567,11 @@ async function connect(deps) {
   assertBootstrapNotSuperseded(signal)
   const platform = deps.platform ?? (await probeRemotePlatform(ssh))
   log(`remote platform ${platform.os}/${platform.arch}`)
-  const ulnclawHome = await probeRemoteulnclawHome(ssh)
+  const ulnclawHome = await probeRemoteUlnclawHome(ssh)
   await assertRemoteInstallUpdateClear(ssh, ulnclawHome)
-  const ulnclawPath = await locateulnclaw(ssh, remoteulnclawPath)
+  const ulnclawPath = await locateulnclaw(ssh, remoteUlnclawPath)
   log(`located ulnclaw at ${ulnclawPath}`)
-  const ulnclawVersion = await probeulnclawVersion(ssh, ulnclawPath)
+  const ulnclawVersion = await probeUlnclawVersion(ssh, ulnclawPath)
 
   if (ulnclawVersion) {
     log(`remote ulnclaw version: ${ulnclawVersion}`)
@@ -1844,7 +1844,7 @@ export {
   fingerprintToken,
   isForwardBindCollision,
   isLockfileSkew,
-  listRemoteulnclawProfiles,
+  listRemoteUlnclawProfiles,
   locateulnclaw,
   LOCKFILE_SCHEMA_VERSION,
   lockfilePath,
@@ -1855,8 +1855,8 @@ export {
   ownershipDirectory,
   pidIsOurDashboard,
   probeRemotePlatform,
-  probeRemoteulnclawHome,
-  probeulnclawVersion,
+  probeRemoteUlnclawHome,
+  probeUlnclawVersion,
   PROTOCOL_VERSION,
   readLockfile,
   readRemoteInstallId,

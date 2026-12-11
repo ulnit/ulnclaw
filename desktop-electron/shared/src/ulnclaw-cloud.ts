@@ -10,7 +10,7 @@ const ULNCLAW_CLOUD_HOST_SUFFIXES = ['.agents.nousresearch.com', '.agents.stagin
 /** Why an update target is skipped: the platform updates it. */
 export const ULNCLAW_CLOUD_MANAGED = 'cloud-managed'
 
-export function isulnclawCloudUrl(url: null | string | undefined): boolean {
+export function isUlnclawCloudUrl(url: null | string | undefined): boolean {
   if (!url) {
     return false
   }

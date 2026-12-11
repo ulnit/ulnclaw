@@ -24,7 +24,7 @@ import {
   releaseRealProfilePrompt
 } from '@/store/real-profile-consent'
 import { $connection } from '@/store/session'
-import { saveulnclawConfigRecord } from '@/ulnclaw'
+import { saveUlnclawConfigRecord } from '@/ulnclaw'
 
 import { ulnclawConfigCacheWriter, useUlnclawConfigRecord } from '../../hooks/use-config-record'
 import { useHostSupport } from '../../hooks/use-host-support'
@@ -127,7 +127,7 @@ export function RealProfileConsentDialog({ tabId }: RealProfileConsentDialogProp
     try {
       // Sparse patch: PUT /api/config deep-merges, and echoing the cached
       // snapshot would overwrite keys other surfaces changed since it loaded.
-      await saveulnclawConfigRecord({ browser: { use_real_profile: true } }, writeScope)
+      await saveUlnclawConfigRecord({ browser: { use_real_profile: true } }, writeScope)
 
       notify({ kind: 'info', title: copy.enabledTitle, message: copy.enabledMessage })
       // After the save, so the backend's own consent check sees it: signs this Browser tab in too.

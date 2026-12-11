@@ -69,13 +69,13 @@ vi.mock('@/store/connections', () => ({
   refreshConnectionsRegistry: () => Promise.resolve($mockConnectionsRegistry.get())
 }))
 
-const checkulnclawUpdateSpy = vi.fn()
-const updateulnclawSpy = vi.fn()
+const checkUlnclawUpdateSpy = vi.fn()
+const updateUlnclawSpy = vi.fn()
 const getActionStatusSpy = vi.fn()
 
 vi.mock('@/ulnclaw', () => ({
-  checkulnclawUpdate: (...args: unknown[]) => checkulnclawUpdateSpy(...args),
-  updateulnclaw: (...args: unknown[]) => updateulnclawSpy(...args),
+  checkUlnclawUpdate: (...args: unknown[]) => checkUlnclawUpdateSpy(...args),
+  updateulnclaw: (...args: unknown[]) => updateUlnclawSpy(...args),
   getActionStatus: (...args: unknown[]) => getActionStatusSpy(...args),
   getUpdateActiveWork: () => Promise.resolve({ active_work: [], count: 0 })
 }))
@@ -432,14 +432,14 @@ describe('checkBackendUpdates', () => {
   beforeEach(() => {
     storage.clear()
     notifySpy.mockClear()
-    checkulnclawUpdateSpy.mockReset()
+    checkUlnclawUpdateSpy.mockReset()
     $backendUpdateStatus.set(null)
     vi.useRealTimers()
   })
 
   it('maps the backend /update/check onto the backend status, including commits', async (): Promise<void> => {
     setRemote(true)
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockResolvedValue({
       install_method: 'git',
       current_version: '0.16.0',
       behind: 2,
@@ -452,7 +452,7 @@ describe('checkBackendUpdates', () => {
 
     const result = await checkBackendUpdates()
 
-    expect(checkulnclawUpdateSpy).toHaveBeenCalledWith(false)
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalledWith(false)
     expect(result?.behind).toBe(2)
     expect(result?.updateAvailable).toBe(true)
     expect(result?.commits?.[0]?.sha).toBe('abc1234')
@@ -460,12 +460,12 @@ describe('checkBackendUpdates', () => {
     expect($backendUpdateStatus.get()?.commits?.[0]?.summary).toBe('feat: x')
 
     await checkBackendUpdates({ force: true })
-    expect(checkulnclawUpdateSpy).toHaveBeenLastCalledWith(true)
+    expect(checkUlnclawUpdateSpy).toHaveBeenLastCalledWith(true)
   })
 
   it('preserves backend update_available when the backend cannot count commits', async () => {
     setRemote(true)
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockResolvedValue({
       install_method: 'nixos',
       current_version: '0.16.0',
       behind: -1,
@@ -486,7 +486,7 @@ describe('checkBackendUpdates', () => {
 
   it('honours can_apply=false (docker/nix): not supported, carries message', async () => {
     setRemote(true)
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockResolvedValue({
       install_method: 'docker',
       current_version: '0.16.0',
       behind: null,
@@ -505,7 +505,7 @@ describe('checkBackendUpdates', () => {
   it('is a no-op in local mode (backend check only runs when remote)', async () => {
     setRemote(false)
     await checkBackendUpdates()
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
   })
 })
 
@@ -522,8 +522,8 @@ describe('requestActiveUpdate', () => {
     dismissSpy.mockClear()
     applyClientMock.mockReset().mockResolvedValue({ ok: true, handedOff: true })
     checkClientMock.mockReset().mockResolvedValue(status({ behind: 0 }))
-    updateulnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
-    checkulnclawUpdateSpy.mockReset().mockResolvedValue({
+    updateUlnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
+    checkUlnclawUpdateSpy.mockReset().mockResolvedValue({
       install_method: 'git',
       current_version: '0.4.2',
       behind: 0,
@@ -564,7 +564,7 @@ describe('requestActiveUpdate', () => {
     requestActiveUpdate()
     await vi.waitFor(() => expect(applyClientMock).toHaveBeenCalled())
 
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
     expect($updateOverlayTarget.get()).toBe('client')
   })
 
@@ -573,7 +573,7 @@ describe('requestActiveUpdate', () => {
     $backendUpdateStatus.set(status({ behind: 3 }))
 
     requestActiveUpdate()
-    await vi.waitFor(() => expect(updateulnclawSpy).toHaveBeenCalled())
+    await vi.waitFor(() => expect(updateUlnclawSpy).toHaveBeenCalled())
 
     expect(applyClientMock).not.toHaveBeenCalled()
     expect($updateOverlayTarget.get()).toBe('backend')
@@ -596,7 +596,7 @@ describe('requestActiveUpdate', () => {
 
     expect($updateOverlayOpen.get()).toBe(true)
     expect(applyClientMock).not.toHaveBeenCalled()
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
   })
 
   it('applies on a backend that reports an update it cannot count commits for', async () => {
@@ -604,12 +604,12 @@ describe('requestActiveUpdate', () => {
     $backendUpdateStatus.set(status({ behind: 0, updateAvailable: true }))
 
     requestActiveUpdate()
-    await vi.waitFor(() => expect(updateulnclawSpy).toHaveBeenCalled())
+    await vi.waitFor(() => expect(updateUlnclawSpy).toHaveBeenCalled())
   })
 
   it('shows the refusal message, not a fake command, when the backend has no command to run', async () => {
     setRemote(true)
-    updateulnclawSpy.mockResolvedValue({
+    updateUlnclawSpy.mockResolvedValue({
       ok: false,
       name: 'ulnclaw-update',
       error: 'dashboard_update_managed_externally',
@@ -628,7 +628,7 @@ describe('requestActiveUpdate', () => {
 
   it('falls back to `ulnclaw update` only when an older backend omits update_command', async () => {
     setRemote(true)
-    updateulnclawSpy.mockResolvedValue({ ok: false, name: 'ulnclaw-update', message: 'Run it yourself.' })
+    updateUlnclawSpy.mockResolvedValue({ ok: false, name: 'ulnclaw-update', message: 'Run it yourself.' })
 
     await applyBackendUpdate()
 
@@ -651,8 +651,8 @@ describe('explicit update targets', () => {
     dismissSpy.mockClear()
     applyClientMock.mockReset().mockResolvedValue({ ok: true, handedOff: true })
     checkClientMock.mockReset().mockResolvedValue(status({ behind: 4, updateAvailable: true }))
-    updateulnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
-    checkulnclawUpdateSpy.mockReset().mockResolvedValue({
+    updateUlnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
+    checkUlnclawUpdateSpy.mockReset().mockResolvedValue({
       install_method: 'git',
       current_version: '0.4.2',
       behind: 0,
@@ -691,14 +691,14 @@ describe('explicit update targets', () => {
 
     expect($updateOverlayTarget.get()).toBe('client')
     await vi.waitFor(() => expect(checkClientMock).toHaveBeenCalledTimes(1))
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
   })
 
   it('still defaults to the connected machine when no target is named', async () => {
     openUpdatesWindow()
 
     expect($updateOverlayTarget.get()).toBe('backend')
-    await vi.waitFor(() => expect(checkulnclawUpdateSpy).toHaveBeenCalled())
+    await vi.waitFor(() => expect(checkUlnclawUpdateSpy).toHaveBeenCalled())
     expect(checkClientMock).not.toHaveBeenCalled()
   })
 
@@ -707,7 +707,7 @@ describe('explicit update targets', () => {
 
     expect($updateOverlayTarget.get()).toBe('client')
     await vi.waitFor(() => expect(applyClientMock).toHaveBeenCalledTimes(1))
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
     expect($updateEverything.get().running).toBe(false)
   })
 
@@ -716,7 +716,7 @@ describe('explicit update targets', () => {
 
     startActiveUpdate()
 
-    await vi.waitFor(() => expect(updateulnclawSpy).toHaveBeenCalled(), { timeout: 5000 })
+    await vi.waitFor(() => expect(updateUlnclawSpy).toHaveBeenCalled(), { timeout: 5000 })
   })
 
   // A toast raised by the CLIENT check must open the client overlay: the user
@@ -752,8 +752,8 @@ describe('applyEverythingUpdate', () => {
     applyClientMock.mockReset().mockResolvedValue({ ok: true, handedOff: true })
     checkClientMock.mockReset().mockResolvedValue(status({ behind: 0, updateAvailable: false }))
     updateAllMock.mockReset().mockResolvedValue({ ok: true, results: [] })
-    updateulnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
-    checkulnclawUpdateSpy.mockReset().mockResolvedValue({
+    updateUlnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
+    checkUlnclawUpdateSpy.mockReset().mockResolvedValue({
       install_method: 'git',
       current_version: '0.4.2',
       behind: 0,
@@ -808,7 +808,7 @@ describe('applyEverythingUpdate', () => {
 
     await applyEverythingUpdate()
 
-    expect(updateulnclawSpy).toHaveBeenCalledTimes(1)
+    expect(updateUlnclawSpy).toHaveBeenCalledTimes(1)
     expect(applyClientMock).toHaveBeenCalledTimes(1)
   })
 
@@ -819,7 +819,7 @@ describe('applyEverythingUpdate', () => {
 
     await applyEverythingUpdate()
 
-    expect(updateulnclawSpy).toHaveBeenCalledTimes(1)
+    expect(updateUlnclawSpy).toHaveBeenCalledTimes(1)
     expect(applyClientMock).not.toHaveBeenCalled()
   })
 
@@ -843,7 +843,7 @@ describe('applyEverythingUpdate', () => {
 
     await applyEverythingUpdate()
 
-    expect(updateulnclawSpy).not.toHaveBeenCalled()
+    expect(updateUlnclawSpy).not.toHaveBeenCalled()
     expect(updateAllMock).toHaveBeenCalledTimes(1)
     expect(applyClientMock).toHaveBeenCalledTimes(1)
   })
@@ -851,7 +851,7 @@ describe('applyEverythingUpdate', () => {
   it('a failed backend leg does not strand the fan-out or the client', async () => {
     setRemote(true)
     $mockConnectionsRegistry.set(registryOf(['local', 'vps']))
-    updateulnclawSpy.mockRejectedValue(new Error('backend gone'))
+    updateUlnclawSpy.mockRejectedValue(new Error('backend gone'))
     checkClientMock.mockResolvedValue(status({ behind: 4, updateAvailable: true }))
 
     await applyEverythingUpdate()
@@ -947,8 +947,8 @@ describe('client nudge after a backend update', () => {
     dismissSpy.mockClear()
     applyClientMock.mockReset().mockResolvedValue({ ok: true, handedOff: true })
     checkClientMock.mockReset()
-    updateulnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
-    checkulnclawUpdateSpy.mockReset().mockResolvedValue({
+    updateUlnclawSpy.mockReset().mockResolvedValue({ ok: true, name: 'update' })
+    checkUlnclawUpdateSpy.mockReset().mockResolvedValue({
       install_method: 'git',
       current_version: '0.4.2',
       behind: 0,
@@ -1144,8 +1144,8 @@ describe('applyUpdates terminal state', () => {
 describe('applyBackendUpdate recovery', () => {
   beforeEach(() => {
     storage.clear()
-    checkulnclawUpdateSpy.mockReset()
-    updateulnclawSpy.mockReset()
+    checkUlnclawUpdateSpy.mockReset()
+    updateUlnclawSpy.mockReset()
     getActionStatusSpy.mockReset()
     $backendUpdateStatus.set(null)
     $backendUpdateApply.set({
@@ -1166,7 +1166,7 @@ describe('applyBackendUpdate recovery', () => {
 
   it('waits for the backend to return after the restart drops the connection, then clears the overlay', async () => {
     const actionId = 'd'.repeat(32)
-    updateulnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'update', pid: 1 })
     getActionStatusSpy.mockRejectedValueOnce(new Error('ECONNREFUSED')).mockResolvedValueOnce({
       exit_code: null,
       lines: [`=== ulnclaw-update completed ${actionId} ===`],
@@ -1186,7 +1186,7 @@ describe('applyBackendUpdate recovery', () => {
 
   it('surfaces backend update action log lines while the action is running', async () => {
     const actionId = 'e'.repeat(32)
-    updateulnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'update', pid: 1 })
     getActionStatusSpy
       .mockResolvedValueOnce({
         exit_code: null,
@@ -1219,7 +1219,7 @@ describe('applyBackendUpdate recovery', () => {
 
   it('keeps waiting past the old 45-second cutoff while the update action is running', async () => {
     const actionId = 'f'.repeat(32)
-    updateulnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
 
     for (let attempt = 0; attempt < 31; attempt += 1) {
       getActionStatusSpy.mockResolvedValueOnce({
@@ -1250,7 +1250,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('treats a successful no-op as complete without waiting for a restart', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 0,
       lines: ['stale output from another run', '=== ulnclaw-update started now ===', '✓ Already up to date!'],
@@ -1268,7 +1268,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('treats a successful dependency repair as complete without waiting for a restart', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 0,
       lines: ['=== ulnclaw-update started now ===', '✓ Dependencies repaired!', '✓ Update complete!'],
@@ -1284,7 +1284,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('trusts the current action exit code without parsing its output', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 0,
       lines: ['✓ Already up to date!'],
@@ -1295,12 +1295,12 @@ describe('applyBackendUpdate recovery', () => {
     const promise = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(1500)
     await expect(promise).resolves.toMatchObject({ ok: true })
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
   })
 
   it('waits for current-action completion proof after the backend restarts', async () => {
     const actionId = 'a'.repeat(32)
-    updateulnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy
       .mockRejectedValueOnce(new Error('ECONNREFUSED'))
       .mockResolvedValueOnce({
@@ -1321,12 +1321,12 @@ describe('applyBackendUpdate recovery', () => {
     const promise = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(5000)
     await expect(promise).resolves.toMatchObject({ ok: true })
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
   })
 
   it('accepts its terminal receipt when a verbose update pushes the start marker out of the log tail', async () => {
     const actionId = 'b'.repeat(32)
-    updateulnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: actionId, ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockRejectedValueOnce(new Error('ECONNREFUSED')).mockResolvedValueOnce({
       exit_code: null,
       lines: ['final build output', 'Update complete!', `=== ulnclaw-update completed ${actionId} ===`],
@@ -1351,7 +1351,7 @@ describe('applyBackendUpdate recovery', () => {
       targetSha: 'backend:0.18.2',
       updateAvailable: true
     })
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockRejectedValueOnce(new Error('ECONNREFUSED')).mockResolvedValue({
       exit_code: null,
       lines: ['verbose output', 'Update complete!'],
@@ -1359,7 +1359,7 @@ describe('applyBackendUpdate recovery', () => {
       pid: null,
       running: false
     })
-    checkulnclawUpdateSpy
+    checkUlnclawUpdateSpy
       .mockResolvedValueOnce({
         behind: null,
         can_apply: true,
@@ -1385,7 +1385,7 @@ describe('applyBackendUpdate recovery', () => {
     await vi.advanceTimersByTimeAsync(5000)
 
     await expect(promise).resolves.toMatchObject({ ok: true })
-    expect(checkulnclawUpdateSpy).toHaveBeenCalledTimes(2)
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalledTimes(2)
   })
 
   it('proves a fast pre-action-ID packaged update by its changed version', async () => {
@@ -1397,7 +1397,7 @@ describe('applyBackendUpdate recovery', () => {
       targetSha: 'backend:0.18.2',
       updateAvailable: true
     })
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: null,
       lines: ['verbose output without a retained start marker'],
@@ -1405,7 +1405,7 @@ describe('applyBackendUpdate recovery', () => {
       pid: null,
       running: false
     })
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockResolvedValue({
       behind: -1,
       can_apply: true,
       commits: [],
@@ -1420,11 +1420,11 @@ describe('applyBackendUpdate recovery', () => {
     await vi.advanceTimersByTimeAsync(1500)
 
     await expect(promise).resolves.toMatchObject({ ok: true })
-    expect(checkulnclawUpdateSpy).toHaveBeenCalledWith(true)
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalledWith(true)
   })
 
   it('resumes action polling after a transient status failure', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy
       .mockRejectedValueOnce(new Error('ECONNRESET'))
       .mockResolvedValueOnce({
@@ -1449,7 +1449,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('restores the fixed action deadline after reconnecting', async () => {
-    updateulnclawSpy.mockResolvedValue({ action_id: 'a'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: 'a'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
 
     const running = {
       exit_code: null,
@@ -1473,7 +1473,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('shares one in-flight update between concurrent apply requests', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 0,
       lines: ['=== ulnclaw-update started now ===', '✓ Already up to date!'],
@@ -1488,11 +1488,11 @@ describe('applyBackendUpdate recovery', () => {
     expect(second).toBe(first)
     await vi.advanceTimersByTimeAsync(1500)
     await Promise.all([first, second])
-    expect(updateulnclawSpy).toHaveBeenCalledTimes(1)
+    expect(updateUlnclawSpy).toHaveBeenCalledTimes(1)
   })
 
   it('fails closed when the update action never reaches a terminal state', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: null,
       lines: ['=== ulnclaw-update started now ===', 'still running'],
@@ -1508,7 +1508,7 @@ describe('applyBackendUpdate recovery', () => {
   })
 
   it('fails immediately when the update action exits nonzero', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 1,
       lines: ['=== ulnclaw-update started now ===', 'update failed'],
@@ -1520,14 +1520,14 @@ describe('applyBackendUpdate recovery', () => {
     const promise = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(1500)
     await expect(promise).resolves.toMatchObject({ ok: false, error: 'apply-failed' })
-    expect(checkulnclawUpdateSpy).not.toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).not.toHaveBeenCalled()
     expect($backendUpdateApply.get().stage).toBe('error')
   })
 
   it('surfaces an error when the backend never comes back after the restart', async () => {
-    updateulnclawSpy.mockResolvedValue({ ok: true, name: 'update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ ok: true, name: 'update', pid: 1 })
     getActionStatusSpy.mockRejectedValue(new Error('ECONNREFUSED'))
-    checkulnclawUpdateSpy.mockRejectedValue(new Error('ECONNREFUSED'))
+    checkUlnclawUpdateSpy.mockRejectedValue(new Error('ECONNREFUSED'))
 
     const promise = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(250000)
@@ -1538,7 +1538,7 @@ describe('applyBackendUpdate recovery', () => {
   }, 10000)
 
   it('reports a committed update with owed follow-ups as success plus an owed-step warning', async () => {
-    updateulnclawSpy.mockResolvedValue({ action_id: 'e'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: 'e'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue({
       exit_code: 0,
       lines: ['Update complete!'],
@@ -1582,7 +1582,7 @@ describe('applyBackendUpdate recovery', () => {
       }
     })
 
-    updateulnclawSpy.mockResolvedValue({ action_id: 'c'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: 'c'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue(status('c'.repeat(32)))
     const own = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(1500)
@@ -1619,7 +1619,7 @@ describe('applyBackendUpdate recovery', () => {
       }
     })
 
-    updateulnclawSpy.mockResolvedValue({ action_id: 'b'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
+    updateUlnclawSpy.mockResolvedValue({ action_id: 'b'.repeat(32), ok: true, name: 'ulnclaw-update', pid: 1 })
     getActionStatusSpy.mockResolvedValue(receipt('a'.repeat(32)))
     const foreign = applyBackendUpdate()
     await vi.advanceTimersByTimeAsync(6 * 60 * 1000 + 1500)
@@ -1717,8 +1717,8 @@ describe('startUpdatePoller', () => {
     // Both profiles resolve to mode: 'remote' — only baseUrl differs. A
     // mode-only comparison would treat this as "no change" and never
     // re-check, leaving profile A's stale status on screen for profile B.
-    checkulnclawUpdateSpy.mockReset()
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockReset()
+    checkUlnclawUpdateSpy.mockResolvedValue({
       install_method: 'git',
       current_version: '0.16.0',
       behind: 1,
@@ -1741,7 +1741,7 @@ describe('startUpdatePoller', () => {
 
     startUpdatePoller()
     await vi.advanceTimersByTimeAsync(0)
-    checkulnclawUpdateSpy.mockClear()
+    checkUlnclawUpdateSpy.mockClear()
 
     setConnection({
       baseUrl: 'http://profile-b:9119',
@@ -1755,7 +1755,7 @@ describe('startUpdatePoller', () => {
     })
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(checkulnclawUpdateSpy).toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalled()
   })
 
   it('re-checks backend updates when switching between two profiles on the same remote backend', async () => {
@@ -1763,8 +1763,8 @@ describe('startUpdatePoller', () => {
     // update check is profile-scoped (per-profile overrides can pin a
     // different channel/branch), so a baseUrl-only key would treat this as
     // "no change" and keep the first profile's status on screen.
-    checkulnclawUpdateSpy.mockReset()
-    checkulnclawUpdateSpy.mockResolvedValue({
+    checkUlnclawUpdateSpy.mockReset()
+    checkUlnclawUpdateSpy.mockResolvedValue({
       install_method: 'git',
       current_version: '0.16.0',
       behind: 1,
@@ -1789,12 +1789,12 @@ describe('startUpdatePoller', () => {
     setConnection(pooled('alpha'))
     startUpdatePoller()
     await vi.advanceTimersByTimeAsync(0)
-    checkulnclawUpdateSpy.mockClear()
+    checkUlnclawUpdateSpy.mockClear()
 
     setConnection(pooled('beta'))
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(checkulnclawUpdateSpy).toHaveBeenCalled()
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalled()
   })
 
   it('discards a stale in-flight response and re-checks after switching to B before A resolves', async () => {
@@ -1802,7 +1802,7 @@ describe('startUpdatePoller', () => {
     // trigger is locked out by $backendUpdateChecking. Once A's (now stale)
     // response lands it must not overwrite the display with A's result, and
     // B's own check must still run once the lock clears.
-    checkulnclawUpdateSpy.mockReset()
+    checkUlnclawUpdateSpy.mockReset()
 
     let resolveA: (value: unknown) => void = () => {}
 
@@ -1810,8 +1810,8 @@ describe('startUpdatePoller', () => {
       resolveA = resolve
     })
 
-    checkulnclawUpdateSpy.mockImplementationOnce(() => aPending)
-    checkulnclawUpdateSpy.mockResolvedValueOnce({
+    checkUlnclawUpdateSpy.mockImplementationOnce(() => aPending)
+    checkUlnclawUpdateSpy.mockResolvedValueOnce({
       install_method: 'git',
       current_version: '0.17.0',
       behind: 4,
@@ -1833,7 +1833,7 @@ describe('startUpdatePoller', () => {
     })
 
     startUpdatePoller()
-    // A's checkulnclawUpdate() call is now in flight (aPending unresolved).
+    // A's checkUlnclawUpdate() call is now in flight (aPending unresolved).
     // Switch profiles before it settles.
 
     setConnection({
@@ -1861,7 +1861,7 @@ describe('startUpdatePoller', () => {
     // Flush the automatic follow-up check queued for B once A's lock cleared.
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(checkulnclawUpdateSpy).toHaveBeenCalledTimes(2)
+    expect(checkUlnclawUpdateSpy).toHaveBeenCalledTimes(2)
     // B's result (behind: 4), not A's stale one (behind: 1).
     expect($backendUpdateStatus.get()?.behind).toBe(4)
   })

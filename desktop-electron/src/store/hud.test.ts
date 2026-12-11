@@ -8,7 +8,7 @@ import type { SessionInfo } from '@/types/ulnclaw'
 import { $hudActive, $hudSession, openHud } from './hud'
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 const open = vi.fn().mockResolvedValue({ ok: true })
 
@@ -32,8 +32,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (initialulnclawDesktop) {
-    desktopWindow.ulnclawDesktop = initialulnclawDesktop
+  if (initialUlnclawDesktop) {
+    desktopWindow.ulnclawDesktop = initialUlnclawDesktop
   } else {
     delete desktopWindow.ulnclawDesktop
   }

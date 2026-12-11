@@ -43,6 +43,92 @@ pub async fn dashboard_ws(
 
 type Sink = Arc<Mutex<futures::stream::SplitSink<WebSocket, Message>>>;
 
+// ---------------------------------------------------------------------------
+// User-device transport (hermes v1.0 user_device parity)
+// ---------------------------------------------------------------------------
+
+/// One WS connection's device-request channel: a `device.*` server request
+/// sent to this connection alone, its answer routed back by request id
+/// (`device.respond`), the engine-side twin of hermes's `ask_transport`.
+pub struct WsDeviceTransport {
+    sink: Option<Sink>,
+    live: std::sync::atomic::AtomicBool,
+    device: std::sync::Mutex<Option<Value>>,
+    pending: std::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<Result<Value, (i64, String)>>>>,
+    next_id: std::sync::atomic::AtomicI64,
+}
+
+impl WsDeviceTransport {
+    pub fn new(sink: Sink) -> Arc<Self> {
+        Arc::new(Self {
+            sink: Some(sink),
+            live: std::sync::atomic::AtomicBool::new(true),
+            device: std::sync::Mutex::new(None),
+            pending: std::sync::Mutex::new(HashMap::new()),
+            next_id: std::sync::atomic::AtomicI64::new(1),
+        })
+    }
+
+    fn allocate_id(&self) -> String {
+        self.next_id.fetch_add(1, std::sync::atomic::Ordering::SeqCst).to_string()
+    }
+
+    /// A transport with no socket behind it (tests): requests fail fast, the
+    /// declared device still round-trips through the registry.
+    #[cfg(test)]
+    pub fn detached() -> Arc<Self> {
+        Arc::new(Self {
+            sink: None,
+            live: std::sync::atomic::AtomicBool::new(true),
+            device: std::sync::Mutex::new(None),
+            pending: std::sync::Mutex::new(HashMap::new()),
+            next_id: std::sync::atomic::AtomicI64::new(1),
+        })
+    }
+
+    /// Route a `device.respond` frame to the pending request it answers.
+    pub fn resolve(&self, id: &str, answer: Result<Value, (i64, String)>) -> bool {
+        let sender = self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        match sender {
+            Some(tx) => tx.send(answer).is_ok(),
+            None => false,
+        }
+    }
+}
+
+impl crate::user_device::DeviceTransport for WsDeviceTransport {
+    fn is_live(&self) -> bool {
+        self.live.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn declared_device(&self) -> Option<Value> {
+        self.device.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn request(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: std::time::Duration,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Result<Value, (i64, String)>, ()>> + Send + '_>> {
+        let id = self.allocate_id();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), tx);
+        let frame = json!({"id": id, "method": method, "params": params});
+        let sink = self.sink.clone();
+        Box::pin(async move {
+            let Some(sink) = sink else { return Err(()) };
+            if !send_frame(&sink, frame).await {
+                return Err(());
+            }
+            match tokio::time::timeout(timeout, rx).await {
+                Ok(Ok(answer)) => Ok(answer),
+                _ => Err(()),
+            }
+        })
+    }
+}
+
 async fn send_frame(sink: &Sink, frame: Value) -> bool {
     sink.lock()
         .await
@@ -54,6 +140,18 @@ async fn send_frame(sink: &Sink, frame: Value) -> bool {
 async fn serve_socket(socket: WebSocket, state: Arc<GatewayState>) {
     let (sink, mut stream) = socket.split();
     let sink: Sink = Arc::new(Mutex::new(sink));
+    let device_transport = WsDeviceTransport::new(sink.clone());
+    {
+        // A Desktop app reaching this gateway may declare the computer it runs
+        // on (`client.capabilities {device}`) right in its hello frame; record
+        // it so device.* requests can target this connection (hermes parity).
+        let query_device = std::env::var("ULNCLAW_DEVICE_DECLARATION").ok();
+        if let Some(raw) = query_device.filter(|v| !v.trim().is_empty()) {
+            if let Ok(device) = serde_json::from_str::<Value>(&raw) {
+                device_transport.device.lock().unwrap_or_else(|e| e.into_inner()).replace(device);
+            }
+        }
+    }
     let hello = json!({
         "type": "hello",
         "server": "ulnclaw",
@@ -132,6 +230,32 @@ async fn serve_socket(socket: WebSocket, state: Arc<GatewayState>) {
                         let Ok(frame) = serde_json::from_str::<Value>(&text) else {
                             continue;
                         };
+                        // A server request this client answers: `device.respond`
+                        // carries the request id it settles (code/message on refusal).
+                        if frame.get("method").and_then(Value::as_str) == Some("device.respond") {
+                            let id = frame["params"]["id"].as_str().unwrap_or_default().to_string();
+                            if frame["params"].get("error").is_some() {
+                                let code = frame["params"]["error"]["code"].as_i64().unwrap_or(0);
+                                let message = frame["params"]["error"]["message"].as_str().unwrap_or("refused").to_string();
+                                device_transport.resolve(&id, Err((code, message)));
+                            } else {
+                                let result = frame["params"]["result"].clone();
+                                device_transport.resolve(&id, Ok(result));
+                            }
+                            continue;
+                        }
+                        // `client.capabilities {device}`: the app declares the
+                        // computer it runs on (hermes `declare` parity).
+                        if let Some(device) = frame
+                            .get("params")
+                            .and_then(|p| p.get("client"))
+                            .and_then(|c| c.get("capabilities"))
+                            .and_then(|c| c.get("device"))
+                            .cloned()
+                            .filter(|d| d.is_object())
+                        {
+                            device_transport.device.lock().unwrap_or_else(|e| e.into_inner()).replace(device);
+                        }
                         let Some(id) = frame.get("id").cloned() else {
                             continue;
                         };
@@ -143,8 +267,9 @@ async fn serve_socket(socket: WebSocket, state: Arc<GatewayState>) {
                         let params = frame.get("params").cloned().unwrap_or(Value::Null);
                         let sink2 = sink.clone();
                         let state2 = state.clone();
+                        let transport2 = device_transport.clone();
                         tokio::spawn(async move {
-                            let reply = match dispatch(state2, &method, params).await {
+                            let reply = match dispatch(state2, &method, params, transport2).await {
                                 Ok(result) => json!({"id": id, "result": result}),
                                 Err(message) => json!({"id": id, "error": {"message": message}}),
                             };
@@ -179,12 +304,42 @@ fn publish(session_id: &str, event: &str, payload: Value) {
 // Method dispatch
 // ---------------------------------------------------------------------------
 
-async fn dispatch(state: Arc<GatewayState>, method: &str, params: Value) -> Result<Value, String> {
+
+/// A device-declaring connection that attached to or submitted in a session
+/// becomes that session's sticky device (hermes `note_connection` parity).
+fn note_device_on_session(transport: &Arc<WsDeviceTransport>, result: &Result<Value, String>) {
+    let Ok(value) = result else { return };
+    let session_id = value
+        .get("session_id")
+        .or_else(|| value.get("id"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if session_id.is_empty() || crate::user_device::DeviceTransport::declared_device(transport.as_ref()).is_none() {
+        return;
+    }
+    let profile = std::env::var("ULNCLAW_PROFILE").unwrap_or_else(|_| "default".to_string());
+    crate::user_device::note_connection(&profile, session_id, transport.clone() as Arc<dyn crate::user_device::DeviceTransport>);
+}
+
+async fn dispatch(
+    state: Arc<GatewayState>,
+    method: &str,
+    params: Value,
+    device_transport: Arc<WsDeviceTransport>,
+) -> Result<Value, String> {
     match method {
         "prompt.submit" => prompt_submit(state, params).await,
-        "session.create" => session_create(state, params),
+        "session.create" => {
+            let result = session_create(state, params);
+            note_device_on_session(&device_transport, &result);
+            result
+        }
         "session.interrupt" => session_interrupt(params),
-        "session.resume" => session_resume(state, params),
+        "session.resume" => {
+            let result = session_resume(state, params);
+            note_device_on_session(&device_transport, &result);
+            result
+        }
         "session.close" => session_close(state, params),
         "session.title" => session_title(state, params),
         "config.get" => config_get(),
@@ -2471,6 +2626,12 @@ fn setup_runtime_check(state: &Arc<GatewayState>) -> Value {
 
 #[cfg(test)]
 mod tests {
+    /// Test shim: dispatch with a detached (no-device) transport — most tests
+    /// exercise methods that never touch the user-device route table.
+    async fn t_dispatch(state: Arc<GatewayState>, method: &str, params: Value) -> Result<Value, String> {
+        dispatch(state, method, params, WsDeviceTransport::detached()).await
+    }
+
     use super::*;
     use crate::agent::Agent;
     use crate::gateway::ApprovalRouter;
@@ -2505,20 +2666,20 @@ mod tests {
     #[tokio::test]
     async fn wake_methods_report_unavailable_gracefully() {
         let state = test_state();
-        let status = dispatch(state.clone(), "wake.status", json!({}))
+        let status = t_dispatch(state.clone(), "wake.status", json!({}))
             .await
             .unwrap();
         assert_eq!(status["listening"], false);
         assert_eq!(status["available"], false);
         assert!(status["hint"].as_str().unwrap().contains("not built"));
 
-        let start = dispatch(state.clone(), "wake.start", json!({"persist": true}))
+        let start = t_dispatch(state.clone(), "wake.start", json!({"persist": true}))
             .await
             .unwrap();
         assert_eq!(start["started"], false);
         assert!(start["hint"].as_str().is_some());
 
-        let stop = dispatch(state, "wake.stop", json!({})).await.unwrap();
+        let stop = t_dispatch(state, "wake.stop", json!({})).await.unwrap();
         assert_eq!(stop["stopped"], false);
         assert_eq!(stop["reason"], "not_owner");
     }
@@ -2526,7 +2687,7 @@ mod tests {
     #[tokio::test]
     async fn pet_generate_status_shape() {
         let state = test_state();
-        let status = dispatch(state, "pet.generate.status", json!({}))
+        let status = t_dispatch(state, "pet.generate.status", json!({}))
             .await
             .unwrap();
         assert!(status.get("available").is_some());
@@ -2536,37 +2697,37 @@ mod tests {
     #[tokio::test]
     async fn pet_methods_validate_params() {
         let state = test_state();
-        assert!(dispatch(state.clone(), "pet.generate", json!({}))
+        assert!(t_dispatch(state.clone(), "pet.generate", json!({}))
             .await
             .is_err());
-        assert!(dispatch(state.clone(), "pet.hatch", json!({"name": "x"}))
+        assert!(t_dispatch(state.clone(), "pet.hatch", json!({"name": "x"}))
             .await
             .is_err());
-        assert!(dispatch(state.clone(), "pet.hatch", json!({"token": "t"}))
+        assert!(t_dispatch(state.clone(), "pet.hatch", json!({"token": "t"}))
             .await
             .is_err());
-        assert!(dispatch(
+        assert!(t_dispatch(
             state.clone(),
             "pet.hatch",
             json!({"token": "nope", "index": 0, "name": "x"})
         )
         .await
         .is_err());
-        assert!(dispatch(state.clone(), "pet.rename", json!({"slug": "s"}))
+        assert!(t_dispatch(state.clone(), "pet.rename", json!({"slug": "s"}))
             .await
             .is_err());
         assert!(
-            dispatch(state.clone(), "pet.select", json!({"slug": "ghost"}))
+            t_dispatch(state.clone(), "pet.select", json!({"slug": "ghost"}))
                 .await
                 .is_err()
         );
 
-        let removed = dispatch(state.clone(), "pet.remove", json!({"slug": "ghost"}))
+        let removed = t_dispatch(state.clone(), "pet.remove", json!({"slug": "ghost"}))
             .await
             .unwrap();
         assert_eq!(removed["ok"], false);
 
-        let cancel = dispatch(state, "pet.cancel", json!({"token": "unknown"}))
+        let cancel = t_dispatch(state, "pet.cancel", json!({"token": "unknown"}))
             .await
             .unwrap();
         assert_eq!(cancel["ok"], true);
@@ -2576,11 +2737,11 @@ mod tests {
     async fn prompt_respond_follows_hermes_expired_semantics() {
         let state = test_state();
         // No request id at all -> hard error the renderer surfaces.
-        let err = dispatch(state.clone(), "sudo.respond", json!({})).await;
+        let err = t_dispatch(state.clone(), "sudo.respond", json!({})).await;
         assert!(err.unwrap_err().contains("no pending password request"));
 
         // Late answer for a known-but-unpending id -> expired, not an error.
-        let expired = dispatch(
+        let expired = t_dispatch(
             state.clone(),
             "sudo.respond",
             json!({"request_id": "r1", "password": "x"}),
@@ -2591,7 +2752,7 @@ mod tests {
 
         // A registered prompt is answered over the WS method.
         let rx = request_prompt("r2");
-        let ok = dispatch(
+        let ok = t_dispatch(
             state.clone(),
             "secret.respond",
             json!({"request_id": "r2", "value": "sekret"}),
@@ -2602,7 +2763,7 @@ mod tests {
         assert_eq!(rx.await.unwrap(), "sekret");
 
         // Answering twice reports expired (entry consumed).
-        let again = dispatch(
+        let again = t_dispatch(
             state,
             "secret.respond",
             json!({"request_id": "r2", "value": "x"}),
@@ -2635,7 +2796,7 @@ mod tests {
                 },
             )
             .expect("append");
-        let result = dispatch(
+        let result = t_dispatch(
             state.clone(),
             "message.react",
             json!({"session_id": "s-react", "emoji": "👍", "author": "user"}),
@@ -2649,7 +2810,7 @@ mod tests {
         assert_eq!(reactions[0]["emoji"], "👍");
 
         // Toggling the same emoji retracts it.
-        let result = dispatch(
+        let result = t_dispatch(
             state,
             "message.react",
             json!({"session_id": "s-react", "row_id": row, "emoji": "👍", "author": "user"}),
@@ -2668,7 +2829,7 @@ mod tests {
             .expect("session");
 
         // No goal yet -> status line says so.
-        let status = dispatch(
+        let status = t_dispatch(
             state.clone(),
             "slash.exec",
             json!({"session_id": "s-goal", "command": "goal status"}),
@@ -2684,7 +2845,7 @@ mod tests {
         let mut manager = crate::goals::GoalManager::new("s-goal", Some(state.store.clone()), 5);
         manager.set("ship the desktop", None, None);
 
-        let paused = dispatch(
+        let paused = t_dispatch(
             state.clone(),
             "slash.exec",
             json!({"session_id": "s-goal", "command": "/goal pause"}),
@@ -2693,7 +2854,7 @@ mod tests {
         .unwrap();
         assert_eq!(paused["output"], "⏸ Goal paused: ship the desktop");
 
-        let resumed = dispatch(
+        let resumed = t_dispatch(
             state.clone(),
             "slash.exec",
             json!({"session_id": "s-goal", "command": "goal resume"}),
@@ -2702,7 +2863,7 @@ mod tests {
         .unwrap();
         assert_eq!(resumed["output"], "▶ Goal resumed: ship the desktop");
 
-        let status = dispatch(
+        let status = t_dispatch(
             state.clone(),
             "slash.exec",
             json!({"session_id": "s-goal", "command": "goal"}),
@@ -2714,7 +2875,7 @@ mod tests {
             .unwrap()
             .contains("ship the desktop"));
 
-        let cleared = dispatch(
+        let cleared = t_dispatch(
             state.clone(),
             "slash.exec",
             json!({"session_id": "s-goal", "command": "goal clear"}),
@@ -2723,7 +2884,7 @@ mod tests {
         .unwrap();
         assert_eq!(cleared["output"], "✓ Goal cleared.");
 
-        assert!(dispatch(
+        assert!(t_dispatch(
             state,
             "slash.exec",
             json!({"session_id": "s-goal", "command": "goal bogus"}),
@@ -2735,12 +2896,12 @@ mod tests {
     #[tokio::test]
     async fn reload_mcp_requires_confirm() {
         let state = test_state();
-        let skipped = dispatch(state.clone(), "reload.mcp", json!({}))
+        let skipped = t_dispatch(state.clone(), "reload.mcp", json!({}))
             .await
             .unwrap();
         assert!(skipped["warning"].as_str().is_some());
 
-        let done = dispatch(state, "reload.mcp", json!({"confirm": true}))
+        let done = t_dispatch(state, "reload.mcp", json!({"confirm": true}))
             .await
             .unwrap();
         assert_eq!(done["ok"], true);
@@ -2753,7 +2914,7 @@ mod tests {
     #[tokio::test]
     async fn reload_env_reports_applied_count() {
         let state = test_state();
-        let result = dispatch(state, "reload.env", json!({})).await.unwrap();
+        let result = t_dispatch(state, "reload.env", json!({})).await.unwrap();
         assert_eq!(result["ok"], true);
         assert!(result["applied"].is_u64());
     }
@@ -2764,7 +2925,7 @@ mod tests {
 
         // Desktop composer create: model override + sticky picks persist and
         // reflect back in info (use-session-actions contract).
-        let created = dispatch(
+        let created = t_dispatch(
             state.clone(),
             "session.create",
             json!({
@@ -2804,7 +2965,7 @@ mod tests {
         // Bare create stays rowless (hermes lazy-row contract: no empty
         // sessions for launches that never type) and falls back to the
         // gateway's global model/provider.
-        let bare = dispatch(
+        let bare = t_dispatch(
             state.clone(),
             "session.create",
             json!({"source": "desktop"}),
@@ -2817,7 +2978,7 @@ mod tests {
         assert_eq!(bare["info"]["provider"], "test");
 
         // session.close on a rowless draft is a clean no-op (drift abort path).
-        let closed = dispatch(
+        let closed = t_dispatch(
             state.clone(),
             "session.close",
             json!({"session_id": bare_id}),
@@ -2857,19 +3018,19 @@ mod tests {
     #[tokio::test]
     async fn billing_methods_fail_open_without_portal() {
         let state = test_state();
-        let billing = dispatch(state.clone(), "billing.state", json!({}))
+        let billing = t_dispatch(state.clone(), "billing.state", json!({}))
             .await
             .unwrap();
         assert_eq!(billing["ok"], true);
         assert_eq!(billing["logged_in"], false);
 
-        let subscription = dispatch(state.clone(), "subscription.state", json!({}))
+        let subscription = t_dispatch(state.clone(), "subscription.state", json!({}))
             .await
             .unwrap();
         assert_eq!(subscription["ok"], true);
         assert_eq!(subscription["logged_in"], false);
 
-        let usage = dispatch(state.clone(), "usage.bars", json!({}))
+        let usage = t_dispatch(state.clone(), "usage.bars", json!({}))
             .await
             .unwrap();
         assert_eq!(usage["ok"], true);
@@ -2885,7 +3046,7 @@ mod tests {
             "subscription.resume",
             "subscription.upgrade",
         ] {
-            let result = dispatch(state.clone(), method, json!({})).await.unwrap();
+            let result = t_dispatch(state.clone(), method, json!({})).await.unwrap();
             assert_eq!(result["ok"], false, "{method} should be unavailable");
             assert_eq!(
                 result["error"], "unavailable",
@@ -2915,7 +3076,7 @@ mod tests {
         );
         state.store.update_usage("sess-usage", 11, 7, 0).unwrap();
 
-        let usage = dispatch(
+        let usage = t_dispatch(
             state.clone(),
             "session.usage",
             json!({"session_id": "sess-usage"}),
@@ -2927,7 +3088,7 @@ mod tests {
         assert_eq!(usage["total"], 18);
         assert_eq!(usage["calls"], 1);
 
-        let breakdown = dispatch(
+        let breakdown = t_dispatch(
             state.clone(),
             "session.context_breakdown",
             json!({"session_id": "sess-usage"}),
@@ -2939,7 +3100,7 @@ mod tests {
         assert!(breakdown["context_used"].as_u64().unwrap() > 0);
         assert_eq!(breakdown["model"], "test-model");
 
-        let missing = dispatch(state, "session.usage", json!({})).await;
+        let missing = t_dispatch(state, "session.usage", json!({})).await;
         assert!(missing.unwrap_err().contains("session_id is required"));
     }
 
@@ -2954,7 +3115,7 @@ mod tests {
             .store
             .set_session_title("sess-status", "Status Probe")
             .unwrap();
-        let result = dispatch(
+        let result = t_dispatch(
             state,
             "session.status",
             json!({"session_id": "sess-status"}),
@@ -2974,7 +3135,7 @@ mod tests {
             .store
             .ensure_session("parent-1", "desktop", None, None)
             .unwrap();
-        let created = dispatch(
+        let created = t_dispatch(
             state.clone(),
             "session.create",
             json!({
@@ -3028,7 +3189,7 @@ mod tests {
             "three",
         );
 
-        let branched = dispatch(
+        let branched = t_dispatch(
             state.clone(),
             "session.branch",
             json!({"session_id": "branch-parent", "count": 2}),
@@ -3054,7 +3215,7 @@ mod tests {
             .store
             .ensure_session("branch-empty", "desktop", None, None)
             .unwrap();
-        let err = dispatch(
+        let err = t_dispatch(
             state,
             "session.branch",
             json!({"session_id": "branch-empty"}),
@@ -3084,7 +3245,7 @@ mod tests {
             "hi",
         );
 
-        let result = dispatch(
+        let result = t_dispatch(
             state,
             "session.compress",
             json!({"session_id": "sess-compress"}),
@@ -3100,7 +3261,7 @@ mod tests {
     async fn session_redirect_queues_when_busy_and_rejects_when_idle() {
         let state = test_state();
         // Idle session: honest 4010-style refusal.
-        let err = dispatch(
+        let err = t_dispatch(
             state.clone(),
             "session.redirect",
             json!({"session_id": "sess-redir", "text": "correction"}),
@@ -3117,7 +3278,7 @@ mod tests {
                 abort: task.abort_handle(),
             },
         );
-        let result = dispatch(
+        let result = t_dispatch(
             state.clone(),
             "session.redirect",
             json!({"session_id": "sess-redir", "text": "correction"}),
@@ -3130,7 +3291,7 @@ mod tests {
         task.abort();
 
         // Missing text is a parameter error.
-        let err = dispatch(state, "session.redirect", json!({"session_id": "s"}))
+        let err = t_dispatch(state, "session.redirect", json!({"session_id": "s"}))
             .await
             .unwrap_err();
         assert!(err.contains("text is required"));
@@ -3139,7 +3300,7 @@ mod tests {
     #[tokio::test]
     async fn session_activate_and_active_list_shapes() {
         let state = test_state();
-        let activated = dispatch(
+        let activated = t_dispatch(
             state.clone(),
             "session.activate",
             json!({"session_id": "sess-act", "omit_messages": true}),
@@ -3152,7 +3313,7 @@ mod tests {
         assert_eq!(activated["info"]["model"], "test-model");
         assert_eq!(activated["info"]["desktop_contract"], 5);
 
-        let list = dispatch(state.clone(), "session.active_list", json!({}))
+        let list = t_dispatch(state.clone(), "session.active_list", json!({}))
             .await
             .unwrap();
         assert_eq!(list["sessions"], json!([]));
@@ -3163,7 +3324,7 @@ mod tests {
             .ensure_session("sess-act2", "desktop", None, None)
             .unwrap();
         seed_message(&state, "sess-act2", crate::provider::Role::User, "ping");
-        let resumed = dispatch(
+        let resumed = t_dispatch(
             state,
             "session.activate",
             json!({"session_id": "sess-act2"}),
@@ -3190,7 +3351,7 @@ mod tests {
             .unwrap();
         seed_message(&state, "sess-save", crate::provider::Role::User, "save me");
 
-        let result = dispatch(state, "session.save", json!({"session_id": "sess-save"}))
+        let result = t_dispatch(state, "session.save", json!({"session_id": "sess-save"}))
             .await
             .unwrap();
         let file = result["file"].as_str().expect("file path");
@@ -3211,23 +3372,23 @@ mod tests {
         std::env::set_var("ULNCLAW_HOME", temp.path());
 
         let state = test_state();
-        let info = dispatch(state.clone(), "pet.info", json!({}))
+        let info = t_dispatch(state.clone(), "pet.info", json!({}))
             .await
             .unwrap();
         assert_eq!(info["enabled"], false);
 
-        let meta = dispatch(state.clone(), "pet.info.meta", json!({}))
+        let meta = t_dispatch(state.clone(), "pet.info.meta", json!({}))
             .await
             .unwrap();
         assert_eq!(meta["enabled"], false);
 
-        let gallery = dispatch(state.clone(), "pet.gallery", json!({"localOnly": true}))
+        let gallery = t_dispatch(state.clone(), "pet.gallery", json!({"localOnly": true}))
             .await
             .unwrap();
         assert_eq!(gallery["enabled"], false);
         assert_eq!(gallery["pets"], json!([]));
 
-        let missing = dispatch(state, "pet.thumb", json!({"slug": "ghost"}))
+        let missing = t_dispatch(state, "pet.thumb", json!({"slug": "ghost"}))
             .await
             .unwrap();
         assert_eq!(missing["ok"], false);
@@ -3238,15 +3399,15 @@ mod tests {
     async fn browser_manage_status_and_disconnect() {
         let state = test_state();
         crate::browser::clear_cdp_override();
-        let status = dispatch(state.clone(), "browser.manage", json!({"action": "status"}))
+        let status = t_dispatch(state.clone(), "browser.manage", json!({"action": "status"}))
             .await
             .unwrap();
         assert_eq!(status["connected"], false);
 
-        let unknown = dispatch(state.clone(), "browser.manage", json!({"action": "bogus"})).await;
+        let unknown = t_dispatch(state.clone(), "browser.manage", json!({"action": "bogus"})).await;
         assert!(unknown.unwrap_err().contains("unknown action"));
 
-        let disconnect = dispatch(state, "browser.manage", json!({"action": "disconnect"}))
+        let disconnect = t_dispatch(state, "browser.manage", json!({"action": "disconnect"}))
             .await
             .unwrap();
         assert_eq!(disconnect["connected"], false);
@@ -3255,7 +3416,7 @@ mod tests {
     #[tokio::test]
     async fn command_dispatch_routes_goal_and_reports_fallback() {
         let state = test_state();
-        let goal = dispatch(
+        let goal = t_dispatch(
             state.clone(),
             "command.dispatch",
             json!({"session_id": "sess-cmd", "name": "goal", "arg": ""}),
@@ -3265,7 +3426,7 @@ mod tests {
         assert_eq!(goal["type"], "exec");
         assert!(goal["output"].as_str().unwrap().contains("No active goal"));
 
-        let err = dispatch(
+        let err = t_dispatch(
             state,
             "command.dispatch",
             json!({"session_id": "sess-cmd", "name": "frobnicate", "arg": ""}),
@@ -3278,7 +3439,7 @@ mod tests {
     #[tokio::test]
     async fn handoff_methods_report_unsupported() {
         let state = test_state();
-        let err = dispatch(
+        let err = t_dispatch(
             state.clone(),
             "handoff.request",
             json!({"session_id": "s", "platform": "telegram"}),
@@ -3287,10 +3448,10 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("handoff is not supported"));
 
-        let missing = dispatch(state.clone(), "handoff.request", json!({"session_id": "s"})).await;
+        let missing = t_dispatch(state.clone(), "handoff.request", json!({"session_id": "s"})).await;
         assert!(missing.unwrap_err().contains("platform required"));
 
-        let poll = dispatch(state, "handoff.state", json!({"session_id": "s"}))
+        let poll = t_dispatch(state, "handoff.state", json!({"session_id": "s"}))
             .await
             .unwrap();
         assert_eq!(poll["state"], "");
@@ -3300,7 +3461,7 @@ mod tests {
     #[tokio::test]
     async fn preview_restart_requires_url() {
         let state = test_state();
-        let err = dispatch(state, "preview.restart", json!({}))
+        let err = t_dispatch(state, "preview.restart", json!({}))
             .await
             .unwrap_err();
         assert!(err.contains("url required"));
@@ -3309,12 +3470,12 @@ mod tests {
     #[tokio::test]
     async fn setup_methods_report_provider_state() {
         let state = test_state();
-        let status = dispatch(state.clone(), "setup.status", json!({}))
+        let status = t_dispatch(state.clone(), "setup.status", json!({}))
             .await
             .unwrap();
         assert!(status.get("provider_configured").is_some());
 
-        let check = dispatch(state, "setup.runtime_check", json!({}))
+        let check = t_dispatch(state, "setup.runtime_check", json!({}))
             .await
             .unwrap();
         assert!(check.get("ok").is_some());

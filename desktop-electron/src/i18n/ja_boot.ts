@@ -11,7 +11,7 @@ export const jaBoot = {
       loadingSessions: '最近のセッションを読み込み中',
       retryingRemoteBackend: 'リモート ulnclaw バックエンドに再接続中…',
       startingDesktopConnection: 'デスクトップ接続を開始中',
-      startingulnclawDesktop: 'ulnclaw Desktop を起動中…'
+      startingUlnclawDesktop: 'ulnclaw Desktop を起動中…'
     },
     // Webapp の起動時テキスト：ブラウザータブはデスクトップアプリを名乗らない（lib/boot-copy）。
     webapp: {

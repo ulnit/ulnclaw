@@ -55,7 +55,7 @@ function render(
         refreshActiveTranscript: noop,
         refreshCronJobs: noop,
         refreshCurrentModel,
-        refreshulnclawConfig: noop,
+        refreshUlnclawConfig: noop,
         refreshMessagingSessions: noop,
         refreshSessions,
         requestGateway: gatewayRequest,

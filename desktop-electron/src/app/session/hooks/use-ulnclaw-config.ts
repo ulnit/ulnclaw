@@ -31,7 +31,7 @@ import {
   applyVoiceStopPhraseFromConfig
 } from '@/store/voice-prefs'
 import { setChatFontFamilyFromConfig } from '@/themes/chat-font'
-import { getulnclawConfig, getulnclawConfigDefaults } from '@/ulnclaw'
+import { getUlnclawConfig, getUlnclawConfigDefaults } from '@/ulnclaw'
 
 const DEFAULT_VOICE_SECONDS = 120
 
@@ -65,7 +65,7 @@ export function useUlnclawConfig({ activeSessionIdRef }: ulnclawConfigOptions) {
   const [sttEnabled, setSttEnabled] = useState(true)
   const profileRefreshEpochRef = useRef(0)
 
-  const refreshulnclawConfig = useCallback(
+  const refreshUlnclawConfig = useCallback(
     async (force = false, shouldPublish: () => boolean = () => true) => {
       if (force) {
         profileRefreshEpochRef.current += 1
@@ -77,7 +77,7 @@ export function useUlnclawConfig({ activeSessionIdRef }: ulnclawConfigOptions) {
       const profile = $activeGatewayProfile.get()
 
       try {
-        const [config, defaults] = await Promise.all([getulnclawConfig(), getulnclawConfigDefaults().catch(() => ({}))])
+        const [config, defaults] = await Promise.all([getUlnclawConfig(), getUlnclawConfigDefaults().catch(() => ({}))])
 
         const canPublish = () => profileRefreshEpochRef.current === profileRefreshEpoch && shouldPublish()
 
@@ -181,5 +181,5 @@ export function useUlnclawConfig({ activeSessionIdRef }: ulnclawConfigOptions) {
     [activeSessionIdRef]
   )
 
-  return { refreshulnclawConfig, sttEnabled, voiceMaxRecordingSeconds }
+  return { refreshUlnclawConfig, sttEnabled, voiceMaxRecordingSeconds }
 }

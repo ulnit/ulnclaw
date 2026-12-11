@@ -24,12 +24,12 @@ const setSkillLocked = vi.fn()
 const setSkillEnabled = vi.fn()
 const getLearningNode = vi.fn()
 const editLearningNode = vi.fn()
-const getulnclawConfigRecord = vi.fn()
+const getUlnclawConfigRecord = vi.fn()
 
 vi.mock('@/ulnclaw', async importOriginal => ({
   ...(await importOriginal<typeof ulnclawApi>()),
   editLearningNode: (id: string, content: string, profile?: unknown) => editLearningNode(id, content, profile),
-  getulnclawConfigRecord: (profile?: unknown) => getulnclawConfigRecord(profile),
+  getUlnclawConfigRecord: (profile?: unknown) => getUlnclawConfigRecord(profile),
   getLearningNode: (id: string, profile?: unknown) => getLearningNode(id, profile),
   getOfficialSkills: (profile?: unknown) => getOfficialSkills(profile),
   getProfiles: () => getProfiles(),
@@ -158,7 +158,7 @@ beforeEach(() => {
   getToolsets.mockResolvedValue([])
   getProfiles.mockResolvedValue({ profiles: [{ is_default: true, name: 'default' }] })
   getOfficialSkills.mockResolvedValue({ skills: [] })
-  getulnclawConfigRecord.mockResolvedValue({})
+  getUlnclawConfigRecord.mockResolvedValue({})
   getSkillContent.mockImplementation(async (name: string) => ({
     content: name === 'path-simulation' ? LONG_SKILL_MD : `---\nname: ${name}\n---\n\n# ${name}\n`,
     name,

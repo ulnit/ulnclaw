@@ -11,8 +11,8 @@ import {
   disconnectOAuthProvider,
   getCustomEndpoints,
   getEnvVars,
-  getulnclawConfig,
-  getulnclawConfigSchema,
+  getUlnclawConfig,
+  getUlnclawConfigSchema,
   saveCustomEndpoint,
   validateCustomEndpoint
 } from './config'
@@ -48,8 +48,8 @@ const operations: Array<{
   request: ulnclawApiRequest
   run: (scope?: ProfileScope) => Promise<unknown>
 }> = [
-  { name: 'config', request: { path: '/api/config' }, run: getulnclawConfig },
-  { name: 'schema', request: { path: '/api/config/schema' }, run: getulnclawConfigSchema },
+  { name: 'config', request: { path: '/api/config' }, run: getUlnclawConfig },
+  { name: 'schema', request: { path: '/api/config/schema' }, run: getUlnclawConfigSchema },
   { name: 'credentials', request: { path: '/api/env' }, run: getEnvVars },
   { name: 'endpoints', request: { path: '/api/providers/custom-endpoints' }, run: getCustomEndpoints },
   {

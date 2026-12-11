@@ -43,10 +43,10 @@ const runToolsetPostSetup = vi.fn()
 const getActionStatus = vi.fn()
 const startOAuthLogin = vi.fn()
 const pollOAuthSession = vi.fn()
-const getulnclawConfigRecord = vi.fn()
-const getulnclawConfigSchema = vi.fn()
-const saveulnclawConfig = vi.fn()
-const saveulnclawConfigRecord = vi.fn()
+const getUlnclawConfigRecord = vi.fn()
+const getUlnclawConfigSchema = vi.fn()
+const saveUlnclawConfig = vi.fn()
+const saveUlnclawConfigRecord = vi.fn()
 const getElevenLabsVoices = vi.fn()
 
 vi.mock('@/ulnclaw', () => ({
@@ -67,10 +67,10 @@ vi.mock('@/ulnclaw', () => ({
   getActionStatus: (name: string, lines?: number) => getActionStatus(name, lines),
   startOAuthLogin: (providerId: string) => startOAuthLogin(providerId),
   pollOAuthSession: (providerId: string, sessionId: string) => pollOAuthSession(providerId, sessionId),
-  getulnclawConfigRecord: () => getulnclawConfigRecord(),
-  getulnclawConfigSchema: () => getulnclawConfigSchema(),
-  saveulnclawConfig: (config: unknown) => saveulnclawConfig(config),
-  saveulnclawConfigRecord: (config: unknown, profile?: unknown) => saveulnclawConfigRecord(config, profile),
+  getUlnclawConfigRecord: () => getUlnclawConfigRecord(),
+  getUlnclawConfigSchema: () => getUlnclawConfigSchema(),
+  saveUlnclawConfig: (config: unknown) => saveUlnclawConfig(config),
+  saveUlnclawConfigRecord: (config: unknown, profile?: unknown) => saveUlnclawConfigRecord(config, profile),
   getElevenLabsVoices: () => getElevenLabsVoices(),
   // use-config-record keys its query cache by scope via profileScopeKey; a
   // scoped panel reaches it, so the full-replacement mock must provide it.
@@ -154,7 +154,7 @@ beforeEach(() => {
   selectToolsetProvider.mockResolvedValue({ ok: true, name: 'tts', provider: 'ElevenLabs' })
   setEnvVar.mockResolvedValue({ ok: true })
   deleteEnvVar.mockResolvedValue({ ok: true })
-  getulnclawConfigRecord.mockResolvedValue({
+  getUlnclawConfigRecord.mockResolvedValue({
     tts: {
       provider: 'edge',
       edge: { voice: 'en-US-AriaNeural' },
@@ -162,9 +162,9 @@ beforeEach(() => {
       elevenlabs: { voice_id: 'pNInz6obpgDQGcFmaJgB', model_id: 'eleven_multilingual_v2' }
     }
   })
-  getulnclawConfigSchema.mockResolvedValue({ fields: {}, category_order: [] })
-  saveulnclawConfig.mockResolvedValue({ ok: true })
-  saveulnclawConfigRecord.mockResolvedValue({ ok: true })
+  getUlnclawConfigSchema.mockResolvedValue({ fields: {}, category_order: [] })
+  saveUlnclawConfig.mockResolvedValue({ ok: true })
+  saveUlnclawConfigRecord.mockResolvedValue({ ok: true })
   getElevenLabsVoices.mockResolvedValue({ available: false, voices: [] })
 })
 
@@ -208,9 +208,9 @@ describe('ToolsetConfigPanel', () => {
     // closed Select.
     const voiceInput = screen.getByDisplayValue('alloy')
     fireEvent.change(voiceInput, { target: { value: 'marin' } })
-    await waitFor(() => expect(saveulnclawConfigRecord).toHaveBeenCalled(), { timeout: 3000 })
+    await waitFor(() => expect(saveUlnclawConfigRecord).toHaveBeenCalled(), { timeout: 3000 })
 
-    const saved = saveulnclawConfigRecord.mock.calls.at(-1)?.[0] as Record<
+    const saved = saveUlnclawConfigRecord.mock.calls.at(-1)?.[0] as Record<
       string,
       Record<string, Record<string, string>>
     >
@@ -218,7 +218,7 @@ describe('ToolsetConfigPanel', () => {
     expect(saved.tts.openai.voice).toBe('marin')
     // Unscoped panel (no Capabilities override) → profile rides as undefined,
     // preserving the active-profile default. A scoped panel forwards its scope.
-    expect(saveulnclawConfigRecord.mock.calls.at(-1)?.[1]).toBeUndefined()
+    expect(saveUlnclawConfigRecord.mock.calls.at(-1)?.[1]).toBeUndefined()
   })
 
   it('autosaves the inline voice fields into the profile the panel is scoped to', async () => {
@@ -246,9 +246,9 @@ describe('ToolsetConfigPanel', () => {
     render(<ToolsetConfigPanel onConfiguredChange={vi.fn()} profile={scope} toolset="tts" />)
 
     fireEvent.change(await screen.findByDisplayValue('alloy'), { target: { value: 'marin' } })
-    await waitFor(() => expect(saveulnclawConfigRecord).toHaveBeenCalled(), { timeout: 3000 })
+    await waitFor(() => expect(saveUlnclawConfigRecord).toHaveBeenCalled(), { timeout: 3000 })
 
-    const [saved, forwarded] = saveulnclawConfigRecord.mock.calls.at(-1) as [
+    const [saved, forwarded] = saveUlnclawConfigRecord.mock.calls.at(-1) as [
       Record<string, Record<string, Record<string, string>>>,
       unknown
     ]

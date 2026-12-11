@@ -14,7 +14,7 @@ interface SshRouteConfig {
   keyPath?: string
   mode: 'ssh'
   port?: number
-  remoteulnclawPath?: string
+  remoteUlnclawPath?: string
   remoteProfile?: string
   user?: string
 }
@@ -66,7 +66,7 @@ function routeIdentity(route: StoredRoute): null | string {
       keyPath: ssh.keyPath || '',
       kind: 'ssh',
       port: ssh.port || 22,
-      remoteulnclawPath: ssh.remoteulnclawPath || '',
+      remoteUlnclawPath: ssh.remoteUlnclawPath || '',
       remoteProfile: ssh.remoteProfile || '',
       user: (ssh.user || '').trim().toLowerCase()
     })

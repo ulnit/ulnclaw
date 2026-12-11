@@ -761,7 +761,7 @@ describe('GatewaySettings', () => {
       sshUser: '',
       sshPort: 22,
       sshKeyPath: '',
-      sshRemoteulnclawPath: '',
+      sshRemoteUlnclawPath: '',
       sshRemoteProfile: ''
     })
     const cause = 'The Windows remote probe failed. (probe: Path was not found: C:\\h\\bin\\python.exe)'
@@ -793,7 +793,7 @@ describe('GatewaySettings', () => {
       sshUser: '',
       sshPort: 22,
       sshKeyPath: '',
-      sshRemoteulnclawPath: '',
+      sshRemoteUlnclawPath: '',
       sshRemoteProfile: ''
     })
     const testConnectionConfig = vi.fn().mockResolvedValue({ reachable: false, sshError: 'interactive-auth' })
@@ -825,7 +825,7 @@ describe('GatewaySettings', () => {
       sshUser: '',
       sshPort: 22,
       sshKeyPath: '',
-      sshRemoteulnclawPath: '',
+      sshRemoteUlnclawPath: '',
       sshRemoteProfile: ''
     })
     const sshConfigHosts = vi.fn().mockResolvedValue({ hosts: ['github.com'] })

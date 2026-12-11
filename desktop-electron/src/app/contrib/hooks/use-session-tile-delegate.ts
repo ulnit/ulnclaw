@@ -5,6 +5,13 @@ import {
   graftRefreshedTailOntoBackfill,
   olderPageReader
 } from '@/app/chat/transcript-backfill'
+import {
+  fetchStoredTranscriptAcrossBackends,
+  getLatestSessionMessages,
+  getSession,
+  type ProfileScope,
+  PROMPT_SUBMIT_REQUEST_TIMEOUT_MS
+} from '@/ulnclaw'
 import { translateNow } from '@/i18n/runtime'
 import {
   type ChatMessage,
@@ -37,13 +44,6 @@ import {
   setSessionTileDelegate
 } from '@/store/session-states'
 import type { SessionMessagesResponse, SessionResumeResult, SessionRuntimeInfo } from '@/types/ulnclaw'
-import {
-  fetchStoredTranscriptAcrossBackends,
-  getLatestSessionMessages,
-  getSession,
-  type ProfileScope,
-  PROMPT_SUBMIT_REQUEST_TIMEOUT_MS
-} from '@/ulnclaw'
 
 import { refreshCronRunWriteGate } from '../../cron/open-cron-run'
 import { modelPickKey } from '../../session/hooks/model-pick-ledger'
@@ -380,11 +380,13 @@ export function useSessionTileDelegate({
           return false
         }
 
+        // The tile's own machine: its stored id may also exist elsewhere.
         return await branchLoadedSession({
           busy: state.busy,
           cwd: state.cwd,
           messageId,
           messages: state.messages,
+          owner: sessionTileOwnerRoute(storedSessionId),
           runtimeId,
           storedSessionId
         })
@@ -680,7 +682,6 @@ export function useSessionTileDelegate({
             const previousMessages = state.messages.length > 0 ? state.messages : baselineMessages
             const busyChangedWhileResuming = busyChangedDuringResume(state, baselineState)
             const running = resolveResumedBusy(resumed.running ?? info?.running, busyChangedWhileResuming)
-
             const messages = resolveResumedTileMessages({
               authoritativeSnapshot,
               baselineMessages,
@@ -692,7 +693,6 @@ export function useSessionTileDelegate({
               running,
               stateStreamId: state.streamId
             })
-
             const resumedTurnStartedAt =
               typeof resumed.turn_started_at === 'number' && resumed.turn_started_at > 0
                 ? resumed.turn_started_at * 1000

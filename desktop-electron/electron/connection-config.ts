@@ -524,10 +524,10 @@ function normalizeSshConfig(entry) {
     out.keyPath = keyPath
   }
 
-  const remoteulnclawPath = String(entry.remoteulnclawPath || '').trim()
+  const remoteUlnclawPath = String(entry.remoteUlnclawPath || '').trim()
 
-  if (remoteulnclawPath) {
-    out.remoteulnclawPath = remoteulnclawPath
+  if (remoteUlnclawPath) {
+    out.remoteUlnclawPath = remoteUlnclawPath
   }
 
   // A Desktop profile can be a local routing label rather than the profile

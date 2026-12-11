@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { notifyError } from '@/store/notifications'
 import type { ulnclawConfigRecord } from '@/types/ulnclaw'
-import { saveulnclawConfig } from '@/ulnclaw'
+import { saveUlnclawConfig } from '@/ulnclaw'
 
-import { setulnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
+import { setUlnclawConfigCache, useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { useProfileSwitchLatch } from '../hooks/use-profile-switch-latch'
 
@@ -82,7 +82,7 @@ export function TerminalFontSetting() {
     }
 
     // The last successfully saved value IS what the shared config cache
-    // holds — successful saves write it back via setulnclawConfigCache, so
+    // holds — successful saves write it back via setUlnclawConfigCache, so
     // rollback re-derives from there instead of mirroring into a ref.
     const rollback = fontFamilyFromConfig(loadedConfig)
 
@@ -91,7 +91,7 @@ export function TerminalFontSetting() {
 
       // Sparse patch: PUT /api/config deep-merges, and echoing the cached
       // snapshot would overwrite keys other surfaces changed since it loaded.
-      void saveulnclawConfig(setNested({}, 'terminal.font_family', value), writeScope)
+      void saveUlnclawConfig(setNested({}, 'terminal.font_family', value), writeScope)
         .then(result => {
           if (!result.ok) {
             throw new Error(t.settings.config.autosaveFailed)
@@ -101,7 +101,7 @@ export function TerminalFontSetting() {
             return
           }
 
-          setulnclawConfigCache(next)
+          setUlnclawConfigCache(next)
         })
         .catch(error => {
           if (saveVersionRef.current !== version) {

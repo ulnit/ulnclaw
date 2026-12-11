@@ -68,7 +68,6 @@ function rowHeightFor(compact?: boolean): number {
 function computeUsableAgentPx(input: AgentChatBudgetInput): number {
   const rowPx = rowHeightFor(input.compact)
   const screenPx = input.extraChromePx ?? (input.botScreenRows ?? 0) * BOT_SCREEN_ROW_PX
-
   const perAgentChromePx =
     input.machineCount * MACHINE_HEADER_PX +
     input.openAgents.length * AGENT_CARD_CHROME_PX +
@@ -152,7 +151,6 @@ export function computeAgentChatLimits(input: AgentChatBudgetInput): Record<stri
 
   return limits
 }
-
 /** The chats an agent card shows: its `limit` most recent, plus any further down that must stay in
  *  reach (selected or working chat unconditionally; extra unread rows bounded by `maxSoftKeep` so
  *  unread cron/background bursts never blow past the cap). Order is kept.
@@ -191,7 +189,6 @@ export function capAgentChats<T>(
     return false
   })
 }
-
 /** The number an agent's card states for its chats. */
 export interface AgentChatCount {
   value: number

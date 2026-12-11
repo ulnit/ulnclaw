@@ -796,7 +796,7 @@ export function slashWithAttachmentsRefusal(
   return typedAction(text) === 'steer' ? copy.steerAttachmentsIgnoredBody : copy.slashCommandIgnoredBody
 }
 
-function isKnownulnclawSlashCommand(command: string): boolean {
+function isKnownUlnclawSlashCommand(command: string): boolean {
   const normalized = normalizeCommand(command)
 
   if (SPEC_BY_NAME.has(normalized) || ALIAS_TO_CANONICAL.has(normalized)) {
@@ -824,7 +824,7 @@ export function isDesktopSlashExtensionCommand(command: string): boolean {
     return false
   }
 
-  return !isKnownulnclawSlashCommand(normalized)
+  return !isKnownUlnclawSlashCommand(normalized)
 }
 
 /**

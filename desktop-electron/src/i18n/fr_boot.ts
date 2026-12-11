@@ -11,7 +11,7 @@ export const frBoot = {
       loadingSessions: 'Chargement des sessions récentes',
       retryingRemoteBackend: 'Reconnexion au backend ulnclaw distant…',
       startingDesktopConnection: 'Démarrage de la connexion desktop',
-      startingulnclawDesktop: 'Démarrage de ulnclaw Desktop…'
+      startingUlnclawDesktop: 'Démarrage de ulnclaw Desktop…'
     },
     // Les textes de démarrage de la Webapp : un onglet de navigateur ne nomme pas l’app de bureau (lib/boot-copy).
     webapp: {

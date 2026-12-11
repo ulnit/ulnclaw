@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { $apiRequestScope } from '@/api/client'
 import { StableNavigateProvider } from '@/app/stable-navigate'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
+import type { SessionInfo } from '@/ulnclaw'
 import { en } from '@/i18n/en'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -17,7 +18,6 @@ import { $activeSessionId, $selectedStoredSessionId, $sessions, $unreadFinishedS
 import { $stalledSessionIds, clearAllSessionStates, publishSessionState } from '@/store/session-states'
 import { $subagentsBySession, type SubagentProgress } from '@/store/subagents'
 import { makeSessionInfo } from '@/test/session-info'
-import type { SessionInfo } from '@/ulnclaw'
 
 import { SimplifiedSessionList } from '../simplified-session-list'
 
@@ -171,7 +171,6 @@ describe('computeAgentChatLimits', () => {
       openAgents: [{ key: 'a', count: 30, active: true }],
       pinnedRows: 0
     })
-
     expect(limits.a).toBeGreaterThan(20)
   })
 
@@ -205,7 +204,6 @@ describe('computeAgentChatLimits', () => {
       ],
       pinnedRows: 0
     })
-
     expect(withBotScreens).toEqual({ default: AGENT_CHAT_CAP, ops: AGENT_CHAT_CAP, scout: AGENT_CHAT_CAP })
 
     const roomyNoScreens = computeAgentChatLimits({
@@ -220,7 +218,6 @@ describe('computeAgentChatLimits', () => {
       ],
       pinnedRows: 0
     })
-
     // Water-fills spare rows round-robin across busy + other without overflowing the 900px budget
     expect(roomyNoScreens.busy).toBeGreaterThanOrEqual(roomyNoScreens.other)
     expect(roomyNoScreens.busy + roomyNoScreens.other).toBeLessThanOrEqual(16)
@@ -236,7 +233,6 @@ describe('computeAgentChatLimits', () => {
       ],
       pinnedRows: 2
     })
-
     expect(tight).toEqual({ a: AGENT_CHAT_CAP, b: AGENT_CHAT_CAP })
   })
 
@@ -249,7 +245,6 @@ describe('computeAgentChatLimits', () => {
       openAgents: [{ key: 'a', count: AGENT_CHAT_CAP + 1 }],
       pinnedRows: 2
     })
-
     expect(limits.a).toBe(AGENT_CHAT_CAP + 1)
   })
 })
@@ -312,7 +307,6 @@ describe("an agent card's chats", () => {
 
   it('lifts only recent unread chats above newer read ones', () => {
     const hour = 60 * 60 * 1000
-
     // Newest first, one chat every `step`, the oldest one unread.
     const spaced = (step: number) =>
       chats.map((row, index) => ({

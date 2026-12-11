@@ -52,13 +52,13 @@ describe('quickEntrySubmitAck', () => {
 })
 
 describe('useQuickEntryBridge', () => {
-  const originalulnclawDesktop = window.ulnclawDesktop
+  const originalUlnclawDesktop = window.ulnclawDesktop
   let root: Root | null = null
 
   afterEach(() => {
     root?.unmount()
     root = null
-    window.ulnclawDesktop = originalulnclawDesktop
+    window.ulnclawDesktop = originalUlnclawDesktop
     vi.clearAllMocks()
   })
 

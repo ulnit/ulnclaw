@@ -101,10 +101,10 @@ function fakeDesktop() {
 }
 
 function Harness({
-  refreshulnclawConfig = async () => undefined,
+  refreshUlnclawConfig = async () => undefined,
   refreshSessions = async () => undefined
 }: {
-  refreshulnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
+  refreshUlnclawConfig?: (force?: boolean, shouldPublish?: () => boolean) => Promise<void>
   refreshSessions?: (shouldPublish?: () => boolean) => Promise<void>
 } = {}) {
   useGatewayBoot({
@@ -113,7 +113,7 @@ function Harness({
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshulnclawConfig,
+    refreshUlnclawConfig,
     refreshSessions
   })
 
@@ -655,12 +655,12 @@ describe('useGatewayBoot tab-wake recovery', () => {
     $connectionsRegistry.set(null)
   })
 
-  it('runs post-reconnect refreshulnclawConfig and refreshSessions in parallel with independent error isolation', async () => {
+  it('runs post-reconnect refreshUlnclawConfig and refreshSessions in parallel with independent error isolation', async () => {
     const heldConfigRefresh = deferred<void>()
     let configCalls = 0
     let sessionCalls = 0
 
-    const refreshulnclawConfig = vi.fn(async () => {
+    const refreshUlnclawConfig = vi.fn(async () => {
       configCalls += 1
 
       if (configCalls === 2) {
@@ -676,7 +676,7 @@ describe('useGatewayBoot tab-wake recovery', () => {
       }
     })
 
-    render(<Harness refreshSessions={refreshSessions} refreshulnclawConfig={refreshulnclawConfig} />)
+    render(<Harness refreshSessions={refreshSessions} refreshUlnclawConfig={refreshUlnclawConfig} />)
     await flushAsync()
     expect(configCalls).toBe(1)
     expect(sessionCalls).toBe(1)
@@ -929,7 +929,7 @@ describe('useGatewayBoot tab-wake recovery', () => {
     let configCalls = 0
     let sessionCalls = 0
 
-    const refreshulnclawConfig = vi.fn(async () => {
+    const refreshUlnclawConfig = vi.fn(async () => {
       configCalls += 1
     })
 
@@ -938,7 +938,7 @@ describe('useGatewayBoot tab-wake recovery', () => {
     })
 
     ;(window as { ulnclawDesktop?: unknown }).ulnclawDesktop = desktop
-    render(<Harness refreshSessions={refreshSessions} refreshulnclawConfig={refreshulnclawConfig} />)
+    render(<Harness refreshSessions={refreshSessions} refreshUlnclawConfig={refreshUlnclawConfig} />)
     await flushAsync()
     expect(configCalls).toBe(1)
     expect(sessionCalls).toBe(1)

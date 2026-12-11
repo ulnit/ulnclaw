@@ -75,7 +75,7 @@ vi.mock('@/store/windows', async importOriginal => {
 // profile-ready gate, ownership validation, and legacy-key discard.
 
 const desktopWindow = window as unknown as { ulnclawDesktop?: Window['ulnclawDesktop'] }
-const initialulnclawDesktop = desktopWindow.ulnclawDesktop
+const initialUlnclawDesktop = desktopWindow.ulnclawDesktop
 
 const session = (over: Partial<SessionInfo> = {}): SessionInfo => makeSessionInfo({ id: 'live', ...over })
 
@@ -118,8 +118,8 @@ describe('useDesktopIntegrations', () => {
   })
 
   afterEach(() => {
-    if (initialulnclawDesktop) {
-      desktopWindow.ulnclawDesktop = initialulnclawDesktop
+    if (initialUlnclawDesktop) {
+      desktopWindow.ulnclawDesktop = initialUlnclawDesktop
     }
 
     vi.restoreAllMocks()

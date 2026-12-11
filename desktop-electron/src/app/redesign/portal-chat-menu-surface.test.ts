@@ -45,7 +45,6 @@ function tokenBlock(css: string, selector: string): Map<string, string> {
     .filter(rule => rule.selector === selector)
     .map(rule => rule.body)
     .join(';')
-
   const tokens = new Map<string, string>()
 
   for (const match of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
@@ -60,12 +59,10 @@ const COLOR_CSS = readFileSync(resolve(__dirname, 'tokens/color.css'), 'utf8')
 const RAW_CSS = readFileSync(resolve(__dirname, 'tokens/raw.css'), 'utf8')
 const SHAPE_CSS = readFileSync(resolve(__dirname, 'tokens/shape.css'), 'utf8')
 const PORTAL_SHELL_CSS = readFileSync(resolve(__dirname, 'portal-shell.css'), 'utf8')
-
 const CHAT_IDENTITY_CSS = readFileSync(
   resolve(__dirname, '../../components/chat-identity-chip.css'),
   'utf8'
 )
-
 const MESSAGE_REACTIONS_TSX = readFileSync(
   resolve(__dirname, '../../components/assistant-ui/thread/message-reactions.tsx'),
   'utf8'
@@ -271,11 +268,9 @@ describe('HADESK-592 menu rows and sticky headers inherit the raised floating su
 
   it('lifts the tab-overflow rows on the floating hover token, never the chrome hover token', () => {
     const portalShellRules = rules(PORTAL_SHELL_CSS)
-
     const highlightedRow = portalShellRules.find(rule =>
       rule.selector.endsWith(".portal-tab-overflow-row[data-highlighted='true']")
     )
-
     const closeAll = portalShellRules.find(rule =>
       rule.selector.endsWith('.portal-tab-overflow-close-all:hover')
     )

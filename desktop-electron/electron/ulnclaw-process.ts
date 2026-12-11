@@ -56,7 +56,7 @@ function tokensNameGatewaySubcommand(tokens: string[]): boolean {
  *       … gateway run`, the real unmanaged-gateway launch) carrying the `gateway` subcommand.
  *  Shape 2 was missing, so `findRunningGatewayProfiles` could not see a module-launched
  *  gateway at first launch / profile repair. Exported for unit tests. */
-export function commandLineIsulnclawRuntime(raw: string): boolean {
+export function commandLineIsUlnclawRuntime(raw: string): boolean {
   const tokens = commandLineTokens(raw)
 
   if (tokens.some(token => ULNCLAW_RUNTIME_BASENAME.test(tokenBasename(token)))) {
@@ -75,7 +75,7 @@ export function commandLineIsulnclawRuntime(raw: string): boolean {
 // True when the given pid belongs to a running ulnclaw process, identified by a whole
 // argv token (not a substring), avoiding false positives from stale gateway.pid files
 // whose PID was recycled by the OS to an unrelated process.
-export function isulnclawProcess(pid: number): boolean {
+export function isUlnclawProcess(pid: number): boolean {
   try {
     process.kill(pid, 0) // signal 0 = existence check, no signal sent
   } catch {
@@ -86,7 +86,7 @@ export function isulnclawProcess(pid: number): boolean {
   try {
     const cmdline = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')
 
-    return commandLineIsulnclawRuntime(cmdline)
+    return commandLineIsUlnclawRuntime(cmdline)
   } catch {
     // /proc not available (macOS) — fall back to ps. Use -o args= to inspect
     // the full command line, not just the process name.  -o comm= would return
@@ -94,7 +94,7 @@ export function isulnclawProcess(pid: number): boolean {
     try {
       const out = execSync(`ps -p ${pid} -o args=`, { encoding: 'utf8', timeout: 2000 })
 
-      return commandLineIsulnclawRuntime(out)
+      return commandLineIsUlnclawRuntime(out)
     } catch {
       return false
     }

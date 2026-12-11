@@ -1107,7 +1107,7 @@ interface BackgroundSyncParams {
   refreshActiveTranscript: () => Promise<unknown> | unknown
   refreshCronJobs: () => Promise<unknown> | unknown
   refreshCurrentModel: (force?: boolean) => Promise<unknown> | unknown
-  refreshulnclawConfig: () => Promise<unknown> | unknown
+  refreshUlnclawConfig: () => Promise<unknown> | unknown
   refreshMessagingSessions: () => Promise<unknown> | unknown
   refreshSessions: () => Promise<unknown> | unknown
   requestGateway: GatewayRequester
@@ -1180,7 +1180,7 @@ export function useBackgroundSync({
   refreshActiveTranscript,
   refreshCronJobs,
   refreshCurrentModel,
-  refreshulnclawConfig,
+  refreshUlnclawConfig,
   refreshMessagingSessions,
   refreshSessions,
   requestGateway,
@@ -1663,9 +1663,9 @@ export function useBackgroundSync({
   useEffect(() => {
     if (gatewayState === 'open' && !activeSessionId && freshDraftReady) {
       void refreshCurrentModel()
-      void refreshulnclawConfig()
+      void refreshUlnclawConfig()
     }
-  }, [activeSessionId, freshDraftReady, gatewayState, refreshCurrentModel, refreshulnclawConfig])
+  }, [activeSessionId, freshDraftReady, gatewayState, refreshCurrentModel, refreshUlnclawConfig])
 
   // A refused mid-turn pick hands new chats back to the default (deferred-pick.ts) while a draft may already
   // be open: repaint that draft's pill with the default it now launches with.

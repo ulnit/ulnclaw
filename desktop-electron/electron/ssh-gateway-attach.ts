@@ -27,8 +27,8 @@ import {
   assertRemoteInstallUpdateClear,
   expandRemotePath,
   locateulnclaw,
-  probeRemoteulnclawHome,
-  probeulnclawVersion
+  probeRemoteUlnclawHome,
+  probeUlnclawVersion
 } from './remote-lifecycle'
 import { withRemoteTimeout } from './ssh-connection'
 import { createSshLineChannel, type RemoteLineStream, type SshLineChannel } from './ssh-line-channel'
@@ -90,7 +90,7 @@ export interface SshGatewayExec {
 }
 
 /** The remote `ulnclaw` argv prefix, already shell-safe (`expandRemotePath` output). */
-export type RemoteulnclawCommand = string
+export type RemoteUlnclawCommand = string
 
 function lastJsonLine(stdout: string): any {
   const lines = String(stdout || '')
@@ -181,7 +181,7 @@ export function classifyProbeOutput(stdout: string): ProbeOutcome {
   }
 }
 
-export function probeCommand(ulnclaw: RemoteulnclawCommand, timeoutMs = PROBE_TIMEOUT_MS): string {
+export function probeCommand(ulnclaw: RemoteUlnclawCommand, timeoutMs = PROBE_TIMEOUT_MS): string {
   // The remote watchdog outlives the budget slightly, so a hung CLI never orphans there; the
   // subshell keeps its `exit` from skipping the exit-status line.
   const remoteSecs = Math.ceil((timeoutMs + PROBE_REMOTE_MARGIN_MS) / 1000)
@@ -197,7 +197,7 @@ export function probeCommand(ulnclaw: RemoteulnclawCommand, timeoutMs = PROBE_TI
  */
 export async function probeSshGateway(
   ssh: SshGatewayExec,
-  ulnclaw: RemoteulnclawCommand,
+  ulnclaw: RemoteUlnclawCommand,
   {
     timeoutMs = PROBE_TIMEOUT_MS,
     attempts = PROBE_ATTEMPTS,
@@ -249,7 +249,7 @@ export async function probeSshGateway(
   )
 }
 
-export function attachCommand(ulnclaw: RemoteulnclawCommand, profile: string, start: boolean, timeoutMs = ATTACH_TIMEOUT_MS): string {
+export function attachCommand(ulnclaw: RemoteUlnclawCommand, profile: string, start: boolean, timeoutMs = ATTACH_TIMEOUT_MS): string {
   const waitSeconds = Math.max(1, Math.floor((timeoutMs - ATTACH_REMOTE_MARGIN_MS) / 1000))
 
   // stdout carries the verdict even when attach exits non-zero; the marker keeps that code
@@ -260,7 +260,7 @@ export function attachCommand(ulnclaw: RemoteulnclawCommand, profile: string, st
   )
 }
 
-export function ticketsServeCommand(ulnclaw: RemoteulnclawCommand, profile: string): string {
+export function ticketsServeCommand(ulnclaw: RemoteUlnclawCommand, profile: string): string {
   return `${ulnclaw}${profileArgs(profile)} gateway tickets --serve --json`
 }
 
@@ -324,7 +324,7 @@ function attachable(payload: any): boolean {
  */
 export async function attachSshGateway(
   ssh: SshGatewayExec,
-  ulnclaw: RemoteulnclawCommand,
+  ulnclaw: RemoteUlnclawCommand,
   { profile = '', start = true, timeoutMs = ATTACH_TIMEOUT_MS }: { profile?: string; start?: boolean; timeoutMs?: number } = {}
 ): Promise<{ endpoint: GatewayEndpoint; payload: any }> {
   const command = attachCommand(ulnclaw, profile, start, timeoutMs)
@@ -370,7 +370,7 @@ export interface SshGatewayTickets {
  */
 export function createSshGatewayTickets(
   ssh: SshGatewayExec,
-  ulnclaw: RemoteulnclawCommand,
+  ulnclaw: RemoteUlnclawCommand,
   endpoint: GatewayEndpoint,
   { profile = '', requestTimeoutMs, helloTimeoutMs }: { profile?: string; requestTimeoutMs?: number; helloTimeoutMs?: number } = {}
 ): SshGatewayTickets & { channel: SshLineChannel } {
@@ -448,7 +448,7 @@ export interface SshGatewayConnection {
 
 export interface ConnectSshGatewayDeps {
   ssh: SshGatewayExec
-  ulnclaw: RemoteulnclawCommand
+  ulnclaw: RemoteUlnclawCommand
   profile?: string
   probe?: GatewayTicketsProbe | null
   openForward: (remotePort: number, remoteHost: string) => Promise<number>
@@ -546,14 +546,14 @@ export interface PosixSshGatewayResult {
  * as the private serve path, then `connectSshGateway`. Null: keep the private serve path.
  */
 export async function connectPosixSshGateway(
-  deps: Omit<ConnectSshGatewayDeps, 'ulnclaw' | 'ssh'> & { ssh: any; remoteulnclawPath?: string }
+  deps: Omit<ConnectSshGatewayDeps, 'ulnclaw' | 'ssh'> & { ssh: any; remoteUlnclawPath?: string }
 ): Promise<null | PosixSshGatewayResult> {
   const { ssh } = deps
   // The deadline covers the lookups below too.
   const deadlineAt = deps.deadlineAt ?? (deps.now ?? Date.now)() + SSH_GATEWAY_CONNECT_DEADLINE_MS
-  const ulnclawHome = await probeRemoteulnclawHome(ssh)
+  const ulnclawHome = await probeRemoteUlnclawHome(ssh)
   await assertRemoteInstallUpdateClear(ssh, ulnclawHome)
-  const ulnclawPath = await locateulnclaw(ssh, deps.remoteulnclawPath || '')
+  const ulnclawPath = await locateulnclaw(ssh, deps.remoteUlnclawPath || '')
   await assertRemoteInstallUpdateClear(ssh, ulnclawHome, ulnclawPath)
   const gateway = await connectSshGateway({ ...deps, ssh, ulnclaw: expandRemotePath(ulnclawPath), deadlineAt })
 
@@ -561,7 +561,7 @@ export async function connectPosixSshGateway(
     return null
   }
 
-  const ulnclawVersion = (await probeulnclawVersion(ssh, ulnclawPath).catch(() => '')) || ''
+  const ulnclawVersion = (await probeUlnclawVersion(ssh, ulnclawPath).catch(() => '')) || ''
 
   return { gateway, ulnclawPath, ulnclawHome, ulnclawVersion }
 }

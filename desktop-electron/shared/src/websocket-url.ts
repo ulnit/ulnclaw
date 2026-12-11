@@ -158,7 +158,7 @@ function normalizeEndpointPath(path: string): string {
   return path.startsWith('/') ? path : `/${path}`
 }
 
-export function buildulnclawWebSocketUrl(options: ulnclawWebSocketUrlOptions): string {
+export function buildUlnclawWebSocketUrl(options: ulnclawWebSocketUrlOptions): string {
   const loc = readWindowLocation()
   const protocol = options.protocol ?? loc.protocol
   const host = options.host ?? loc.host

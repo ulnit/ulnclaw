@@ -9,7 +9,7 @@ function sshConfigFingerprint(scope, config) {
     config.user,
     config.port,
     config.keyPath,
-    config.remoteulnclawPath,
+    config.remoteUlnclawPath,
     config.remoteProfile,
     config.effectiveConfigFingerprint
   ]
