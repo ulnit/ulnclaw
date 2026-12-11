@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.5 — hermes v0.23.6+4251 parity sweep + desktop frontend sync
+
+### 引擎（Rust）
+- RPC parity sweep: fs rename/stat, skills content+lock, mcp tools, cron run cancel, gateway start,
+  messaging onboarding (telegram relay pairing), profile routes, local-models status/hardware/catalog,
+  git review routes (list/diff/stage/unstage/revert/commit/push/gh-auth), audio/chat/delegation,
+  gateway-connections routes (hermes v0.23.6 parity)
+- credential vault + browser_vault tool; manage_connections tool; Webapp listener; VACUUM holders scan
+
+### 桌面（Electron）
+- desktop frontend synced to hermes desktop v0.23.6+4251 (node26+pnpm12, oxlint, pruned orphans)
+
 ## Unreleased
 
 Changes landed after v0.6.5. No version bump yet: these are engine-only changes,
