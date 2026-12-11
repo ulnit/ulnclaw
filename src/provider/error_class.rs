@@ -77,6 +77,45 @@
 //! (`msg = (error_msg or "").lower()`, :541) and rules are **substring** tests
 //! (`any(p in error_msg for p in patterns)`, `_first_match`).
 
+/// Extract the symbolic code from provider error envelopes, not from prose.
+/// Some Responses proxies wrap an error object as JSON in `error.message`.
+fn structured_code(body: &serde_json::Value, peek_message: bool) -> Option<String> {
+    use serde_json::Value;
+    let error = &body["error"];
+    let code = error
+        .get("code")
+        .filter(|v| !v.is_null() && v.as_str() != Some(""))
+        .or_else(|| error.get("type"));
+    let usable = |s: &str| !s.trim().is_empty() && s.trim() != "400";
+    if let Some(s) = code
+        .and_then(|v| v.as_str().or_else(|| error["status"].as_str()))
+        .filter(|s| usable(s))
+    {
+        return Some(s.trim().into());
+    }
+    if peek_message {
+        if let Some(nested) = error["message"]
+            .as_str()
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        {
+            if let Some(code) = structured_code(&nested, false) {
+                return Some(code);
+            }
+        }
+    }
+    ["code", "error_code", "errorCode"]
+        .iter()
+        .find_map(|k| body[*k].as_str().filter(|s| usable(s)).map(str::to_owned))
+}
+
+pub(super) fn body_class(
+    status: Option<u16>,
+    message: &str,
+    body: &serde_json::Value,
+) -> ProviderErrorClass {
+    classify_provider_error(status, message, structured_code(body, true).as_deref())
+}
+
 /// What a provider rejection means for recovery.
 ///
 /// Only the distinction that changes behaviour is modelled; upstream's 25-variant
@@ -98,6 +137,8 @@ pub enum ProviderErrorClass {
     Overloaded,
     /// Throttled or out of credit — retry/rotate, never compress.
     RateLimitOrBilling,
+    /// This context requires a no-training route. Stop all recovery.
+    DataPolicyDenied,
     /// Anything else. Stays on today's path (failover / provider retry ladder).
     Other,
 }
@@ -341,6 +382,9 @@ pub fn classify_provider_error(
 
     // Structured codes win the same way `_ERROR_CODE_VERDICTS` settles a rejection
     // whose wording a proxy flattened away.
+    if code.trim() == "data_policy_denied" {
+        return ProviderErrorClass::DataPolicyDenied;
+    }
     if OVERFLOW_ERROR_CODES.contains(&code.as_str()) {
         return ProviderErrorClass::ContextOverflow;
     }
@@ -492,6 +536,27 @@ fn classify_usage_limit(msg: &str) -> ProviderErrorClass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn data_policy_denied_uses_structured_code_not_message() {
+        use serde_json::json;
+        for body in [
+            json!({"code":"data_policy_denied"}),
+            json!({"error":{"type":"DATA_POLICY_DENIED"}}),
+            json!({"error":{"message":r#"{"code":"data_policy_denied"}"#}}),
+        ] {
+            for status in [None, Some(403), Some(429)] {
+                assert_eq!(
+                    body_class(status, "quota exceeded", &body),
+                    ProviderErrorClass::DataPolicyDenied
+                );
+            }
+        }
+        assert_ne!(
+            body_class(Some(403), "data_policy_denied", &json!({})),
+            ProviderErrorClass::DataPolicyDenied
+        );
+    }
 
     fn c(status: Option<u16>, msg: &str) -> ProviderErrorClass {
         classify_provider_error(status, msg, None)

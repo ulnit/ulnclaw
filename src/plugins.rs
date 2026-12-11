@@ -1067,6 +1067,29 @@ pub fn sanitize_plugin_target(home: &Path, name: &str) -> Result<PathBuf, String
     Ok(target)
 }
 
+/// Name-only withdrawals from the bundled v1.0 catalog. Check the resolved
+/// manifest identity, not the repository basename: replacements share repos.
+fn check_catalog_name(name: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct CatalogRemovals {
+        removed: Vec<Removal>,
+    }
+    #[derive(Deserialize)]
+    struct Removal {
+        name: String,
+        reason: String,
+    }
+    static LIST: std::sync::OnceLock<CatalogRemovals> = std::sync::OnceLock::new();
+    let list = LIST.get_or_init(|| {
+        serde_yaml::from_str(include_str!("../plugin-catalog/removed.yaml"))
+            .expect("invalid bundled plugin removal list")
+    });
+    if let Some(entry) = list.removed.iter().find(|entry| entry.name == name) {
+        return Err(format!("Plugin '{name}' was removed: {}", entry.reason));
+    }
+    Ok(())
+}
+
 /// Result of a successful plugin install.
 #[derive(Debug, Clone)]
 pub struct InstalledPlugin {
@@ -1192,6 +1215,7 @@ pub fn install_plugin(
     identifier: &str,
     force: bool,
 ) -> Result<InstalledPlugin, String> {
+    check_catalog_name(identifier.trim())?;
     let (git_url, subdir) = resolve_git_url(identifier)?;
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let clone_root = temp.path().join("plugin");
@@ -1244,6 +1268,7 @@ pub fn install_plugin(
         })
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| repo_name_from_url(&git_url));
+    check_catalog_name(&plugin_name)?;
     let target = sanitize_plugin_target(home, &plugin_name)?;
 
     if target.exists() {
@@ -1452,6 +1477,7 @@ pub fn install_local_dir(
             source.display()
         )
     })?;
+    check_catalog_name(&plugin_name)?;
     let target = sanitize_plugin_target(home, &plugin_name)?;
     if target.exists() {
         if !force {
@@ -1474,6 +1500,32 @@ pub fn install_local_dir(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn catalog_removals_block_force_install_but_allow_replacement() {
+        let home = tempfile::tempdir().unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let manifest = source.path().join("plugin.toml");
+        for (removed, replacement) in [
+            ("or-picker", "openrouter-picker"),
+            ("flowcanvas", "arachne-flow"),
+        ] {
+            let old = home.path().join("plugins").join(removed);
+            std::fs::create_dir_all(&old).unwrap();
+            std::fs::write(old.join("marker"), "keep").unwrap();
+            std::fs::write(&manifest, format!("name = '{removed}'")).unwrap();
+            let err = install_local_dir(home.path(), source.path(), true).unwrap_err();
+            assert!(err.contains(replacement), "{err}");
+            assert!(old.join("marker").is_file());
+            std::fs::write(&manifest, format!("name = '{replacement}'")).unwrap();
+            assert_eq!(
+                install_local_dir(home.path(), source.path(), false)
+                    .unwrap()
+                    .name,
+                replacement
+            );
+        }
+    }
 
     #[test]
     fn split_command_handles_quotes_and_escapes() {

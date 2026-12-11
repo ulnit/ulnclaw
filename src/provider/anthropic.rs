@@ -20,7 +20,7 @@ use crate::provider::anthropic_replay::{
 use crate::tools::ToolDefinition;
 use async_trait::async_trait;
 use reqwest::Client;
-use serde::Deserialize;
+
 use serde_json::{json, Value};
 use tracing::debug;
 
@@ -182,9 +182,18 @@ impl AnthropicProvider {
                 return Ok(response);
             }
             let error_body = response.text().await.unwrap_or_default();
-            let message = serde_json::from_str::<AnthropicError>(&error_body)
-                .map(|api_err| api_err.error.message)
-                .unwrap_or_else(|_| error_body.chars().take(500).collect::<String>());
+            let parsed: Value = serde_json::from_str(&error_body).unwrap_or_default();
+            let message = parsed["error"]["message"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| error_body.chars().take(500).collect());
+            if super::error_class::body_class(Some(status.as_u16()), &message, &parsed)
+                == super::error_class::ProviderErrorClass::DataPolicyDenied
+            {
+                return Err(AgentError::data_policy_denied(
+                    body["model"].as_str().unwrap_or(&self.model),
+                ));
+            }
             if Self::retriable_status(status) && attempt < self.max_retries {
                 last_error = Some(AgentError::Provider(format!(
                     "API error ({}): {}",
@@ -371,17 +380,6 @@ impl AnthropicProviderBuilder {
             max_retries: self.max_retries,
         })
     }
-}
-
-#[derive(Deserialize)]
-struct AnthropicError {
-    error: AnthropicErrorDetail,
-}
-
-#[derive(Deserialize)]
-struct AnthropicErrorDetail {
-    #[serde(default)]
-    message: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -684,6 +682,10 @@ pub fn parse_anthropic_response(body: &Value) -> ProviderResponse {
 /// Parse one Anthropic streaming event into a `StreamChunk`.
 /// Returns `(chunk, is_terminal)`.
 pub fn parse_anthropic_event(data: &str) -> Result<Option<StreamChunk>> {
+    parse_anthropic_event_for_model(data, "unknown model")
+}
+
+fn parse_anthropic_event_for_model(data: &str, model: &str) -> Result<Option<StreamChunk>> {
     let event: Value = serde_json::from_str(data)
         .map_err(|e| AgentError::Provider(format!("bad stream event: {}", e)))?;
     let event_type = event.get("type").and_then(|t| t.as_str()).unwrap_or("");
@@ -715,7 +717,10 @@ pub fn parse_anthropic_event(data: &str) -> Result<Option<StreamChunk>> {
                         chunk.tool_call_deltas.push(ToolCallDelta {
                             index,
                             id: block.get("id").and_then(|v| v.as_str()).map(String::from),
-                            name_delta: block.get("name").and_then(|v| v.as_str()).map(String::from),
+                            name_delta: block
+                                .get("name")
+                                .and_then(|v| v.as_str())
+                                .map(String::from),
                             arguments_delta: None,
                         });
                     }
@@ -802,6 +807,11 @@ pub fn parse_anthropic_event(data: &str) -> Result<Option<StreamChunk>> {
         "message_stop" => {}
         "ping" | "error" | _ => {
             if event_type == "error" {
+                if super::error_class::body_class(None, "", &event)
+                    == super::error_class::ProviderErrorClass::DataPolicyDenied
+                {
+                    return Err(AgentError::data_policy_denied(model));
+                }
                 let message = event
                     .get("error")
                     .and_then(|e| e.get("message"))
@@ -846,27 +856,28 @@ impl Provider for AnthropicProvider {
             buf: Vec::new(),
             eof: false,
         };
-        let chunk_stream = futures::stream::unfold(reader, |mut reader| async move {
-            loop {
-                let line = match reader.next_line().await {
-                    Some(line) => line,
-                    None => return None,
-                };
-                let line = line.trim().to_string();
-                if line.is_empty() || line.starts_with(':') || !line.starts_with("data:") {
-                    continue;
+        let chunk_stream =
+            futures::stream::unfold((reader, request.model), |(mut reader, model)| async move {
+                loop {
+                    let line = match reader.next_line().await {
+                        Some(line) => line,
+                        None => return None,
+                    };
+                    let line = line.trim().to_string();
+                    if line.is_empty() || line.starts_with(':') || !line.starts_with("data:") {
+                        continue;
+                    }
+                    let data = line.trim_start_matches("data:").trim();
+                    if data == "[DONE]" {
+                        return None;
+                    }
+                    match parse_anthropic_event_for_model(data, &model) {
+                        Ok(Some(chunk)) => return Some((Ok(chunk), (reader, model))),
+                        Ok(None) => continue,
+                        Err(e) => return Some((Err(e), (reader, model))),
+                    }
                 }
-                let data = line.trim_start_matches("data:").trim();
-                if data == "[DONE]" {
-                    return None;
-                }
-                match parse_anthropic_event(data) {
-                    Ok(Some(chunk)) => return Some((Ok(chunk), reader)),
-                    Ok(None) => continue,
-                    Err(e) => return Some((Err(e), reader)),
-                }
-            }
-        });
+            });
         Ok(Box::pin(chunk_stream))
     }
 
@@ -966,7 +977,7 @@ mod tests {
             name: None,
             reasoning_details: None,
             anthropic_content_blocks: None,
-    }
+        }
     }
 
     // ---- P3-1c slice2e: thinking signature capture + replay ------------------
@@ -1004,7 +1015,10 @@ mod tests {
         assert_eq!(details.len(), 1);
         assert_eq!(details[0]["signature"], "EqQBc3M");
         assert_eq!(details[0]["thinking"], "weighing options");
-        assert!(details[0].get("parsed_output").is_none(), "output-only field leaked");
+        assert!(
+            details[0].get("parsed_output").is_none(),
+            "output-only field leaked"
+        );
         // No tool_use interleaving -> no ordered sidecar.
         assert!(r.anthropic_content_blocks.is_none());
     }
@@ -1088,10 +1102,8 @@ mod tests {
     /// A dataless redacted block is not replayable (upstream drops it).
     #[test]
     fn test_redacted_thinking_without_data_is_dropped_on_replay() {
-        let turn = assistant_with_details(
-            "ok",
-            vec![json!({"type": "redacted_thinking", "data": ""})],
-        );
+        let turn =
+            assistant_with_details("ok", vec![json!({"type": "redacted_thinking", "data": ""})]);
         let (_, out) = messages_to_anthropic_routed(
             &[msg(Role::User, "hi"), turn],
             "https://api.anthropic.com",
@@ -1125,7 +1137,10 @@ mod tests {
         let details = carriers.reasoning_details.expect("details");
         assert_eq!(details.len(), 1);
         assert_eq!(details[0]["thinking"], "first half");
-        assert_eq!(details[0]["signature"], "EqQBc3M9", "fragments not appended");
+        assert_eq!(
+            details[0]["signature"], "EqQBc3M9",
+            "fragments not appended"
+        );
     }
 
     /// Stream: interleaved signed thinking + tool_use must produce the ordered
@@ -1148,12 +1163,18 @@ mod tests {
         }
         let carriers = acc.carriers();
         let ordered = carriers.anthropic_content_blocks.expect("sidecar");
-        let types: Vec<&str> = ordered.iter().map(|b| b["type"].as_str().unwrap()).collect();
+        let types: Vec<&str> = ordered
+            .iter()
+            .map(|b| b["type"].as_str().unwrap())
+            .collect();
         assert_eq!(types, vec!["thinking", "text", "tool_use"]);
         assert_eq!(ordered[0]["signature"], "s1");
         assert_eq!(ordered[1]["text"], "Running");
         assert_eq!(ordered[2]["input"]["command"], "ls");
-        assert!(ordered[2].get("_partial_json").is_none(), "internal field leaked");
+        assert!(
+            ordered[2].get("_partial_json").is_none(),
+            "internal field leaked"
+        );
     }
 
     /// Replay keeps the signature and puts thinking BEFORE text/tool_use.
@@ -1233,10 +1254,7 @@ mod tests {
             "deepseek-v4",
         );
         let blocks = out[1]["content"].as_array().unwrap();
-        let thinking: Vec<&Value> = blocks
-            .iter()
-            .filter(|b| b["type"] == "thinking")
-            .collect();
+        let thinking: Vec<&Value> = blocks.iter().filter(|b| b["type"] == "thinking").collect();
         assert_eq!(thinking.len(), 1);
         assert_eq!(thinking[0]["thinking"], "unsigned");
         assert!(thinking[0].get("signature").is_none());
@@ -1297,7 +1315,11 @@ mod tests {
             "claude-sonnet-4-6",
         );
         let blocks = out[1]["content"].as_array().unwrap();
-        assert_eq!(blocks.len(), 2, "sidecar must replace text+tool_calls rebuild");
+        assert_eq!(
+            blocks.len(),
+            2,
+            "sidecar must replace text+tool_calls rebuild"
+        );
         assert_eq!(blocks[0]["type"], "thinking");
         assert_eq!(blocks[1]["input"]["command"], "[REDACTED]");
     }
@@ -1317,7 +1339,10 @@ mod tests {
             "claude-sonnet-4-6",
         );
         let blocks = out[1]["content"].as_array().unwrap();
-        assert_eq!(blocks[0]["type"], "thinking", "upstream substring rule -> native");
+        assert_eq!(
+            blocks[0]["type"], "thinking",
+            "upstream substring rule -> native"
+        );
         assert_eq!(blocks[0]["signature"], "sig");
     }
 
@@ -1363,8 +1388,11 @@ mod tests {
             msg(Role::User, "Again"),
         ];
         let (system, plain) = messages_to_anthropic(&messages);
-        let (system2, routed) =
-            messages_to_anthropic_routed(&messages, "https://api.anthropic.com", "claude-sonnet-4-6");
+        let (system2, routed) = messages_to_anthropic_routed(
+            &messages,
+            "https://api.anthropic.com",
+            "claude-sonnet-4-6",
+        );
         assert_eq!(system, system2);
         assert_eq!(plain, routed);
     }
@@ -1645,22 +1673,39 @@ mod tests {
         // Anthropic's transient classes: 429 rate-limit, 500/502/503/504 server,
         // and 529 "overloaded" — the last is Anthropic's own overload signal and
         // hermes classifies 503/529 alike as backoff-retryable.
-        assert!(AnthropicProvider::retriable_status(StatusCode::TOO_MANY_REQUESTS));
-        assert!(AnthropicProvider::retriable_status(StatusCode::INTERNAL_SERVER_ERROR));
+        assert!(AnthropicProvider::retriable_status(
+            StatusCode::TOO_MANY_REQUESTS
+        ));
+        assert!(AnthropicProvider::retriable_status(
+            StatusCode::INTERNAL_SERVER_ERROR
+        ));
         assert!(AnthropicProvider::retriable_status(StatusCode::BAD_GATEWAY));
-        assert!(AnthropicProvider::retriable_status(StatusCode::SERVICE_UNAVAILABLE));
-        assert!(AnthropicProvider::retriable_status(StatusCode::GATEWAY_TIMEOUT));
-        assert!(AnthropicProvider::retriable_status(StatusCode::from_u16(529).unwrap()));
+        assert!(AnthropicProvider::retriable_status(
+            StatusCode::SERVICE_UNAVAILABLE
+        ));
+        assert!(AnthropicProvider::retriable_status(
+            StatusCode::GATEWAY_TIMEOUT
+        ));
+        assert!(AnthropicProvider::retriable_status(
+            StatusCode::from_u16(529).unwrap()
+        ));
         // Deterministic failures must NOT retry: 400 bad request, 401 auth,
         // 403 blocked, 404 model/route, 402 billing, 413 payload.
-        assert!(!AnthropicProvider::retriable_status(StatusCode::BAD_REQUEST));
-        assert!(!AnthropicProvider::retriable_status(StatusCode::UNAUTHORIZED));
+        assert!(!AnthropicProvider::retriable_status(
+            StatusCode::BAD_REQUEST
+        ));
+        assert!(!AnthropicProvider::retriable_status(
+            StatusCode::UNAUTHORIZED
+        ));
         assert!(!AnthropicProvider::retriable_status(StatusCode::FORBIDDEN));
         assert!(!AnthropicProvider::retriable_status(StatusCode::NOT_FOUND));
-        assert!(!AnthropicProvider::retriable_status(StatusCode::PAYMENT_REQUIRED));
-        assert!(!AnthropicProvider::retriable_status(StatusCode::PAYLOAD_TOO_LARGE));
+        assert!(!AnthropicProvider::retriable_status(
+            StatusCode::PAYMENT_REQUIRED
+        ));
+        assert!(!AnthropicProvider::retriable_status(
+            StatusCode::PAYLOAD_TOO_LARGE
+        ));
     }
-
 
     // ---- P3-1c slice2d: build_body emits Anthropic `thinking` params ----
     use crate::provider::anthropic_thinking::ReasoningConfig;
@@ -1728,7 +1773,10 @@ mod tests {
         );
         let th = body.get("thinking").expect("adaptive must emit thinking");
         assert_eq!(th.get("type").and_then(|v| v.as_str()), Some("adaptive"));
-        assert_eq!(th.get("display").and_then(|v| v.as_str()), Some("summarized"));
+        assert_eq!(
+            th.get("display").and_then(|v| v.as_str()),
+            Some("summarized")
+        );
         assert!(th.get("budget_tokens").is_none(), "adaptive has no budget");
         assert_eq!(
             body.get("output_config")

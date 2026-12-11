@@ -3,8 +3,8 @@
 //! Bridges LLM text deltas to a voice-capable platform sink's streaming
 //! audio contract so playback begins while the model is still generating.
 //!
-//! Lifecycle (hermes)::text
-//!
+//! Lifecycle (pseudocode):
+//! ```text
 //!     let consumer = StreamingTtsConsumer::new(sink, chat_id, format, metadata, active);
 //!     // wire consumer.on_delta into the stream-delta callback (sync, non-blocking)
 //!     let task = consumer.start();
@@ -13,6 +13,7 @@
 //!     let success = consumer.wait_complete(Duration::from_secs(10)).await;
 //!     if consumer.suppress_whole_file() { /* skip whole-file auto-TTS */ }
 //!     consumer.abort("cancelled");       // idempotent cancellation
+//! ```
 //!
 //! Design (verbatim from hermes):
 //! - `on_delta` is synchronous and never blocks the agent thread. It feeds

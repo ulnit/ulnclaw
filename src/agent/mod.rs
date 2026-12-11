@@ -1648,6 +1648,9 @@ impl Agent {
     ) -> Result<crate::provider::ProviderResponse> {
         let start = from_index.map(|i| i + 1).unwrap_or(0);
         for index in start..self.fallback_chain.len() {
+            if matches!(error, AgentError::DataPolicyDenied(_)) {
+                return Err(error);
+            }
             let entry = &self.fallback_chain[index];
             tracing::warn!(
                 "provider call failed ({}); trying fallback {} ({})",

@@ -150,14 +150,17 @@ impl OpenAiProvider {
                 // Keep the structured code: a proxy may flatten the wording away,
                 // and `context_length_exceeded` / `max_tokens_exceeded` still mean
                 // overflow (hermes `_ERROR_CODE_VERDICTS`).
-                let parsed = serde_json::from_str::<ApiError>(&error_body).ok();
-                let message = parsed
-                    .as_ref()
-                    .map(|api_err| api_err.error.message.clone())
-                    .unwrap_or_else(|| error_body.chars().take(500).collect::<String>());
-                let error_code = parsed
-                    .as_ref()
-                    .and_then(|api_err| api_err.error.code.clone());
+                let parsed: serde_json::Value =
+                    serde_json::from_str(&error_body).unwrap_or_default();
+                let message = parsed["error"]["message"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| error_body.chars().take(500).collect());
+                let text = format!("API error ({}): {}", status, message);
+                let class = super::error_class::body_class(Some(status.as_u16()), &text, &parsed);
+                if class == super::error_class::ProviderErrorClass::DataPolicyDenied {
+                    return Err(AgentError::data_policy_denied(&api_request.model));
+                }
                 if Self::retriable_status(status) && attempt < self.max_retries {
                     last_error = Some(AgentError::Provider(format!(
                         "API error ({}): {}",
@@ -185,12 +188,6 @@ impl OpenAiProvider {
                 // agent loop as `ContextOverflow` so it compacts and retries
                 // instead of burning a fallback provider. Everything else keeps
                 // the exact shape it has always had.
-                let text = format!("API error ({}): {}", status, message);
-                let class = super::error_class::classify_provider_error(
-                    Some(status.as_u16()),
-                    &text,
-                    error_code.as_deref(),
-                );
                 return Err(
                     if class == super::error_class::ProviderErrorClass::ContextOverflow {
                         AgentError::ContextOverflow(text)
@@ -362,8 +359,9 @@ impl OpenAiProviderBuilder {
         // fails closed — we must never silently send unauthenticated
         // traffic to an endpoint that expects an identity.
         let builder = Client::builder().timeout(std::time::Duration::from_secs(120));
-        let builder = crate::outbound_tls::apply_env(builder, &crate::outbound_tls::host_of(&endpoint))
-            .map_err(|e| AgentError::config(format!("outbound mTLS: {e}")))?;
+        let builder =
+            crate::outbound_tls::apply_env(builder, &crate::outbound_tls::host_of(&endpoint))
+                .map_err(|e| AgentError::config(format!("outbound mTLS: {e}")))?;
         let client = builder
             .build()
             .map_err(|e| AgentError::Internal(format!("Failed to build HTTP client: {}", e)))?;
@@ -498,26 +496,12 @@ struct ApiUsage {
     total_tokens: u32,
 }
 
-#[derive(Deserialize, Debug)]
-struct ApiError {
-    error: ApiErrorDetail,
-}
-
-#[derive(Deserialize, Debug)]
-#[allow(dead_code)]
-struct ApiErrorDetail {
-    message: String,
-    #[serde(default)]
-    #[serde(rename = "type")]
-    error_type: Option<String>,
-    #[serde(default)]
-    code: Option<String>,
-}
-
 // --- Streaming chunk shapes ---
 
 #[derive(Deserialize, Debug)]
 struct ApiStreamChunk {
+    #[serde(default)]
+    error: Option<serde_json::Value>,
     #[serde(default)]
     choices: Vec<ApiStreamChoice>,
     #[serde(default)]
@@ -582,8 +566,23 @@ struct ApiStreamFunction {
 
 /// Parse one SSE `data:` payload into a `StreamChunk`.
 pub fn parse_stream_chunk(data: &str) -> crate::error::Result<crate::provider::StreamChunk> {
+    parse_stream_chunk_for_model(data, "unknown model")
+}
+
+fn parse_stream_chunk_for_model(data: &str, model: &str) -> Result<crate::provider::StreamChunk> {
     let chunk: ApiStreamChunk = serde_json::from_str(data)
         .map_err(|e| crate::error::AgentError::Provider(format!("bad stream chunk: {}", e)))?;
+    if let Some(error) = chunk.error {
+        let body = serde_json::json!({"error": error});
+        if super::error_class::body_class(None, "", &body)
+            == super::error_class::ProviderErrorClass::DataPolicyDenied
+        {
+            return Err(AgentError::data_policy_denied(model));
+        }
+        return Err(AgentError::provider(
+            body["error"]["message"].as_str().unwrap_or("stream error"),
+        ));
+    }
     let mut out = crate::provider::StreamChunk {
         model: chunk.model,
         usage: chunk.usage.map(|u| crate::provider::Usage {
@@ -604,10 +603,12 @@ pub fn parse_stream_chunk(data: &str) -> crate::error::Result<crate::provider::S
             .reasoning_content
             .or(choice.delta.reasoning)
             .or_else(|| {
-                choice
-                    .delta
-                    .reasoning_details
-                    .map(|details| details.into_iter().filter_map(|d| d.text).collect::<String>())
+                choice.delta.reasoning_details.map(|details| {
+                    details
+                        .into_iter()
+                        .filter_map(|d| d.text)
+                        .collect::<String>()
+                })
             });
         out.finish_reason = choice.finish_reason;
         for tc in choice.delta.tool_calls.unwrap_or_default() {
@@ -841,26 +842,27 @@ impl Provider for OpenAiProvider {
             buf: Vec::new(),
             eof: false,
         };
-        let chunk_stream = futures::stream::unfold(reader, |mut reader| async move {
-            loop {
-                let line = match reader.next_line().await {
-                    Some(line) => line,
-                    None => return None, // EOF
-                };
-                let line = line.trim().to_string();
-                if line.is_empty() || line.starts_with(':') {
-                    continue; // blank separator / SSE comment (keepalive)
+        let chunk_stream =
+            futures::stream::unfold((reader, request.model), |(mut reader, model)| async move {
+                loop {
+                    let line = match reader.next_line().await {
+                        Some(line) => line,
+                        None => return None, // EOF
+                    };
+                    let line = line.trim().to_string();
+                    if line.is_empty() || line.starts_with(':') {
+                        continue; // blank separator / SSE comment (keepalive)
+                    }
+                    let Some(data) = line.strip_prefix("data:") else {
+                        continue; // event:/id:/retry: lines are not used
+                    };
+                    let data = data.trim();
+                    if data == "[DONE]" {
+                        return None;
+                    }
+                    return Some((parse_stream_chunk_for_model(data, &model), (reader, model)));
                 }
-                let Some(data) = line.strip_prefix("data:") else {
-                    continue; // event:/id:/retry: lines are not used
-                };
-                let data = data.trim();
-                if data == "[DONE]" {
-                    return None;
-                }
-                return Some((parse_stream_chunk(data), reader));
-            }
-        });
+            });
         Ok(Box::pin(chunk_stream))
     }
 
@@ -1061,8 +1063,14 @@ mod streaming_tests {
                 "route {route}: reasoning *content* leaked: {json}"
             );
             // content 仍正常发送（护栏不能顺手把正文也丢掉）
-            assert!(json.contains("answer"), "content must still serialize: {json}");
-            assert!(json.contains("assistant"), "role must still serialize: {json}");
+            assert!(
+                json.contains("answer"),
+                "content must still serialize: {json}"
+            );
+            assert!(
+                json.contains("assistant"),
+                "role must still serialize: {json}"
+            );
         }
     }
 
@@ -1077,14 +1085,20 @@ mod streaming_tests {
         // 无 reasoning 的 turn 也必须带 pad（否则该路线 tool-call turn 400）
         let api = message_to_api(&assistant_msg(None), ReasoningReplay::MustEcho);
         let v = serde_json::to_value(&api).unwrap();
-        assert_eq!(v["reasoning_content"], " ", "must pad with a single space, never empty");
+        assert_eq!(
+            v["reasoning_content"], " ",
+            "must pad with a single space, never empty"
+        );
     }
 
     /// content 路线：有文本才发 reasoning_content，空文本**不发**（不 pad）。
     #[test]
     fn content_route_sends_only_when_present() {
         let api = message_to_api(&assistant_msg(Some("thought")), ReasoningReplay::Content);
-        assert_eq!(serde_json::to_value(&api).unwrap()["reasoning_content"], "thought");
+        assert_eq!(
+            serde_json::to_value(&api).unwrap()["reasoning_content"],
+            "thought"
+        );
 
         let api = message_to_api(&assistant_msg(None), ReasoningReplay::Content);
         let obj = serde_json::to_value(&api).unwrap();
@@ -1565,6 +1579,11 @@ mod streaming_tests {
                             axum::http::StatusCode::BAD_REQUEST,
                             r#"{"error":{"message":"Unsupported parameter: 'max_tokens' is not supported with this model."}}"#.to_string(),
                         )
+                    } else if item == "{DATA_POLICY_DENIED}" {
+                        (
+                            axum::http::StatusCode::TOO_MANY_REQUESTS,
+                            r#"{"error":{"code":"data_policy_denied","message":"quota exceeded"}}"#.into(),
+                        )
                     } else if item == "{THROTTLE_TOKENS}" {
                         // 🔴 Bedrock's throttle body names tokens; status settles it.
                         (
@@ -1878,6 +1897,38 @@ mod streaming_tests {
         (st, provider)
     }
 
+    #[test]
+    fn data_policy_denied_stream_copy() {
+        let body =
+            r#"{"type":"error","error":{"type":"data_policy_denied","message":"quota exceeded"}}"#;
+        for (model, action) in [("paid", "/model"), ("test:free", "/billing upgrade")] {
+            let err = parse_stream_chunk_for_model(body, model).unwrap_err();
+            assert!(matches!(
+                super::super::anthropic::parse_anthropic_event(body),
+                Err(AgentError::DataPolicyDenied(_))
+            ));
+            assert!(matches!(err, AgentError::DataPolicyDenied(_)));
+            let copy = err.to_string();
+            assert!(copy.contains(model) && copy.contains(action) && copy.contains("/new"));
+            assert!(!copy.contains("/compress"));
+        }
+    }
+
+    #[tokio::test]
+    async fn data_policy_denied_stops_before_retry_or_fallback() {
+        let (denials, denied) = overflow_provider(vec!["{DATA_POLICY_DENIED}"], 2).await;
+        let (fallback_calls, fallback) = overflow_provider(vec![], 0).await;
+        let agent = crate::agent::Agent::new(
+            std::sync::Arc::new(denied),
+            crate::tools::ToolRegistry::new(),
+        )
+        .with_fallback_providers(vec![("backup".into(), std::sync::Arc::new(fallback))]);
+        let error = agent.chat("hello").await.unwrap_err();
+        assert_eq!(denials.hit_count(), 1);
+        assert_eq!(fallback_calls.hit_count(), 0);
+        assert!(error.to_string().contains("data_policy_denied"));
+    }
+
     /// 🔴 真溢出必须以 `ContextOverflow` 抵达调用方 —— 这是压缩分支的唯一依据。
     #[tokio::test]
     async fn context_overflow_surfaces_as_context_overflow_error() {
@@ -1897,7 +1948,7 @@ mod streaming_tests {
     }
 
     /// 🔴 代理把措辞抹平后，结构化 code 仍要认出溢出（`_ERROR_CODE_VERDICTS`）。
-    /// 这也是保留 `ApiErrorDetail.code`（此前 dead_code）的理由。
+
     #[tokio::test]
     async fn structured_code_still_classifies_overflow_when_wording_is_flattened() {
         let (_st, provider) = overflow_provider(vec!["{OVERFLOW_CODE}"], 2).await;

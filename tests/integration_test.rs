@@ -141,6 +141,9 @@ fn test_context_compressor() {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_details: None,
+        anthropic_content_blocks: None,
     }];
     assert!(!compressor.needs_compression(&small_msgs));
 
@@ -152,6 +155,9 @@ fn test_context_compressor() {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_details: None,
+        anthropic_content_blocks: None,
     }];
     assert!(compressor.needs_compression(&large_msgs));
 }
@@ -171,6 +177,9 @@ fn test_memory_session_store() {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_details: None,
+        anthropic_content_blocks: None,
     });
 
     store.save_session(&session).unwrap();

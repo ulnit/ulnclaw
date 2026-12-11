@@ -23,6 +23,10 @@ pub enum AgentError {
     #[error("Context overflow: {0}")]
     ContextOverflow(String),
 
+    /// Deterministic refusal for this transcript; never retry or send it to a fallback.
+    #[error("data_policy_denied: {0}")]
+    DataPolicyDenied(String),
+
     /// Tool execution errors
     #[error("Tool error: {0}")]
     Tool(String),
@@ -63,6 +67,17 @@ pub enum AgentError {
 impl AgentError {
     pub fn provider(msg: impl Into<String>) -> Self {
         Self::Provider(msg.into())
+    }
+
+    pub(crate) fn data_policy_denied(model: &str) -> Self {
+        let remedy = if model.trim().ends_with(":free") {
+            "Upgrade with /billing upgrade for a no-training model, or start a new chat with /new."
+        } else {
+            "Switch to a no-training model with /model, or start a new chat with /new."
+        };
+        Self::DataPolicyDenied(format!(
+            "This chat holds a connected-app result that requires a model that does not train on your data. '{model}' may train on it. {remedy}"
+        ))
     }
 
     pub fn tool(msg: impl Into<String>) -> Self {
