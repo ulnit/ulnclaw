@@ -12063,6 +12063,8 @@ fn build_plugins_hub_payload() -> Value {
                 "name": entry.name,
                 "description": entry.description,
                 "identifier": entry.identifier,
+                "sha": entry.sha,
+                "subdir": entry.subdir,
                 "version": entry.version,
                 "homepage": entry.homepage,
                 "tags": entry.tags,
@@ -12136,7 +12138,10 @@ async fn dashboard_plugins_hub(State(_state): State<Arc<GatewayState>>) -> Respo
 /// `_AgentPluginInstallBody`).
 #[derive(Debug, Deserialize)]
 struct AgentPluginInstallBody {
+    #[serde(default)]
     identifier: String,
+    catalog_name: Option<String>,
+    inspected_sha: Option<String>,
     #[serde(default)]
     force: bool,
     #[serde(default = "default_agent_plugin_enable")]
@@ -12155,25 +12160,20 @@ async fn dashboard_agent_plugin_install(
     Json(body): Json<AgentPluginInstallBody>,
 ) -> Response {
     let identifier = body.identifier.trim().to_string();
-    if identifier.is_empty() {
-        return bad_request("identifier is required", None);
+    if identifier.is_empty() && body.catalog_name.is_none() {
+        return bad_request("identifier or catalog_name is required", None);
     }
     let force = body.force;
     let enable = body.enable;
     let result = tokio::task::spawn_blocking(move || {
         let home = crate::config::ulnclaw_home();
-        // Hub catalog names resolve to their recorded identifier.
-        let resolved = crate::plugins::load_hub_catalog(&home)
-            .into_iter()
-            .find(|entry| entry.name.eq_ignore_ascii_case(&identifier))
-            .map(|entry| entry.identifier)
-            .unwrap_or(identifier);
-        let local = std::path::PathBuf::from(&resolved);
-        let installed = if local.is_dir() {
-            crate::plugins::install_local_dir(&home, &local, force)?
-        } else {
-            crate::plugins::install_plugin(&home, &resolved, force)?
-        };
+        let installed = crate::plugins::install_plugin_request(
+            &home,
+            &identifier,
+            body.catalog_name.as_deref(),
+            body.inspected_sha.as_deref(),
+            force,
+        )?;
         if enable {
             let _ = crate::plugins::enable_plugin(&home, &installed.name);
         }

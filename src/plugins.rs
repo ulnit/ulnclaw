@@ -1215,20 +1215,73 @@ pub fn install_plugin(
     identifier: &str,
     force: bool,
 ) -> Result<InstalledPlugin, String> {
-    check_catalog_name(identifier.trim())?;
-    let (git_url, subdir) = resolve_git_url(identifier)?;
+    install_plugin_request(home, identifier, None, None, force)
+}
+
+/// A named catalog request must resolve on the server: never fall back to a
+/// caller-supplied URL or silently treat an invalid pin as a branch install.
+pub fn install_plugin_request(
+    home: &Path,
+    identifier: &str,
+    catalog_name: Option<&str>,
+    inspected_sha: Option<&str>,
+    force: bool,
+) -> Result<InstalledPlugin, String> {
+    let lookup = catalog_name.unwrap_or(identifier).trim();
+    check_catalog_name(lookup)?;
+    let entry = load_hub_catalog(home)
+        .into_iter()
+        .find(|e| e.name.eq_ignore_ascii_case(lookup));
+    let pin = entry.as_ref().and_then(|e| e.sha.as_deref());
+    if catalog_name.is_some() && pin.is_none() {
+        return Err(format!("No pinned catalog entry for '{lookup}'."));
+    }
+    for revision in [pin, inspected_sha].into_iter().flatten() {
+        if revision.len() != 40 || !revision.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("Expected a full 40-hex plugin revision.".into());
+        }
+    }
+    let source = entry.as_ref().map_or(identifier, |e| e.identifier.as_str());
+    if Path::new(source).is_dir() {
+        if pin.is_some() || inspected_sha.is_some() {
+            return Err("Cannot verify a Git revision on a local-directory install.".into());
+        }
+        return install_local_dir(home, Path::new(source), force);
+    }
+    let (git_url, subdir) = resolve_git_url(source)?;
+    let subdir = entry.as_ref().and_then(|e| e.subdir.clone()).or(subdir);
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let clone_root = temp.path().join("plugin");
-    run_git(
-        &[
-            "clone",
-            "--depth",
-            "1",
-            &git_url,
-            clone_root.to_str().unwrap_or_default(),
-        ],
-        None,
-    )?;
+    let mut args = vec!["clone", "--depth", "1"];
+    if pin.is_some() {
+        args.push("--no-checkout");
+    }
+    args.extend([
+        "--",
+        &git_url,
+        clone_root.to_str().ok_or("Invalid clone path")?,
+    ]);
+    run_git(&args, None)?;
+    let cwd = Some(clone_root.as_path());
+    if let Some(pin) = pin {
+        run_git(&["fetch", "--depth", "1", "origin", pin], cwd)?;
+        // A catalog SHA may name an annotated tag. Resolve the requested
+        // object, not a moving ref or whatever the remote set as FETCH_HEAD.
+        let commit = run_git(
+            &["rev-parse", "--verify", &format!("{pin}^{{commit}}")],
+            cwd,
+        )?;
+        run_git(&["checkout", "--detach", commit.trim()], cwd)?;
+        if run_git(&["rev-parse", "HEAD"], cwd)?.trim() != commit.trim() {
+            return Err("Checked-out plugin does not match its catalog pin.".into());
+        }
+    }
+    if let Some(reviewed) = inspected_sha {
+        let head = run_git(&["rev-parse", "HEAD"], cwd)?;
+        if !head.trim().eq_ignore_ascii_case(reviewed) {
+            return Err("Plugin commit differs from the inspected SHA; review it again.".into());
+        }
+    }
 
     // Resolve the directory within the clone that holds the plugin.
     let source_dir = match &subdir {
@@ -1343,6 +1396,8 @@ pub struct HubCatalogEntry {
     /// Git URL / `owner/repo` shorthand (index entries) or an absolute
     /// directory path (local-dir candidates).
     pub identifier: String,
+    pub sha: Option<String>,
+    pub subdir: Option<String>,
     pub version: String,
     pub homepage: String,
     pub tags: Vec<String>,
@@ -1373,6 +1428,7 @@ pub fn load_hub_catalog(home: &Path) -> Vec<HubCatalogEntry> {
                     .filter(|s| !s.is_empty());
                 let identifier = item
                     .get("identifier")
+                    .or_else(|| item.get("repo"))
                     .and_then(|v| v.as_str())
                     .map(str::trim)
                     .filter(|s| !s.is_empty());
@@ -1387,6 +1443,15 @@ pub fn load_hub_catalog(home: &Path) -> Vec<HubCatalogEntry> {
                         .unwrap_or_default()
                         .to_string(),
                     identifier: identifier.to_string(),
+                    subdir: item
+                        .get("subdir")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned),
+                    // Preserve malformed values as invalid pins (fail closed).
+                    sha: item
+                        .get("sha")
+                        .map(|v| v.as_str().unwrap_or_default().to_owned()),
                     version: item
                         .get("version")
                         .and_then(|v| v.as_str())
@@ -1442,6 +1507,8 @@ pub fn load_hub_catalog(home: &Path) -> Vec<HubCatalogEntry> {
                 name: manifest.name,
                 description: manifest.description,
                 identifier: dir.display().to_string(),
+                sha: None,
+                subdir: None,
                 version: manifest.version,
                 homepage: String::new(),
                 tags: Vec::new(),
@@ -1854,6 +1921,66 @@ version: 1",
         );
         let dir3 = tempfile::tempdir().unwrap();
         assert_eq!(read_manifest_name(dir3.path()), (None, false));
+    }
+
+    #[test]
+    fn pinned_catalog_install_preserves_existing_tree_on_bad_pin() {
+        let source = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            run_git(args, Some(source.path()))
+                .unwrap()
+                .trim()
+                .to_owned()
+        };
+        git(&["init", "-q"]);
+        git(&["config", "user.email", "fixture@example.invalid"]);
+        git(&["config", "user.name", "fixture"]);
+        std::fs::write(source.path().join("plugin.yaml"), "name: example\n").unwrap();
+        std::fs::write(source.path().join("payload"), "reviewed").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "reviewed"]);
+        let reviewed = git(&["rev-parse", "HEAD"]);
+        git(&["tag", "-a", "reviewed", "-m", "reviewed"]);
+        let tag = git(&["rev-parse", "reviewed"]);
+        std::fs::write(source.path().join("payload"), "branch tip").unwrap();
+        git(&["commit", "-qam", "new tip"]);
+        let tip = git(&["rev-parse", "HEAD"]);
+        let url = url::Url::from_directory_path(source.path()).unwrap();
+        let hub = hub_dir(home.path());
+        std::fs::create_dir_all(&hub).unwrap();
+        let set_pin = |pin: &str| {
+            let index = serde_json::json!({"plugins": [{"name":"example", "repo":url.as_str(), "sha":pin}]});
+            std::fs::write(hub.join("index.json"), index.to_string()).unwrap();
+        };
+        let install =
+            || install_plugin_request(home.path(), "", Some("example"), Some(&reviewed), true);
+        set_pin(&reviewed);
+        let dir = install().unwrap().dir;
+        set_pin(&tag);
+        install().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("payload")).unwrap(),
+            "reviewed"
+        );
+        std::fs::write(dir.join("keep"), "local state").unwrap();
+        for (bad, reason) in [
+            (tip.as_str(), "inspected SHA"),
+            ("1111111111111111111111111111111111111111", "fetch failed"),
+            ("main", "40-hex"),
+        ] {
+            set_pin(bad);
+            let err = install().unwrap_err();
+            assert!(err.contains(reason), "{err}");
+            assert_eq!(
+                run_git(&["rev-parse", "HEAD"], Some(&dir)).unwrap().trim(),
+                reviewed
+            );
+            assert_eq!(
+                std::fs::read_to_string(dir.join("keep")).unwrap(),
+                "local state"
+            );
+        }
     }
 
     #[test]
