@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 
+import { noteCommittedDraftOwner } from '@/store/draft-url-sync'
 import { activeGatewayConnectionId, requestGatewayForAgent } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
 import {
@@ -131,13 +132,14 @@ function activateWorkspaceDraftOwner(route: AgentProfileRoute): void {
     (activeScope === '' || activeScope === targetScope)
 
   if (alreadyActive) {
+    noteCommittedDraftOwner(route, currentNewChatIntent())
+
     return
   }
 
   const intent = currentNewChatIntent()
   const activation = new AbortController()
   const stopDraft = $freshDraftKey.listen(() => activation.abort())
-
   const stopSession = $selectedStoredSessionId.listen(sessionId => {
     if (sessionId) {
       activation.abort()
@@ -149,6 +151,11 @@ function activateWorkspaceDraftOwner(route: AgentProfileRoute): void {
     rejectIfNotActivated: true,
     signal: activation.signal
   })
+    .then(() => {
+      if (!activation.signal.aborted && currentNewChatIntent() === intent) {
+        noteCommittedDraftOwner(route, intent)
+      }
+    })
     .catch((error: unknown) => {
       if (!activation.signal.aborted && currentNewChatIntent() === intent) {
         notifyError(error, `Failed to open profile "${route.profile}"`)

@@ -1,3 +1,4 @@
+import { getSession, type ProfileScope, type SessionInfo } from '@/ulnclaw'
 import { sameCronSignature } from '@/lib/session-signatures'
 import { isMessagingSource, normalizeSessionSource } from '@/lib/session-source'
 import {
@@ -38,7 +39,6 @@ import {
 } from '@/store/session-removal'
 import { $sessionListSpansProfiles } from '@/store/shell-policy'
 import { $archivedSessions } from '@/store/sidebar-archive'
-import { getSession, type ProfileScope, type SessionInfo } from '@/ulnclaw'
 
 // Sources excluded from flat Recents; `acp` remains eligible in backend project
 // trees (`tui_gateway/methods_projects.py:_PROJECT_TREE_EXCLUDED_SOURCES`), while
@@ -222,7 +222,6 @@ function upsertInSlice(
 ): void {
   setter(prev => {
     const index = prev.findIndex(row => sessionMatchesStoredId(row, patched.id) && rowMatchesOwner(row, owner))
-
     const next =
       index >= 0
         ? prev.map((row, idx) => (idx === index ? patched : row))
@@ -281,11 +280,13 @@ function resolvePatchedLastActive(
   fetched: SessionInfo & { last_activity_at?: number },
   existing: SessionInfo | undefined
 ): number {
+  // Mirror the backend's last_active contract (latest activity or message, else
+  // started_at). ended_at is a close stamp, not activity: background closes
+  // (orphan reap, idle timeout) set it to "now" on long-idle sessions.
   return Math.max(
     Number(existing?.last_active || 0),
     Number(fetched.last_active || 0),
     Number(fetched.last_activity_at || 0),
-    Number(fetched.ended_at || 0),
     Number(fetched.started_at || 0)
   )
 }
@@ -317,15 +318,12 @@ function normalizePatchedRow(
     last_activity_at?: number
     last_read_at?: null | number
   }
-
   const profile = normalizeChangeProfile(fetched.profile || owner.profile)
   const fallbackLastActive = resolvePatchedLastActive(raw, existing)
-
   const isActive =
     fetched.is_active !== undefined
       ? Boolean(fetched.is_active)
       : fetched.ended_at == null && Date.now() / 1000 - fallbackLastActive < 300
-
   const unread = derivePatchedUnread(raw, existing, fallbackLastActive)
   const stampedConnectionId = resolvePatchedConnectionId(fetched, owner, activeConnectionId)
 
@@ -442,13 +440,11 @@ function patchProjectCaches(
   // Match `fetchScopeFor`: pin local secondary refreshes explicitly to `'local'`
   // when a registry connection is active so a remote primary never serves them.
   const routedConnectionId = owner.connectionId ?? (activeConnectionId ? 'local' : null)
-
   const stalePortalProjects = portal.staleProjectIds.map(projectId => ({
     connectionId: routedConnectionId,
     profile: owner.profile,
     projectId
   }))
-
   const needsProjectTreeRefresh = allow.projectTree
     ? patchProjectTreeSessionRow(owner, row).needsProjectTreeRefresh
     : false
@@ -558,7 +554,6 @@ function routePatchedSessionRow(
   if (!existing && !row.title?.trim() && !row.preview?.trim()) {
     const destinationAllowed =
       destination === 'cron' ? allow.cron : destination === 'messaging' ? allow.messaging : allow.recents
-
     const projectSync =
       destination === 'recents'
         ? patchProjectCaches(owner, row, allow, activeConnectionId)
@@ -605,7 +600,6 @@ async function applySingleSessionDelta(
   bootGeneration: number
 ): Promise<SessionDeltaPatchResult> {
   const startedAt = beginDeltaFenceRead()
-
   const stamp: DeltaWriteStamp = {
     bootGeneration,
     startedAt,

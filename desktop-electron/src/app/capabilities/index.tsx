@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
+import type { ProfileScope } from '@/ulnclaw'
 import { type Translations, useI18n } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
 import { invalidateSlashCompletions } from '@/lib/slash-completion-cache'
@@ -16,7 +17,6 @@ import { OFFICIAL_SKILLS_KEY } from '@/store/hub-actions'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { $capabilitiesManagedPerAgent } from '@/store/shell-policy'
 import { usePortalShell } from '@/store/shell-variant'
-import type { ProfileScope } from '@/ulnclaw'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -142,7 +142,6 @@ export function CapabilitiesView({
   // The agent's switches are not on this page: its settings are one inline link in the description
   // (HADESK-336), not a control in either row of the tab header.
   const pageCopy = useCapabilitiesPageCopy(mode === 'connectors')
-
   const pageDescription =
     pageCopy.beforeAgentSettings === undefined ? (
       pageCopy.what
@@ -163,7 +162,6 @@ export function CapabilitiesView({
   const wantsPlugins = modes.includes('plugins')
   const { data: skills, isError: skillsFailed, error: skillsError } = useSkillsQuery(scope.profile, wantsSkills)
   const { data: toolsets, isError: toolsetsFailed } = useToolsetsQuery(scope.profile, wantsToolsets)
-
   const refreshCapabilities = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: SKILLS_QUERY_KEY }),
@@ -194,12 +192,10 @@ export function CapabilitiesView({
   // never falls back to the ambient remote connection (see api/client.ts `capabilityScoped`).
   const messagingConnectionId = profileScopeConnectionId(scope.profile) ?? undefined
   const messagingProfile = typeof scope.profile === 'string' ? scope.profile : (scope.profile?.profile ?? 'default')
-
   const messagingOwner = useMemo(
     () => ({ connectionId: messagingConnectionId, profile: messagingProfile }),
     [messagingConnectionId, messagingProfile]
   )
-
   // MCP and Plugins load independently of the installed Skills/Tools lists.
   const pending = mode === 'toolsets' && !(skills && toolsets)
   const redesignedInventory = presentation.inventoryFrame
@@ -292,7 +288,6 @@ export function CapabilitiesView({
     mode,
     connectorsSubview
   )
-
   const meta = capabilitiesShellMeta({
     catalogDrilldown,
     connCopy,
@@ -308,12 +303,11 @@ export function CapabilitiesView({
     toolsets
   })
 
-  const { secondary: secondaryAction, trailing: searchTrailingAction } = capabilitiesHeaderActions(
-    presentation,
-    mode,
-    scope,
-    agentControls
-  )
+  const {
+    header: pageHeaderActions,
+    secondary: secondaryAction,
+    trailing: searchTrailingAction
+  } = capabilitiesHeaderActions(presentation, mode, scope, agentControls)
 
   const shellProps: React.ComponentProps<typeof PageSearchShell> & { 'data-capabilities-v2'?: true } = {
     ...props,
@@ -321,6 +315,7 @@ export function CapabilitiesView({
     'data-capabilities-v2': presentation.pageFrame || undefined,
     hideHeader: meta.hideHeader,
     onTabChange: id => setMode(id as CapabilityMode),
+    pageActions: pageHeaderActions,
     pageDescription: meta.pageDescription,
     pageTitle: meta.pageTitle,
     // Every tab renders the shared CapabilitySearch beside its own results.
@@ -345,7 +340,12 @@ export function CapabilitiesView({
   }
 
   return presentation.pageFrame ? (
-    <CountedCapabilitiesShell {...shellProps} pluginsReachable={pluginsReachable} scope={scope.profile} />
+    <CountedCapabilitiesShell
+      {...shellProps}
+      pluginsReachable={pluginsReachable}
+      providerApps={redesignedInventory && !presentation.agentLayout}
+      scope={scope.profile}
+    />
   ) : (
     <PageSearchShell {...shellProps} />
   )
@@ -354,25 +354,31 @@ export function CapabilitiesView({
 interface CountedCapabilitiesShellProps extends React.ComponentProps<typeof PageSearchShell> {
   scope: ProfileScope
   pluginsReachable: boolean
+  /** The Connections page lists model provider apps (ChatGPT); its Apps count includes them. */
+  providerApps: boolean
 }
 
 /** The redesigned page also counts Plugins and Connectors on their tabs (919:9095); `null` reserves a
  *  count still loading. Their reads mount with this frame only, so classic and embedded views,
  *  which show no such counts, never fetch them. */
-function CountedCapabilitiesShell({ pluginsReachable, scope, tabs, ...props }: CountedCapabilitiesShellProps) {
+function CountedCapabilitiesShell({
+  pluginsReachable,
+  providerApps,
+  scope,
+  tabs,
+  ...props
+}: CountedCapabilitiesShellProps) {
   const hasPluginsTab = Boolean(tabs?.some(tab => tab.id === 'plugins'))
   const hasConnectorsTab = Boolean(tabs?.some(tab => tab.id === 'connectors'))
   const hasMessagingTab = Boolean(tabs?.some(tab => tab.id === 'messaging'))
   const plugins = usePluginsCount(scope, pluginsReachable && hasPluginsTab)
-  const connectors = useConnectorsCount(scope, hasConnectorsTab)
+  const connectors = useConnectorsCount(scope, hasConnectorsTab, providerApps)
   const messaging = useMessagingCount(scope, hasMessagingTab)
-
   const counts: Partial<Record<string, CapabilityCount>> = {
     ...(hasConnectorsTab && { connectors }),
     ...(hasMessagingTab && { messaging }),
     ...(pluginsReachable && hasPluginsTab && { plugins })
   }
-
   const counted = tabs?.map((tab): PageShellTab => {
     const count = counts[tab.id]
 
@@ -622,15 +628,16 @@ function capabilitiesShellMeta({
   }
 }
 
-/** Classic keeps the scope selector beside the search; the catalog tabs hand the scope to their own
- *  tools row (HADESK-336). Connections and Messaging keep it beside their one-row toolbar, so those
- *  pages never grow a second row. */
+/** Classic keeps the scope selector beside the search; the catalog tabs hand the inventory's scope
+ *  to the page header (HADESK-624) — above the tab row, so it visibly governs both tabs — while the
+ *  tools row below stays the tab's own. Connections and Messaging keep it beside their one-row
+ *  toolbar, so those pages never grow a second row. */
 function capabilitiesHeaderActions(
   presentation: CapabilitiesPresentation,
   mode: CapabilityMode,
   scope: CapabilityScope,
   agentControls: boolean
-): { secondary?: React.ReactNode; trailing?: React.ReactNode } {
+): { header?: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode } {
   if (presentation.headerScope) {
     return { trailing: mode === 'plugins' ? undefined : <CapabilityScopeSelector scope={scope} /> }
   }
@@ -639,16 +646,17 @@ function capabilitiesHeaderActions(
     return {}
   }
 
-  const scopeEl = (
-    <div className="capability-header-scope" data-slot="capability-scope">
-      <CapabilityScopeSelector quiet scope={scope} />
-    </div>
-  )
+  const scopeEl =
+    scope.options.length > 1 ? (
+      <div className="capability-header-scope" data-slot="capability-scope">
+        <CapabilityScopeSelector align="start" quiet scope={scope} />
+      </div>
+    ) : undefined
 
-  // Passing `secondary` is what mounts the row below the tabs: only Plugins and Skills have tools
-  // of their own to put there. Every other tab keeps the header it had before HADESK-336.
+  // `secondary: null` still mounts the tools row: the catalog portals its toolbar into it even when
+  // the page itself has no action left to place there.
   if (mode === 'plugins' || mode === 'skills') {
-    return { secondary: scopeEl }
+    return { header: scopeEl, secondary: null }
   }
 
   return { trailing: scopeEl }
@@ -708,7 +716,6 @@ function capabilityTabs(
     messaging: { label: t.sidebar.nav.messaging },
     toolsets: { label: t.skills.tabToolsets, meta: toolsets ? visibleToolsetCount(toolsets) : null }
   }
-
   return modes.map(id => ({ id, ...tabs[id] }))
 }
 

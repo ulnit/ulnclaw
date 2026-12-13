@@ -347,6 +347,11 @@ function setSensitiveUlnclawHome(ulnclawHome: null | string | undefined) {
   ulnclawHomes = [...new Set(homes)]
 }
 
+/** The ulnclaw homes registered with `setSensitiveUlnclawHome` (given spelling and realpath). */
+function sensitiveulnclawHomes(): readonly string[] {
+  return ulnclawHomes
+}
+
 function realpathOrNull(filePath: string): null | string {
   try {
     return fs.realpathSync.native(filePath)
@@ -788,7 +793,6 @@ async function readFileDataUrlForIpc(
     resolved = await validateReadableResolvedPathForIpc(initialResolvedPath, options)
   } catch (error) {
     const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined
-
     const decoded =
       code === 'ENOENT' ? percentDecodedResolvedPathCandidate(filePath, initialResolvedPath, options.baseDir) : null
 
@@ -875,6 +879,7 @@ export {
   SAFE_STORAGE_ENCODING,
   SECRET_FILE_MODE,
   sensitiveFileBlockReason,
+  sensitiveulnclawHomes,
   setSensitiveUlnclawHome,
   TEXT_PREVIEW_SOURCE_MAX_BYTES,
   tightenSecretFileMode,

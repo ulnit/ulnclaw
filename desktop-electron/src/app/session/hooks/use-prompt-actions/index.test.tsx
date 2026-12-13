@@ -1,9 +1,10 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { JsonRpcGatewayError } from '@ulnclaw/shared'
 import type { GatewayEventName } from '@ulnclaw/shared'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
 import type { MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getLatestSessionMessages, getSession } from '@/ulnclaw'
 import { en } from '@/i18n/en'
 import { textPart } from '@/lib/chat-messages'
 import { createClientSessionState } from '@/lib/chat-runtime'
@@ -30,7 +31,6 @@ import {
 } from '@/store/session'
 import { dropSessionState, publishSessionState } from '@/store/session-states'
 import { $wakeWord, resetWakeWordState } from '@/store/wake-word'
-import { getLatestSessionMessages, getSession } from '@/ulnclaw'
 
 import { actRender, Harness, type HarnessHandle, RUNTIME_SESSION_ID, sessionInfo } from './index-test-utils'
 import { clearStoredJournal, storedJournal } from './prepared-submissions-test-utils'
@@ -112,7 +112,7 @@ describe('durable submit acknowledgement', () => {
     const entries = new Map<string, string>()
     const previous = window.ulnclawDesktop
     // The private-file journal accepts the preparation write, then the disk fills before retirement.
-    window.ulnclawDesktop = { ...previous, preparedSubmissions: {
+    window.ulnclawDesktop = { ...previous, notify: vi.fn(async () => true), preparedSubmissions: {
       read: async () => JSON.stringify(Object.fromEntries([...entries].map(([key, entry]) => [key, JSON.parse(entry)]))),
       update: async (key, entry) => {
         if (entry === null) {throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })}

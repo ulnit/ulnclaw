@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, expect, it, vi } from 'vitest'
 
-import { syncApprovalModeForProfile } from '@/store/approval-mode'
+import { getApiRequestProfile } from '@/ulnclaw'
+import { syncApprovalModeForOwner } from '@/store/approval-mode'
 import { activeGatewayProfileKey, requestGatewayForProfile, setPrimaryGateway } from '@/store/gateway'
 import { $activeGatewayProfile } from '@/store/profile'
-import { getApiRequestProfile } from '@/ulnclaw'
 
 // A Webapp tab's one socket answers for the profile its gateway runs as, and the gateway refuses a
 // request naming a profile it does not serve (`profile_mismatch`). Boot requests that name the tab's
@@ -31,9 +31,9 @@ it('a Webapp tab starts on the profile its gateway runs as, so a boot request na
   // The status bar's approval-mode read, as it runs on the tab's socket once it opens.
   const request = vi.fn(async () => ({ value: 'manual' }))
   setPrimaryGateway({ connectionState: 'open', request } as never, $activeGatewayProfile.get())
-  await syncApprovalModeForProfile(
+  await syncApprovalModeForOwner(
     (method, params) => requestGatewayForProfile($activeGatewayProfile.get(), method, params),
-    $activeGatewayProfile.get()
+    { profile: $activeGatewayProfile.get() }
   )
 
   expect(request).toHaveBeenCalledWith('config.get', { key: 'approvals.mode', profile: 'solo' })

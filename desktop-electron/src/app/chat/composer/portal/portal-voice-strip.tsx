@@ -16,6 +16,7 @@ import type { ProfileInfo } from '@/types/ulnclaw'
 
 import { GHOST_ICON_BTN } from '../control-classes'
 import type { ConversationStatus } from '../hooks/use-voice-conversation'
+import { VoiceSpeechFailureNotice } from '../voice-speech-failure-notice'
 
 import { PORTAL_TIP_DELAY } from './tip'
 import type { PortalConversation } from './types'
@@ -56,7 +57,6 @@ function localAgentName(
 ): string {
   const local = profiles.find(candidate => candidate.name === key)
   const legacyKey = activeConnectionId ? null : 'local'
-
   const title = metaTitle(metaByName, [
     owner ? `${owner}::${key}` : '',
     activeConnectionId ? `${activeConnectionId}::${key}` : '',
@@ -124,6 +124,25 @@ export function PortalVoiceGlow({
   )
 }
 
+type VoiceStripCopy = Pick<
+  ReturnType<typeof useI18n>['t']['composer'],
+  'ulnclawListening' | 'ulnclawTalking' | 'thinking' | 'transcribing'
+>
+
+/** The spoken state after the mic: the reply plays, your words are transcribed, or the agent
+ *  works on its answer (the same states the classic conversation pill names). */
+const VOICE_STRIP_LABEL: Record<ConversationStatus, (agent: string, c: VoiceStripCopy) => string> = {
+  idle: (agent, c) => c.ulnclawListening(agent),
+  listening: (agent, c) => c.ulnclawListening(agent),
+  speaking: (agent, c) => c.ulnclawTalking(agent),
+  thinking: (_agent, c) => c.thinking,
+  transcribing: (_agent, c) => c.transcribing
+}
+
+function voiceStripLabel(status: ConversationStatus, agent: string, c: VoiceStripCopy): string {
+  return VOICE_STRIP_LABEL[status](agent, c)
+}
+
 interface PortalVoiceStripProps {
   connectionId?: null | string
   conversation: PortalConversation
@@ -137,12 +156,7 @@ export function PortalVoiceStrip({ connectionId, conversation, disabled, profile
   const c = t.composer
   const agent = useAgentName(profile, connectionId)
   const speaking = conversation.status === 'speaking'
-
-  const label = conversation.muted
-    ? c.ulnclawMuted(agent)
-    : speaking
-      ? c.ulnclawTalking(agent)
-      : c.ulnclawListening(agent)
+  const label = conversation.muted ? c.ulnclawMuted(agent) : voiceStripLabel(conversation.status, agent, c)
 
   return (
     <div
@@ -152,11 +166,12 @@ export function PortalVoiceStrip({ connectionId, conversation, disabled, profile
       data-speaking={speaking ? '' : undefined}
     >
       <span className="portal-voice-avatar">
-        <AgentOrb profile={profile || undefined} size={32} />
+        <AgentOrb connectionId={connectionId} profile={profile || undefined} size={32} />
       </span>
       <span className="portal-voice-status" data-slot="portal-voice-status">
         {label}
       </span>
+      <VoiceSpeechFailureNotice />
       <Tip delayDuration={PORTAL_TIP_DELAY} hoverable label={conversation.muted ? c.unmuteMic : c.muteMic} placement="control">
         <Button
           aria-label={conversation.muted ? c.unmuteMic : c.muteMic}

@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import { batch } from 'nanostores'
 
 import { clearPlaybackSourceCache } from '@/lib/playback-source-cache'
+import { _resetDraftUrlSyncForTests } from '@/store/draft-url-sync'
 
 import { MockApiClient } from './mock-api-client'
 
@@ -50,7 +51,6 @@ export function installTrackedTimers<TId>(
 
   const trackedSetTimeout = (handler: TimerHandler, timeout?: number, ...args: unknown[]): TId => {
     let id: TId
-
     const wrapped =
       typeof handler === 'function'
         ? (...cbArgs: unknown[]) => {
@@ -191,6 +191,7 @@ export function clearUlnclawGlobalKeys(target: object): void {
 export function resetSharedDesktopTestCaches(): void {
   MockApiClient.clearMockResponses()
   clearPlaybackSourceCache()
+  _resetDraftUrlSyncForTests()
 }
 
 export function flushNanostoresBatchQueue(): void {

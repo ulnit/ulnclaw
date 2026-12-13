@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ulnclawConnection } from '@/global'
+import { type SessionInfo, setApiRequestConnection, type SidebarSessionsResponse } from '@/ulnclaw'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { $queuedPromptsBySession, enqueueQueuedPrompt, getQueuedPrompts } from '@/store/composer-queue'
 import { $cronJobs, setCronJobs } from '@/store/cron'
@@ -46,7 +47,6 @@ import {
   recordSessionEventScope
 } from '@/store/session-states'
 import { resetSidebarSnapshotLiveState } from '@/store/sidebar-snapshot'
-import { type SessionInfo, setApiRequestConnection, type SidebarSessionsResponse } from '@/ulnclaw'
 
 import { deferred } from '../../../test/deferred'
 
@@ -1703,5 +1703,33 @@ describe('HADESK-439: settled empty lists do not flash loading skeletons on idle
       await result.current.refreshSessions()
     })
     expect($sessionsLoadError.get()).toBe(false)
+  })
+
+  it('excludes dynamically discovered plugin messaging sources from recents so plugin chats never appear in both $sessions and $messagingSessions', async () => {
+    const { registerMessagingPlatformSources, resetDiscoveredMessagingSourcesForTests } =
+      await import('@/lib/session-source')
+    registerMessagingPlatformSources(['customchat'])
+
+    try {
+      const localRow = row('loc-1', { source: 'desktop' })
+      const pluginRow = row('plug-1', { source: 'customchat' })
+      listSidebarSessions.mockResolvedValueOnce({
+        cron: { sessions: [], truncated: false },
+        messaging: { sessions: [pluginRow], truncated: false },
+        recents: { sessions: [localRow, pluginRow], truncated: false }
+      })
+
+      const { result } = renderHook(() => useSessionListActions({ profileScope: 'default' }))
+      await act(async () => {
+        await result.current.refreshSessions()
+      })
+
+      const call = listSidebarSessions.mock.calls.at(-1)?.[0] as { recentsExclude?: string[] }
+      expect(call.recentsExclude).toContain('customchat')
+      expect($sessions.get().map(s => s.id)).toEqual(['loc-1'])
+      expect($messagingSessions.get().map(s => s.id)).toEqual(['plug-1'])
+    } finally {
+      resetDiscoveredMessagingSourcesForTests()
+    }
   })
 })

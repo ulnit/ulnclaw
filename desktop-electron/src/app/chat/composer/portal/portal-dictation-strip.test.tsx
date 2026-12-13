@@ -18,6 +18,8 @@ function wrapper({ children }: { children: ReactNode }) {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   window.window.document.body
     .querySelectorAll('[data-slot="tooltip-content"], [role="menu"]')
     .forEach(node => node.remove())
@@ -44,7 +46,6 @@ describe('PortalDictationStrip', () => {
 
   it('leaves Escape to an open tooltip or menu first', () => {
     const cancel = vi.fn()
-
     const view = render(
       <PortalDictationStrip
         activity={{ elapsedSeconds: 3, levelStore: atom(0.2), status: 'recording' }}
@@ -112,6 +113,45 @@ describe('PortalDictationStrip', () => {
     expect(screen.getByRole('button', { name: 'Stop and send' }).className).toContain('portal-composer-send')
   })
 
+  it('spans a wide lane with bars instead of leaving its left side empty (#167878)', async () => {
+    const contentWidth = 826 // an 838px lane inside its 6px side padding
+
+    // A delivering observer, installed before a fresh module graph builds the shared one.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+
+        observe(target: Element) {
+          this.callback([{ contentRect: { width: contentWidth }, target } as unknown as ResizeObserverEntry], this as never)
+        }
+
+        unobserve() {}
+
+        disconnect() {}
+      }
+    )
+    vi.resetModules()
+    const { I18nProvider: FreshI18n } = await import('@/i18n')
+    const { PortalDictationStrip: FreshStrip } = await import('./portal-dictation-strip')
+
+    const view = render(
+      <FreshI18n configClient={null} initialLocale="en">
+        <FreshStrip
+          activity={{ elapsedSeconds: 1, levelStore: atom(0.5), status: 'recording' }}
+          cancel={vi.fn()}
+          onStop={vi.fn()}
+          onStopAndSend={vi.fn()}
+        />
+      </FreshI18n>
+    )
+
+    const bars = view.container.querySelectorAll('.portal-dictation-wave-bar').length
+
+    // 3px bars on a 6px pitch: the row covers the lane's whole content box.
+    expect(bars * 6 - 3).toBeGreaterThanOrEqual(contentWidth)
+  })
+
   it('keeps the three explicit controls working', () => {
     const cancel = vi.fn()
     const onStop = vi.fn()
@@ -140,12 +180,10 @@ describe('PortalDictationStrip', () => {
   it('pins × / lane / timer / ■ / ↑ in place through recording → transcribing', () => {
     const levelStore = atom(0.4)
     const props = { cancel: vi.fn(), onStop: vi.fn(), onStopAndSend: vi.fn() }
-
     const view = render(
       <PortalDictationStrip activity={{ elapsedSeconds: 3, levelStore, status: 'recording' }} {...props} />,
       { wrapper }
     )
-
     const strip = view.container.querySelector<HTMLElement>('[data-slot="portal-dictation-strip"]')
 
     expect(strip).toBeTruthy()
@@ -160,7 +198,6 @@ describe('PortalDictationStrip', () => {
       lanes: strip!.querySelectorAll('.portal-dictation-lane').length,
       timer: strip!.querySelector('[data-slot="portal-dictation-timer"]')?.textContent
     })
-
     const recording = layout()
 
     // Recording: the waveform IS the flexible lane, not a bare SVG beside the timer.

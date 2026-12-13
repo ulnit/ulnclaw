@@ -1,6 +1,8 @@
 import { isGatewayReauthRequired, resolveGatewayWsUrl } from '@ulnclaw/shared'
 
+import type { GatewayDialTarget } from '@/api/client'
 import type { ulnclawConnection } from '@/global'
+import type { ulnclawGateway } from '@/ulnclaw'
 import { UnservedProfileError } from '@/lib/browser-served-profiles'
 import { CloudMachineAsleepError, cloudSignInRefusalOf, offerCloudSignInRefusal } from '@/lib/browser-transport'
 import { cloudSignInNoticeId } from '@/lib/cloud-signin-refusal'
@@ -14,7 +16,6 @@ import {
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { keptRouteOpened } from '@/store/gateway-kept-routes'
 import { $notifications, dismissNotification } from '@/store/notifications'
-import type { ulnclawGateway } from '@/ulnclaw'
 
 // How long a mid-dial activation holds its prune lease: it must outlast every
 // dial the renderer still treats as in flight, or the pruner reaps the switch
@@ -86,6 +87,10 @@ export interface Secondary {
   /** Consecutive automatic dials that stalled (slot wait / dial timeout)
    *  rather than failing fast; see SECONDARY_STALLED_DIAL_BUDGET. */
   stalledDials: number
+  /** Consecutive stall parkings since the last open; paces the keeper's slow retry. */
+  stallParks: number
+  /** When the keeper may retry a stall-parked scope; null when not stall-parked. */
+  stallRetryAt: null | number
   reconnecting: boolean
   /** A material connection edit is waiting for live owners to drain. */
   pendingConnectionRedial: boolean
@@ -216,7 +221,6 @@ function wakingCloudRow(entry: Pick<Secondary, 'connectionId'>, wake: boolean) {
  *  saying so, as the Webapp's does, inside the one shared budget (CLOUD_WAKE_TIMEOUT_MS). */
 export function wakingDial<T>(entry: Pick<Secondary, 'connectionId'>, wake: boolean, dial: Promise<T>): Promise<T> {
   const row = wakingCloudRow(entry, wake)
-
   const typed = dial.catch(error => {
     throw dialFailure(error, wake)
   })
@@ -250,3 +254,8 @@ export function routeOpened(entry: Pick<Secondary, 'connectionId' | 'profile'>):
     dismissNotification(prompt)
   }
 }
+
+/** What a secondary declares for: its descriptor under the connection id its requests are tagged with (a legacy
+ *  profile route's descriptor may name a registry connection the app does not judge them as). */
+export const secondaryDialTarget = (entry: Pick<Secondary, 'connection' | 'connectionId'>): GatewayDialTarget | null =>
+  entry.connection && { ...entry.connection, connectionId: entry.connectionId ?? undefined }

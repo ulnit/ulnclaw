@@ -5,6 +5,8 @@ import { createElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationStack } from '@/components/notifications'
+import type * as ulnclaw from '@/ulnclaw'
+import { getStatus } from '@/ulnclaw'
 import { I18nProvider, type Locale, resolveTranslations, TRANSLATIONS } from '@/i18n'
 import { $freeTierStatus } from '@/store/free-tier'
 import { $setupReadyTick, notifySetupReady } from '@/store/live-sync'
@@ -12,13 +14,13 @@ import { $notifications, clearNotifications } from '@/store/notifications'
 import { $desktopOnboarding, refreshOnboarding } from '@/store/onboarding'
 import { markOnboardingDecided } from '@/store/onboarding-presence'
 import { $currentModel } from '@/store/session'
-import { getStatus } from '@/ulnclaw'
 
 import { deferred } from '../../../test/deferred'
 
 import { useStatusSnapshot } from './use-status-snapshot'
 
-vi.mock('@/ulnclaw', () => ({
+vi.mock('@/ulnclaw', async importOriginal => ({
+  ...(await importOriginal<typeof ulnclaw>()),
   getStatus: vi.fn()
 }))
 

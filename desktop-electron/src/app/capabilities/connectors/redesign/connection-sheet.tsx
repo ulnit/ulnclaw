@@ -4,13 +4,13 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Sheet, SheetContent } from '@/components/ui/sheet'
+import type { ProfileScope } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { useRootAttribute } from '@/lib/root-attribute'
 import { notify, readableError } from '@/store/notifications'
-import type { ProfileScope } from '@/ulnclaw'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'
-import { $accountOperations, accountOperationFor } from '../data/account-operations'
+import { $accountOperations, type AccountOperation, accountOperationFor, retryable } from '../data/account-operations'
 import { accountName, memberRevision } from '../data/join'
 import type { WriteOutcome } from '../data/mutations'
 import { type HostedConnectorsView, useConnectorTools } from '../data/queries'
@@ -68,11 +68,15 @@ export interface ConnectionSheetProps {
   onRemoveLocalServer: () => void
   onRenameAccount: (connectionId: string, alias: string) => Promise<WriteOutcome>
   onRenameOpened?: () => void
+  /** Sends a failed sign-in's own request again, so the backend mints a fresh link on that operation. */
+  onRetry?: (operation: AccountOperation) => void
   onStopWaiting?: (card: ConnectorCardModel) => void
   onToggleForMe?: (next: boolean) => void
   open?: boolean
   pendingRename?: PendingRename | null
   profile: ProfileScope
+  /** A sign-in request for this app is in flight; Try again stays disabled until it settles. */
+  retrying?: boolean
   togglePending: boolean
 }
 
@@ -95,11 +99,13 @@ export function ConnectionSheet({
   onRemoveLocalServer,
   onRenameAccount,
   onRenameOpened,
+  onRetry,
   onStopWaiting,
   onToggleForMe,
   open = true,
   pendingRename = null,
   profile,
+  retrying = false,
   togglePending
 }: ConnectionSheetProps) {
   const copy = useConnectionsCopy()
@@ -118,16 +124,19 @@ export function ConnectionSheet({
   const hostedConnected = hostedWay?.connected === true
   const localInstalled = local !== null
   const localMode = !hostedConnected && localInstalled
-
   const tools = useConnectorTools(
     profile,
     hostedWay === null || localMode ? null : card.slug,
     hosted.listSlugs.has(card.slug)
   )
-
   const localTools = useLocalTools(controller, card, localMode)
   const connected = hostedConnected || localInstalled
-  const waiting = !hostedConnected && (hostedWay?.state === 'connecting' || (operation !== null && !operation.settled))
+  // A sign-in whose every app failed or expired waits on no browser: the account card shows why instead.
+  // Read `operation` before `retryable`: its type guard narrows `operation` to never on the false branch.
+  const waiting =
+    !hostedConnected &&
+    (hostedWay?.state === 'connecting' || (operation !== null && !operation.settled)) &&
+    !retryable(operation)
 
   const [banner, setBanner] = useState<SheetBannerState | null>(null)
   const [busy, setBusy] = useState(false)
@@ -254,7 +263,6 @@ export function ConnectionSheet({
   }
 
   const serverName = localServerName(card)
-
   const refreshTools = () => {
     if (hostedConnected) {
       tools.refresh()
@@ -266,7 +274,6 @@ export function ConnectionSheet({
   }
 
   const canReconnectLocal = localMode && canReauthenticateLocal(controller.servers[serverName], local)
-
   const reconnect = () => {
     if (hostedConnected) {
       onReconnect(accounts.length === 1 ? accounts[0] : undefined)
@@ -276,11 +283,9 @@ export function ConnectionSheet({
 
     void controller.authenticate(serverName)
   }
-
   const toolsEditable = canEditSheetTools(localMode, agentControls, hostedConnected, hosted)
   const plugin = card.plugin
   const openPlugins = plugin && onOpenPlugins ? () => onOpenPlugins(plugin) : undefined
-
   const menu = connected ? (
     <HeaderMenu
       canReconnect={canReconnectLocal}
@@ -353,9 +358,11 @@ export function ConnectionSheet({
                 onRemove={account => void removeAccount(account)}
                 onRename={onRenameAccount}
                 onRenamed={alias => setBanner({ kind: 'success', text: copy.toast.renamed(alias) })}
+                onRetry={onRetry}
                 onStopWaiting={onStopWaiting}
                 operation={operation}
                 renameAccountId={renameAccountId}
+                retrying={retrying}
                 waiting={waiting}
               />
 

@@ -1,4 +1,3 @@
-import { LOCAL_CONNECTION_ID } from '@ulnclaw/shared'
 import { atom } from 'nanostores'
 
 import { translateNow } from '@/i18n'
@@ -97,19 +96,6 @@ export async function copyFilePath(path: string): Promise<void> {
   } catch (error) {
     notifyError(error, translateNow('common.copyFailed'))
   }
-}
-
-/** Whether "Open containing folder" can work for a session's workspace: only
- *  when that session's backend is this computer. A row tagged with a Connections
- *  gateway other than `local` runs there; an untagged row runs on the window's
- *  primary, remote or not (the rule the sidebar menus already apply). */
-export function shouldOfferLocalReveal(
-  connectionId: null | string | undefined,
-  primaryRemote = isDesktopFsRemoteMode()
-): boolean {
-  const tagged = String(connectionId || '').trim()
-
-  return tagged ? tagged === LOCAL_CONNECTION_ID : !primaryRemote
 }
 
 /** Remote Files panel can list gateway files; Reveal and Delete (OS Trash) are
@@ -266,11 +252,9 @@ async function withFileMutationLock<T>(
   }
 
   let release!: () => void
-
   const done = new Promise<void>(resolve => {
     release = resolve
   })
-
   const handle: ActiveFileMutation = { done, paths, scopeKey }
   activeFileMutations.push(handle)
 
@@ -302,7 +286,6 @@ export async function executeFileRename(
   scope?: DesktopFsOperationScope
 ): Promise<string> {
   const resolvedScope = scope ?? captureDesktopFsOperationScope()
-
   // Capture the preview profile bucket before queuing so a primary connection
   // without an explicit `profile` still retargets its original bucket if the
   // user switches preview profiles mid-flight, while locking on the actual
@@ -310,7 +293,6 @@ export async function executeFileRename(
   const originProfileKey = resolvedScope.profile
     ? normalizeProfileKey(resolvedScope.profile) || 'default'
     : getPreviewScope()
-
   const requestRouteKey = desktopFsRequestRouteKey({ operationScope: resolvedScope })
   const targetHint = siblingRenameTarget(path, newName)
   const lockPaths = targetHint ? [path, targetHint] : [path]
@@ -329,7 +311,6 @@ export async function executeFileRename(
             connectionId: resolvedScope.connectionId,
             profile: originProfileKey
           })
-
       const nextPath = await renameDesktopPath(path, newName, resolvedScope)
       recordCommittedFileRename(requestRouteKey, path)
 

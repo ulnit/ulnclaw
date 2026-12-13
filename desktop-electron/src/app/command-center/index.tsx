@@ -1,5 +1,5 @@
-import { useStore } from '@nanostores/react'
 import { compactNumber } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { LogSearchField, useLogSearch } from '@/components/chat/log-search'
@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
 import { Tip } from '@/components/ui/tooltip'
+import { getActionStatus, getLogs, getStatus, getUsageAnalytics, restartGateway, updateulnclaw } from '@/ulnclaw'
+import type { ActionStatusResponse, AnalyticsResponse, SessionInfo, StatusResponse } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
 import {
@@ -33,8 +35,6 @@ import { $pinnedSessionIds, pinSession, SIDEBAR_SESSIONS_PAGE_SIZE, unpinSession
 import { notify } from '@/store/notifications'
 import { $sessionProfilesTruncated, $sessions, sessionPinId } from '@/store/session'
 import { confirmSharedGatewayRestart } from '@/store/system-actions'
-import { getActionStatus, getLogs, getStatus, getUsageAnalytics, restartGateway, updateulnclaw } from '@/ulnclaw'
-import type { ActionStatusResponse, AnalyticsResponse, SessionInfo, StatusResponse } from '@/ulnclaw'
 
 import { SidebarLoadMoreRow } from '../chat/sidebar/load-more-row'
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
@@ -651,11 +651,11 @@ export function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePa
             {cc.dailyTokens}
           </span>
           <span className="flex items-center gap-3 text-[0.65rem] text-(--ui-text-tertiary)">
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 capitalize">
               <span className="size-2 rounded-[1px] bg-[color:var(--dt-primary)]/60" /> {cc.input}
             </span>
             {/* The output series' chart hue (with its bars below), not a success status. */}
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 capitalize">
               <span className="size-2 rounded-[1px] bg-emerald-500/70" /> {cc.output}
             </span>
           </span>

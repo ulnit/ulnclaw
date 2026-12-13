@@ -20,6 +20,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
+mod session_control;
+
 use crate::gateway::GatewayState;
 
 /// `GET /api/ws` — upgrade to the live event socket.
@@ -334,6 +336,8 @@ async fn dispatch(
             note_device_on_session(&device_transport, &result);
             result
         }
+        "session.control.read" => session_control::handle(state, params, false),
+        "session.control" => session_control::handle(state, params, true),
         "session.interrupt" => session_interrupt(params),
         "session.resume" => {
             let result = session_resume(state, params);
@@ -731,6 +735,7 @@ fn session_create(state: Arc<GatewayState>, params: Value) -> Result<Value, Stri
         info["service_tier"] = json!(if fast { "priority" } else { "" });
     }
 
+    session_control::attach(&state, &session_id);
     let seed_wire: Vec<Value> = seed
         .iter()
         .map(|message| json!({"role": message.role, "content": message.content}))
@@ -791,7 +796,9 @@ fn session_resume(state: Arc<GatewayState>, params: Value) -> Result<Value, Stri
         .store
         .ensure_session(&session_id, source, None, None)
         .map_err(|e| e.to_string())?;
-    Ok(json!({"session_id": session_id}))
+    let messages = state.store.load_messages(&session_id).map_err(|e| e.to_string())?;
+    session_control::attach(&state, &session_id);
+    Ok(json!({"session_id": session_id, "messages": messages}))
 }
 
 fn session_close(state: Arc<GatewayState>, params: Value) -> Result<Value, String> {
@@ -799,6 +806,7 @@ fn session_close(state: Arc<GatewayState>, params: Value) -> Result<Value, Strin
         .get("session_id")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    session_control::close(session_id);
     let _ = state.store.end_session(session_id, "closed");
     publish(
         session_id,
@@ -1161,6 +1169,11 @@ fn slash_exec(state: Arc<GatewayState>, params: Value) -> Result<Value, String> 
                     manager.clear();
                     "✓ Goal cleared.".to_string()
                 }
+                "unwait" => if manager.stop_waiting() {
+                    "✓ Goal wait cleared.".into()
+                } else {
+                    "No active wait.".into()
+                },
                 other => return Err(format!("unknown goal subcommand: {other}")),
             };
             Ok(json!({ "output": output }))
@@ -2638,6 +2651,94 @@ mod tests {
     use crate::provider::openai::OpenAiProvider;
     use crate::session::sqlite::SqliteSessionStore;
     use crate::tools::ToolRegistry;
+
+    #[tokio::test]
+    async fn session_control_empty_read() {
+        let state = test_state();
+        let params = json!({"session_id":"empty-control"});
+        t_dispatch(state.clone(), "session.resume", params.clone()).await.unwrap();
+        let reply = t_dispatch(state, "session.control.read", params).await.unwrap();
+        assert_eq!(reply, json!({"control": {
+            "goal": null, "loop": null, "heartbeat": null, "revision": "", "updated_at": 0
+        }}));
+    }
+
+    #[tokio::test]
+    async fn session_control_lazy_and_closed() {
+        let state = test_state();
+        let created = t_dispatch(state.clone(), "session.create", json!({})).await.unwrap();
+        let id = created["session_id"].as_str().unwrap();
+        let params = json!({"session_id":id});
+        let read = || t_dispatch(state.clone(), "session.control.read", params.clone());
+        assert_eq!(read().await.unwrap()["control"]["revision"], "");
+        assert!(state.store.get_session_row(id).unwrap().is_none());
+        t_dispatch(state.clone(), "session.close", params.clone()).await.unwrap();
+        assert!(read().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn session_control_heartbeat_revision_and_actions() {
+        let state = test_state();
+        let id = "control-heart";
+        state.store.ensure_session(id, "desktop", None, None).unwrap();
+        let h = json!({"prompt":"check","status":"active","interval_seconds":600,
+            "created_at":3.0,"last_fired_at":5.0,"fire_count":2,"private":"hidden"});
+        state.store.set_meta("heartbeat:control-heart", &h.to_string()).unwrap();
+        let params = json!({"session_id":id});
+        let read = || t_dispatch(state.clone(), "session.control.read", params.clone());
+        let result = read().await.unwrap();
+        assert_eq!(result, read().await.unwrap());
+        assert_eq!(result["control"]["revision"], "a0d7887c58b9be8646206bb6de0f521e93c472e186a79fc05721dd598956e4f5");
+        assert_eq!(result["control"]["updated_at"], 5.0);
+        assert!(!result.to_string().contains("hidden"));
+        for (action, status) in [("heartbeat.pause", "paused"), ("heartbeat.resume", "active"), ("heartbeat.clear", "")] {
+            let r = t_dispatch(state.clone(), "session.control", json!({"session_id":id,"action":action})).await.unwrap();
+            assert_eq!(r["control"]["heartbeat"]["status"].as_str().unwrap_or_default(), status);
+            assert_eq!(r["control"], read().await.unwrap()["control"]);
+        }
+    }
+
+    #[tokio::test]
+    async fn session_control_persisted_actions_and_event() {
+        let state = test_state();
+        let id = "control-goal";
+        state.store.ensure_session(id, "desktop", None, None).unwrap();
+        let mut goal = crate::goals::GoalManager::new(id, Some(state.store.clone()), 7);
+        let mut g = goal.set("ship", None, None).unwrap();
+        g.last_verdict = Some("needs_user".into());
+        g.waiting_until = 4102444800.0;
+        crate::goals::save_goal(&state.store, id, &g);
+        let mut task = crate::loops::LoopManager::new(id, Some(state.store.clone()));
+        task.set("watch", Some(600), 2, "", None, false, false).unwrap();
+        let read = || t_dispatch(state.clone(), "session.control.read", json!({"session_id":id}));
+        let before = read().await.unwrap();
+        assert_eq!(before["control"]["goal"]["last_verdict"], "blocked");
+        assert_eq!(before["control"]["goal"]["wait_barrier"]["type"], "until");
+        assert_eq!(before["control"]["loop"]["deferred_by_goal"], false);
+        assert!(before["control"]["loop"].get("route").is_none());
+        let act = |action: &str, args: Value| t_dispatch(state.clone(), "session.control", json!({"session_id":id,"action":action,"args":args}));
+        for (action,args) in [("goal.gate.add",json!({})), ("goal.set",json!({})), ("subgoal.add",json!({"text":" "})), ("subgoal.remove",json!({"index":true})), ("subgoal.remove",json!({"index":0})), ("loop.stop",Value::Null)] {
+            assert!(act(action,args).await.is_err());
+        }
+        assert_eq!(before, read().await.unwrap());
+        let mut events = crate::desktop_bridge::subscribe();
+        let r = act("goal.unwait",json!({})).await.unwrap();
+        assert_eq!(r["control"]["loop"]["deferred_by_goal"], true);
+        assert_eq!(r["dispatch"].as_object().unwrap().len(), 5);
+        let event = std::iter::from_fn(|| events.try_recv().ok()).find(|e| e.session_id == id).unwrap();
+        assert_eq!(event.event, "session.control.update");
+        assert_eq!(event.payload, json!({"control":r["control"]}));
+        let r = act("subgoal.add",json!({"text":" tests "})).await.unwrap();
+        assert_eq!(r["control"]["goal"]["subgoals"],json!(["tests"]));
+        assert_eq!(r["control"],read().await.unwrap()["control"]);
+        act("subgoal.remove",json!({"index":1})).await.unwrap();
+        for (action,key,status) in [("goal.pause","goal","paused"),("goal.resume","goal","active"),("loop.pause","loop","paused"),("loop.resume","loop","active")] {
+            assert_eq!(act(action,json!({})).await.unwrap()["control"][key]["status"],status);
+        }
+        act("loop.stop",json!({})).await.unwrap();
+        act("goal.clear",json!({})).await.unwrap();
+        assert_eq!(read().await.unwrap()["control"]["revision"], "");
+    }
 
     fn test_state() -> Arc<GatewayState> {
         let temp = tempfile::tempdir().expect("tempdir");

@@ -34,16 +34,106 @@ export function MakeItYours() {
   const { locale, t } = useI18n()
   const copy = useFirstTimeCopy().splash.theme
   const [spacingTitle] = appearanceAdvancedCopy(locale).density
-
   const spacingLabels = {
     comfortable: t.settings.appearance.sessionDensityComfortable,
     compact: t.settings.appearance.sessionDensityCompact
   }
-
-  const { defaultThemeName, mode, renderedMode, setMode, themeName } = useTheme()
+  const { defaultThemeName, mode, setMode, themeName } = useTheme()
   const ownsArtwork = themeName === defaultThemeName
-  const accent = useStore($portalAccent)
   const density = useStore($portalDensity)
+  const group = useId()
+
+  return (
+    <>
+      <div className="discovery-welcome-card discovery-theme-controls">
+        <div className="discovery-theme-controls-row">
+          <AccentSwatches legend={copy.color} />
+          <fieldset className="discovery-theme-modes">
+            <legend className="sr-only">{t.settings.appearance.colorMode}</legend>
+            {MODES.map(option => (
+              <label className="discovery-theme-mode" key={option}>
+                <input
+                  checked={mode === option}
+                  className="sr-only"
+                  name={`${group}-mode`}
+                  onChange={() => {
+                    triggerHaptic('crisp')
+                    setMode(option)
+                    const pick = themeModePick(option)
+                    if (pick) {
+                      recordIaAction(pick)
+                    }
+                  }}
+                  type="radio"
+                  value={option}
+                />
+                <span>{t.settings.modeOptions[option].label}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        <div className="discovery-theme-density-row">
+          <span className="discovery-theme-density-label">{spacingTitle}</span>
+          <fieldset className="discovery-theme-modes">
+            <legend className="sr-only">{spacingTitle}</legend>
+            {PORTAL_DENSITIES.map(value => (
+              <label className="discovery-theme-mode" key={value}>
+                <input
+                  checked={density === value}
+                  className="sr-only"
+                  name={`${group}-density`}
+                  onChange={() => {
+                    triggerHaptic('crisp')
+                    setPortalDensity(value)
+                  }}
+                  type="radio"
+                  value={value}
+                />
+                <span>{spacingLabels[value]}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      </div>
+      {ownsArtwork && <ArtworkPicker />}
+    </>
+  )
+}
+
+/** The eight accent swatches, shared by Make it yours and Settings › Appearance › Accent. */
+export function AccentSwatches({ legend }: { legend: string }) {
+  const copy = useFirstTimeCopy().splash.theme
+  const accent = useStore($portalAccent)
+  const group = useId()
+
+  return (
+    <fieldset className="discovery-theme-colors">
+      <legend className="sr-only">{legend}</legend>
+      {PORTAL_ACCENTS.map(color => (
+        <label className="discovery-theme-color" data-accent={color} key={color} title={copy.colors[color]}>
+          <input
+            aria-label={copy.colors[color]}
+            checked={accent === color}
+            className="sr-only"
+            name={`${group}-color`}
+            onChange={() => {
+              triggerHaptic('crisp')
+              pickPortalAccent(color)
+            }}
+            type="radio"
+            value={color}
+          />
+          <span aria-hidden className="discovery-theme-swatch" />
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** The artwork strip (the default theme's backgrounds, plus none), shared by Make it yours and Appearance. */
+export function ArtworkPicker() {
+  const copy = useFirstTimeCopy().splash.theme
+  const { renderedMode } = useTheme()
   const choice = useStore($artworkChoice)
   const painted = useStore($paintedArtwork)
   const group = useId()
@@ -53,7 +143,6 @@ export function MakeItYours() {
 
   const modeArtworks = useMemo(() => artworksFor(renderedMode), [renderedMode])
   const activeArtwork = !noArtworkSelected && painted ? painted[renderedMode] : null
-
   const selectedArtwork: Artwork | null =
     activeArtwork && activeArtwork !== NO_ARTWORK && modeArtworks.includes(activeArtwork) ? activeArtwork : null
 
@@ -91,7 +180,7 @@ export function MakeItYours() {
     // scrolls natively on horizontal gestures (trackpad swipe, shift+wheel) and
     // from the previous/next buttons; onScroll keeps those buttons current.
     return () => observer?.disconnect()
-  }, [orderedItems, ownsArtwork, syncScrollEdges])
+  }, [orderedItems, syncScrollEdges])
 
   const scrollTrack = (direction: -1 | 1) => {
     const el = trackRef.current
@@ -102,80 +191,7 @@ export function MakeItYours() {
 
     el.scrollBy({ behavior: 'smooth', left: direction * 280 })
   }
-
   return (
-    <>
-      <div className="discovery-welcome-card discovery-theme-controls">
-        <div className="discovery-theme-controls-row">
-          <fieldset className="discovery-theme-colors">
-            <legend className="sr-only">{copy.color}</legend>
-            {PORTAL_ACCENTS.map(color => (
-              <label className="discovery-theme-color" data-accent={color} key={color} title={copy.colors[color]}>
-                <input
-                  aria-label={copy.colors[color]}
-                  checked={accent === color}
-                  className="sr-only"
-                  name={`${group}-color`}
-                  onChange={() => {
-                    triggerHaptic('crisp')
-                    pickPortalAccent(color)
-                  }}
-                  type="radio"
-                  value={color}
-                />
-                <span aria-hidden className="discovery-theme-swatch" />
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="discovery-theme-modes">
-            <legend className="sr-only">{t.settings.appearance.colorMode}</legend>
-            {MODES.map(option => (
-              <label className="discovery-theme-mode" key={option}>
-                <input
-                  checked={mode === option}
-                  className="sr-only"
-                  name={`${group}-mode`}
-                  onChange={() => {
-                    triggerHaptic('crisp')
-                    setMode(option)
-                    const pick = themeModePick(option)
-
-                    if (pick) {
-                      recordIaAction(pick)
-                    }
-                  }}
-                  type="radio"
-                  value={option}
-                />
-                <span>{t.settings.modeOptions[option].label}</span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-        <div className="discovery-theme-density-row">
-          <span className="discovery-theme-density-label">{spacingTitle}</span>
-          <fieldset className="discovery-theme-modes">
-            <legend className="sr-only">{spacingTitle}</legend>
-            {PORTAL_DENSITIES.map(value => (
-              <label className="discovery-theme-mode" key={value}>
-                <input
-                  checked={density === value}
-                  className="sr-only"
-                  name={`${group}-density`}
-                  onChange={() => {
-                    triggerHaptic('crisp')
-                    setPortalDensity(value)
-                  }}
-                  type="radio"
-                  value={value}
-                />
-                <span>{spacingLabels[value]}</span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      </div>
-      {ownsArtwork && (
         <fieldset className="discovery-artworks">
           <legend className="discovery-welcome-lead-title">{copy.artwork.title}</legend>
           <div className="discovery-artworks-shell">
@@ -259,7 +275,5 @@ export function MakeItYours() {
             )}
           </div>
         </fieldset>
-      )}
-    </>
   )
 }

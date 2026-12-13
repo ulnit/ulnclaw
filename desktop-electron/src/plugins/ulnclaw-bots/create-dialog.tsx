@@ -407,7 +407,6 @@ function NameNotice({
   targetLabel: string
 }) {
   const b = useBots()
-
   const text = reserved
     ? b.editor.nameReserved(slug)
     : taken
@@ -619,13 +618,10 @@ function useCreateDialogTarget(open: boolean) {
 
   const activeConnectionId = String(host.state?.connectionId?.get?.() || '').trim()
   const remoteTarget = Boolean(targetConnection) && targetConnection !== (activeConnectionId || 'local')
-
   const targetLabel = remoteTarget
     ? (connections || []).find(c => c.id === targetConnection)?.label || targetConnection
     : ''
-
   const createTarget = remoteTarget ? targetConnection : ''
-
   const requestForTarget: CreatedAgentRequest = (method, params = {}, timeoutMs) =>
     requestOnTarget(createTarget, method, params, timeoutMs)
 
@@ -715,7 +711,6 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
   const [noSkills, setNoSkills] = useState(false)
   const [shareAuth, setShareAuth] = useState(true)
   const [advTab, setAdvTab] = useState('general')
-
   const {
     activeConnectionId,
     connections,
@@ -726,7 +721,6 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
     targetConnection,
     targetLabel
   } = useCreateDialogTarget(open)
-
   const [capKind, setCapKind] = useState('skills')
   const capsKeyRef = useRef('')
   const capsLoadRef = useRef<null | string>(null)
@@ -807,7 +801,6 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
     }
 
     const key = capsKey
-
     const stale = () => {
       if (capsLoadRef.current !== key || capsKeyRef.current !== key) {
         if (capsLoadRef.current === key) {
@@ -904,7 +897,8 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
         // Shared (not copied) auth keeps ONE OAuth/token pool with the default
         // profile, so refreshes can't invalidate each other. A named clone source (for a
         // fresh profile: a named launch profile) with its own auth.json has its logins copied
-        // instead (single-use OAuth still read from the default profile). Older gateways
+        // instead (single-use OAuth read from the default profile unless the copy's
+        // saved logins (auth.json) kept another credential for that provider). Older gateways
         // ignore the param and copy.
         share_auth: shareAuth,
         soul: composeSoul({
@@ -960,7 +954,6 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
       // Plugin and connector installs need the profile, so they run here, on
       // the machine Create used; a failure joins the creation warnings.
       const pluginPicks = (caps?.plugins || []).filter(p => p.enabled).map(p => p.name)
-
       const installProblems = await installStagedPlugins(
         requestForTarget,
         slug,
@@ -1071,7 +1064,6 @@ export function CreateAgentDialog({ open, onClose, onConfigureModel, roster }: C
               : {})
           }
         : { kind: 'success' as const, message: createdMessage }
-
       const wasRemote = remoteTarget
       reset()
       onClose()

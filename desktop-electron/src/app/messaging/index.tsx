@@ -18,19 +18,6 @@ import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
-import { type Translations, useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { AlertTriangle, ExternalLink, RefreshCw, Save } from '@/lib/icons'
-import { platformStatusTone } from '@/lib/platform-status'
-import { normalize } from '@/lib/text'
-import { cn } from '@/lib/utils'
-import { confirmInScope } from '@/store/confirm'
-import { $activeConnectionId } from '@/store/connections'
-import { $changeEventsAvailable, $pairingChangeTick, $platformsChangeTick } from '@/store/live-sync'
-import { notify, notifyError } from '@/store/notifications'
-import { $settingsRequestProfile } from '@/store/settings-scope'
-import { usePortalShell } from '@/store/shell-variant'
-import { $gatewayRestarting, runGatewayRestart, watchGatewayRestartOutcome } from '@/store/system-actions'
 import type { ProfileScope } from '@/ulnclaw'
 import {
   approvePairing,
@@ -44,6 +31,24 @@ import {
   type TelegramOnboardingApplyResponse,
   updateMessagingPlatform
 } from '@/ulnclaw'
+import { type Translations, useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
+import { AlertTriangle, ExternalLink, RefreshCw, Save } from '@/lib/icons'
+import { platformStatusTone } from '@/lib/platform-status'
+import { messagingSessionSource, registerMessagingPlatformSources } from '@/lib/session-source'
+import { normalize } from '@/lib/text'
+import { cn } from '@/lib/utils'
+import { confirmInScope } from '@/store/confirm'
+import { $activeConnectionId } from '@/store/connections'
+import { $changeEventsAvailable, $pairingChangeTick, $platformsChangeTick } from '@/store/live-sync'
+import { notify, notifyError } from '@/store/notifications'
+import { $settingsRequestProfile } from '@/store/settings-scope'
+import { usePortalShell } from '@/store/shell-variant'
+import {
+  resolveSidebarMessagingScopeKey,
+  setMessagingConfiguredPlatformsEnabledForKey
+} from '@/store/sidebar-messaging'
+import { $gatewayRestarting, runGatewayRestart, watchGatewayRestartOutcome } from '@/store/system-actions'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -339,10 +344,22 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
         setRefreshing(true)
       }
 
-      try {
-        const result = await getMessagingPlatforms(scopeProfile)
+      const capturedScope = scopeProfile
+      const capturedScopeKey = resolveSidebarMessagingScopeKey(capturedScope)
 
-        if (scopeRef.current === scopeProfile) {
+      try {
+        const result = await getMessagingPlatforms(capturedScope)
+
+        registerMessagingPlatformSources([
+          ...result.platforms.map(platform => platform.id),
+          ...(result.available ?? []).map(entry => entry.name)
+        ])
+        setMessagingConfiguredPlatformsEnabledForKey(
+          capturedScopeKey,
+          result.platforms.some(platform => platform.enabled && messagingSessionSource(platform.id) !== null)
+        )
+
+        if (scopeRef.current === capturedScope) {
           setPlatforms(result.platforms)
           setAvailable(result.available ?? [])
         }
@@ -916,7 +933,6 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
     </PageSearchShell>
   )
 }
-
 function classicPlatformActions(
   platform: MessagingPlatformInfo | null | undefined,
   edits: Record<string, Record<string, string>>,
@@ -988,7 +1004,6 @@ function buildMessagingStickyProps({
   tryHint: (name: string) => string
 }) {
   const searchHints = platforms?.slice(0, 5).map(platform => tryHint(platform.name.toLowerCase()))
-
   const statusTabs =
     presentTones.length > 1 ? (
       <ResponsiveTabs
@@ -998,7 +1013,6 @@ function buildMessagingStickyProps({
         value={activeStatusFilter}
       />
     ) : null
-
   const searchHidden = (platforms?.length ?? 0) === 0
 
   return {

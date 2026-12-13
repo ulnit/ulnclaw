@@ -136,19 +136,14 @@ export function agentPageHref(owner: AgentRouteOwner, route: AgentPageRoute): st
 
         set('tab', CHOICE_TABS[route.choice])
       }
-
       break
-
     case 'routines':
       return CRON_ROUTE
-
     case 'connections':
       return agentConnectionsHref(owner)
-
     case 'instructions':
       set('panel', 'settings')
       set('tab', 'agent:instructions')
-
       break
     case 'collection': {
       const target = {
@@ -161,10 +156,8 @@ export function agentPageHref(owner: AgentRouteOwner, route: AgentPageRoute): st
 
       set('panel', target[0])
       set('tab', target[1])
-
       break
     }
-
     case 'legacy':
       return agentSettingsLegacyHref(owner, route.section)
   }
@@ -183,14 +176,13 @@ function agentSettingsLegacyHref(owner: AgentRouteOwner, section: AgentSettingsS
   return `${SETTINGS_ROUTE}?${query}`
 }
 
-/** One installed add-on's own settings page (`?tab=plugins&plugin=<key>`), pinned to this agent. */
+/** One installed add-on's own settings page (`?tab=plugins&agent=<key>`), pinned to this agent. */
 export function agentPluginSettingsHref(owner: AgentRouteOwner, plugin: string): string {
   const query = new URLSearchParams({
+    agent: plugin,
     agentProfile: owner.profile,
-    plugin,
     tab: 'plugins'
   })
-
   if (owner.connectionId) {
     query.set('connection', owner.connectionId)
   }

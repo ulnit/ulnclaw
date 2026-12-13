@@ -28,11 +28,11 @@ import {
   connectionScoped,
   getApiRequestConnection,
   getApiRequestProfile,
+  ulnclawApi,
   type ProfileScope,
   profileScoped,
   sessionMutationOwnerPin,
-  sessionReadOwnerPin,
-  ulnclawApi
+  sessionReadOwnerPin
 } from './client'
 
 const SESSION_LIST_REQUEST_TIMEOUT_MS = 60_000
@@ -405,7 +405,6 @@ export async function listSidebarSessions(req: SidebarSessionsRequest): Promise<
 
   const sliceErrors = (slice?: SidebarSessionSlice) =>
     slice?.errors?.length ? slice.errors : result.errors?.length ? result.errors : undefined
-
   const recentsErrors = sliceErrors(result.recents)
   const cronErrors = sliceErrors(result.cron)
   const messagingErrors = sliceErrors(result.messaging)
@@ -483,7 +482,6 @@ export function mutateSessionHttp<T>(
     ...sessionScoped(profile),
     ...sessionMutationOwnerPin(id, profile)
   }
-
   const path = `/api/sessions/${encodeURIComponent(id)}`
   const query = new URLSearchParams(scope.profile ? { profile: scope.profile } : {})
   const suffix = query.size ? `?${query}` : ''
@@ -591,7 +589,6 @@ export function getSessionMutationSnapshot(id: string, profile?: ProfileScope): 
     ...sessionScoped(profile),
     ...sessionMutationOwnerPin(id, profile)
   }
-
   const query = new URLSearchParams(scope.profile ? { profile: scope.profile } : {})
   const suffix = query.size ? `?${query}` : ''
 
@@ -849,7 +846,6 @@ export function getLatestSessionMessages(
   const effectiveConnectionId = route.connectionId || ambientConnectionId || ''
   const effectiveProfile = route.profile || getApiRequestProfile() || 'default'
   const handoff = options.handoff
-
   // Only speculative click/resume reads coalesce. Normal reads must stay
   // independent: overlapping refreshes at the same owner each tail-capture
   // their own page, and a settled click handoff is adopted exactly once.
@@ -1070,6 +1066,14 @@ export function getOlderSessionMessages(
   })
 }
 
+/** getAllSessionMessages stopped: the transcript is over the Desktop safe-load cap. */
+export class TranscriptTooLargeError extends Error {
+  constructor() {
+    super('Session transcript exceeds the Desktop safe-load limit; use the Web Dashboard export for this session.')
+    this.name = 'TranscriptTooLargeError'
+  }
+}
+
 export async function getAllSessionMessages(
   id: string,
   profile?: ProfileScope,
@@ -1099,9 +1103,7 @@ export async function getAllSessionMessages(
     jsonChars += (JSON.stringify(page.messages) ?? '').length
 
     if (jsonChars > maxJsonChars) {
-      throw new Error(
-        'Session transcript exceeds the Desktop safe-load limit; use the Web Dashboard export for this session.'
-      )
+      throw new TranscriptTooLargeError()
     }
 
     messages.push(...page.messages)

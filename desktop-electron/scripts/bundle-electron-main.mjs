@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { isMain, workspaceTool } from '../upstream-scripts/build/frontend-common.mjs'
 import { environmentDefaultsBanner } from './bundle-env.mjs'
 
-const repoRoot = resolve(import.meta.dirname, '../../..')
+const repoRoot = resolve(import.meta.dirname, '..')
 
 // Evaluate the one identity module in a fresh process. Its CJS cache and the
 // caller's environment must not carry a previous variant into this artifact.
@@ -18,7 +18,7 @@ function productIdentity(source, stamp) {
     throw new Error(`Invalid desktop stamp payload: ${stamp.payload}`)
   }
   return execFileSync(process.execPath, ['-e', 'console.log(JSON.stringify(require(process.argv[1])))',
-    join(source, 'apps/desktop/product-identity.cjs')], {
+    join(source, 'product-identity.cjs')], {
     env: { ...process.env, ULNCLAW_DESKTOP_VARIANT: variant, ULNCLAW_PAYLOAD_TAG: stamp.tag || '',
       // Commit builds stamp source='commit-build'; the display name carries
       // the short SHA (see product-identity.cjs). Tagged builds pass ''.
@@ -50,7 +50,7 @@ export function isElectronOutput(name) {
 export async function bundleElectronMain({ source, out, stamp, dev = false }) {
   source = resolve(source)
   out = resolve(out)
-  const { build } = await import(pathToFileURL(workspaceTool(source, 'apps/desktop', 'esbuild')).href)
+  const { build } = await import(pathToFileURL(workspaceTool(source, '.', 'esbuild')).href)
   // Defaults must run once before bundled modules resolve paths or onboarding flags.
   // Dev bundles leave the environment alone so source-tree resolution keeps working.
   const envBanner = dev
@@ -78,7 +78,7 @@ export async function bundleElectronMain({ source, out, stamp, dev = false }) {
     }
   }
   const common = {
-    absWorkingDir: join(source, 'apps/desktop'),
+    absWorkingDir: join(source, '.'),
     bundle: true,
     platform: 'node',
     target: 'node20',
@@ -97,7 +97,7 @@ export async function bundleElectronMain({ source, out, stamp, dev = false }) {
     // Code-splitting keeps entry.ts tiny and defers non-boot subsystems until invoked.
     // Chunks stay at dist/ depth (same as electron-main.mjs) so import.meta.url-relative
     // lookups (../product-identity.cjs, ../dist/native/*) resolve identically.
-    entryPoints: { 'electron-main': join(source, 'apps/desktop/electron/entry.ts') },
+    entryPoints: { 'electron-main': join(source, 'electron/entry.ts') },
     format: 'esm',
     splitting: true,
     outdir: out,
@@ -107,7 +107,7 @@ export async function bundleElectronMain({ source, out, stamp, dev = false }) {
   })
   await build({
     ...common,
-    entryPoints: [join(source, 'apps/desktop/electron/preload.ts')],
+    entryPoints: [join(source, 'electron/preload.ts')],
     format: 'cjs',
     outfile: join(out, electronOutputs.preload),
   })
@@ -115,7 +115,7 @@ export async function bundleElectronMain({ source, out, stamp, dev = false }) {
   // preview webview via will-attach-webview.
   await build({
     ...common,
-    entryPoints: [join(source, 'apps/desktop/electron/preview-guest-preload-entry.ts')],
+    entryPoints: [join(source, 'electron/preview-guest-preload-entry.ts')],
     format: 'cjs',
     outfile: join(out, electronOutputs.previewGuestPreload),
   })
@@ -129,7 +129,7 @@ if (isMain(import.meta.url)) {
   } })
   await bundleElectronMain({
     ...values,
-    out: values.out || join(values.source, 'apps/desktop/dist'),
-    stamp: values.stamp || join(values.source, 'apps/desktop/build/install-stamp.json'),
+    out: values.out || join(values.source, 'dist'),
+    stamp: values.stamp || join(values.source, 'build/install-stamp.json'),
   })
 }

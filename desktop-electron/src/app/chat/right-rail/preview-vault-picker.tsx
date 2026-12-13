@@ -201,7 +201,6 @@ export function PreviewVaultButton({ tabId, url }: PreviewVaultButtonProps) {
     const requestOwner = vaultOwnerKey(owner)
     const requestOrigin = origin
     const token = (loadToken.current += 1)
-
     // True when the owner this request was keyed to, and the page origin, are
     // still current — otherwise this reply belongs to a superseded request.
     const current = () =>
@@ -347,7 +346,7 @@ export function PreviewVaultButton({ tabId, url }: PreviewVaultButtonProps) {
           <DropdownMenuTrigger asChild>
             <Button
               aria-label={copy.vaultFill}
-              className="self-center bg-transparent opacity-60 select-none hover:opacity-100 data-[state=open]:opacity-100 [-webkit-app-region:no-drag]"
+              className="self-center bg-transparent opacity-60 select-none hover:opacity-100 data-[state=open]:opacity-100 aria-[expanded=true]:opacity-100 [-webkit-app-region:no-drag]"
               data-slot="preview-vault-button"
               onPointerDown={event => event.stopPropagation()}
               size="icon-xs"

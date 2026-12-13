@@ -1,5 +1,3 @@
-import { useStore } from '@nanostores/react'
-import { useQuery } from '@tanstack/react-query'
 import type { ModelOptionProvider, ModelOptionsResult, ModelPricing } from '@ulnclaw/shared'
 import {
   DEFAULT_REASONING_EFFORT,
@@ -10,6 +8,8 @@ import {
   usageBasis,
   usageChip
 } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
+import { useQuery } from '@tanstack/react-query'
 import {
   createContext,
   Fragment,
@@ -25,6 +25,7 @@ import {
 
 import { PlanLimitLine, UsageBasisLine, UsageMultiplierChip } from '@/components/model-picker'
 import { ProviderStatusChip } from '@/components/provider-status-chip'
+import { PersistentUsageHeading } from '@/components/provider-usage-heading'
 import { Badge } from '@/components/ui/badge'
 import { Codicon } from '@/components/ui/codicon'
 import { DisclosureCaret } from '@/components/ui/disclosure-caret'
@@ -41,6 +42,8 @@ import {
 import { HighlightMatches } from '@/components/ui/highlight-matches'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tip, TipHintLabel } from '@/components/ui/tooltip'
+import { hasPersistentUsage, usePickerUsage } from '@/components/use-picker-usage'
+import type { ulnclawGateway } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { contextBudgetLabel } from '@/lib/context-variant'
 import { triggerHaptic } from '@/lib/haptics'
@@ -77,7 +80,6 @@ import { $collapsedProviders, toggleCollapsedProvider } from '@/store/provider-c
 import { $defaultReasoningEffort } from '@/store/session'
 import { usePortalShell } from '@/store/shell-variant'
 import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/types/ulnclaw'
-import type { ulnclawGateway } from '@/ulnclaw'
 
 import {
   type DaybreakControl,
@@ -275,6 +277,59 @@ function useDownloadRows(owner: LocalModelsOwner, localModelsEnabled: boolean) {
  * can never drift apart.
  */
 // health: allow CC -- usage-window plans: section headings and the limit line in the existing list render; this component was over target on main
+/** A provider group's collapsible heading. A provider that declared a persistent pooled
+ *  allowance gets its usage chip beside the heading (a separate menu item); every other provider
+ *  keeps the status chip inside it, unchanged. */
+function CatalogGroupHeading({
+  collapsed,
+  onToggle,
+  provider,
+  search
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  provider: ModelOptionProvider
+  search: string
+}) {
+  const persistent = hasPersistentUsage(provider)
+
+  const heading = (
+    <DropdownMenuItem
+      className={cn(
+        catalogGroupLabel,
+        'group/label flex w-full cursor-pointer items-center gap-1 !bg-transparent focus:!bg-transparent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2'
+      )}
+      data-model-picker-heading="true"
+      onSelect={event => {
+        event.preventDefault()
+        onToggle()
+      }}
+      textValue=""
+    >
+      <span className="truncate">
+        <HighlightMatches foldSeparators query={search} text={providerDisplayName(provider.name)} />
+      </span>
+      <DisclosureCaret
+        className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition group-hover/label:opacity-100"
+        open={!collapsed}
+        size="0.625rem"
+      />
+      {!persistent && <ProviderStatusChip className="ml-auto mr-0.5" provider={provider} />}
+    </DropdownMenuItem>
+  )
+
+  if (!persistent) {
+    return heading
+  }
+
+  return (
+    <div className="flex items-center gap-1 pr-2">
+      {heading}
+      <PersistentUsageHeading menu provider={provider} />
+    </div>
+  )
+}
+
 export function ModelCatalogMenu({
   controller,
   footer,
@@ -345,7 +400,7 @@ export function ModelCatalogMenu({
 
   const error = queryErrorMessage(modelOptions.error)
 
-  const providers = modelOptions.data?.providers
+  const providers = usePickerUsage(modelOptions.data?.providers, { gateway, ownerConnectionId, profile, request, sessionId })
 
   // The catalog carries MoA presets as a virtual `moa` provider row. Keep it
   // out of the main groups so presets never show up twice.
@@ -366,7 +421,6 @@ export function ModelCatalogMenu({
   // nothing staged yet, so the catalog has no local provider row).
   const localProviderVisible = filterState.providerId === null || filterState.providerId === LOCAL_PROVIDER_SLUG
   const shownDownloads = localProviderVisible ? (q ? downloads.filter(job => foldIncludes(job.target || '', q)) : downloads) : []
-
   const hasLocalGroup =
     localProviderVisible && pickerProviders.some(provider => provider.slug === LOCAL_PROVIDER_SLUG)
 
@@ -803,28 +857,12 @@ export function ModelCatalogMenu({
 
             return (
               <DropdownMenuGroup className="py-0.5" key={slug}>
-                <DropdownMenuItem
-                  className={cn(
-                    catalogGroupLabel,
-                    'group/label flex w-full cursor-pointer items-center gap-1 !bg-transparent focus:!bg-transparent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2'
-                  )}
-                  data-model-picker-heading="true"
-                  onSelect={event => {
-                    event.preventDefault()
-                    toggleCollapsedProvider(slug)
-                  }}
-                  textValue=""
-                >
-                  <span className="truncate">
-                    <HighlightMatches foldSeparators query={search} text={providerDisplayName(group.provider.name)} />
-                  </span>
-                  <DisclosureCaret
-                    className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition group-hover/label:opacity-100"
-                    open={!collapsed}
-                    size="0.625rem"
-                  />
-                  <ProviderStatusChip className="ml-auto mr-0.5" provider={group.provider} />
-                </DropdownMenuItem>
+                <CatalogGroupHeading
+                  collapsed={collapsed}
+                  onToggle={() => toggleCollapsedProvider(slug)}
+                  provider={group.provider}
+                  search={search}
+                />
                 {/* Window plans past an allowance: one line saying what happens next (pay as you go
                     or wait for the reset) instead of a note on every row. */}
                 {!collapsed && !search ? <PlanLimitLine className="px-2 pb-1" provider={group.provider} /> : null}
@@ -911,9 +949,9 @@ export function ModelCatalogMenu({
               }}
               {...kbRowProps(`custom:${provider.slug}`)}
             >
-              <span className="min-w-0 flex-1 truncate">
-                {customSlug}
-                <span className="text-(--ui-text-tertiary)"> {providerDisplayName(provider.name)}</span>
+              {/* Wraps rather than truncates: the provider at the end is what tells the rows apart. */}
+              <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">
+                {copyPicker.customModelUse(customSlug, providerDisplayName(provider.name))}
               </span>
             </DropdownMenuItem>
           ))}

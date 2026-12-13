@@ -19,6 +19,7 @@ import { isAuthWall, resolveLinkTitle } from './link-title-wall'
 import { createLinkTitleWindow, guardLinkTitleSession, readLinkTitleWindowTitle } from './link-title-window'
 import { metadataRequestOnce } from './metadata-http-hop'
 import { fetchWithSafeRedirects } from './safe-http-redirects'
+import { denyAllPermissions, installSessionPermissionPolicy } from './session-permission-policy'
 import { decodeWebText } from './web-text-decoder'
 import { hiddenWindowsChildOptions } from './windows-child-options'
 
@@ -187,7 +188,11 @@ function getLinkTitleSession() {
     return linkTitleSession
   }
 
-  linkTitleSession = session.fromPartition('ulnclaw:link-titles', { cache: false })
+  // The hidden window only reads a <title>; its pages never get a permission.
+  linkTitleSession = installSessionPermissionPolicy(
+    session.fromPartition('ulnclaw:link-titles', { cache: false }),
+    denyAllPermissions
+  )
   linkTitleSession.webRequest.onBeforeRequest((details, callback) => {
     if (RENDER_TITLE_BLOCKED_RESOURCES.has(details.resourceType)) {
       return callback({ cancel: true })
@@ -224,11 +229,9 @@ function getLinkTitleSession() {
 function dequeueRenderTitle() {
   while (renderTitleInFlight < RENDER_TITLE_MAX_CONCURRENT && renderTitleQueue.length) {
     const item = renderTitleQueue.shift()
-
     if (!item) {
       break
     }
-
     renderTitleInFlight += 1
     runRenderTitleJob(item.url).then(title => {
       renderTitleInFlight -= 1
@@ -284,7 +287,6 @@ function runRenderTitleJob(rawUrl): Promise<string> {
     }
 
     let win: BrowserWindow
-
     try {
       win = createLinkTitleWindow(BrowserWindow, partitionSession)
       window = win
@@ -564,7 +566,6 @@ function resolveFaviconCached(rawUrl: string): Promise<string> {
     .then(icon => {
       if (cache.size >= FAVICON_CACHE_LIMIT) {
         const oldest = cache.keys().next().value
-
         if (oldest !== undefined) {
           cache.delete(oldest)
         }

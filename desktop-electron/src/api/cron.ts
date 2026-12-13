@@ -13,9 +13,9 @@ import {
   capabilityScoped,
   connectionScoped,
   getApiRequestConnection,
+  ulnclawApi,
   profileScoped,
-  STARTUP_REQUEST_TIMEOUT_MS,
-  ulnclawApi
+  STARTUP_REQUEST_TIMEOUT_MS
 } from './client'
 
 /** A routine's owner: its agent (profile) and, when pinned, the machine (connection) serving it. The
@@ -67,13 +67,18 @@ export function getCronJob(jobId: string): Promise<CronJob> {
   })
 }
 
-export async function getCronJobRuns(jobId: string, limit = 20, scope?: CronOwnerScope): Promise<SessionInfo[]> {
+/** A Run-history row: a run session, plus the verdict of its own matched scheduler execution. */
+export interface CronRunRow extends SessionInfo {
+  execution_outcome?: { delivery_outcome?: string; status: string }
+}
+
+export async function getCronJobRuns(jobId: string, limit = 20, scope?: CronOwnerScope): Promise<CronRunRow[]> {
   // Captured before awaiting: runs belong to the source the request is pinned
   // to, `local` included. An unpinned request rides the profile door, which can
   // resolve to a legacy per-profile remote override, so its runs stay untagged.
   const owner = scope?.connectionId?.trim() || getApiRequestConnection()
 
-  const { runs } = await ulnclawApi<{ runs: SessionInfo[] }>({
+  const { runs } = await ulnclawApi<{ runs: CronRunRow[] }>({
     ...cronScoped(scope),
     path: `/api/cron/jobs/${encodeURIComponent(jobId)}/runs?limit=${limit}${ownerQuery(scope, '&')}`
   })

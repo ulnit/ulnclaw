@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { GatewayReauthRequiredError } from '@ulnclaw/shared'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { en } from '@/i18n/en'
@@ -166,10 +166,10 @@ describe('GatewaySettings', () => {
     try {
       const { container } = render(<GatewaySettings />)
 
-      expect(await screen.findByText('Saved connections')).toBeTruthy()
+      expect(await screen.findByText('Saved gateway')).toBeTruthy()
       const overview = container.querySelector('.global-settings-overview')
       expect(overview).toBeTruthy()
-      expect(within(overview as HTMLElement).getByText('Saved connections')).toBeTruthy()
+      expect(within(overview as HTMLElement).getByText('Saved gateway')).toBeTruthy()
       expect(within(overview as HTMLElement).getByText('Advanced')).toBeTruthy()
       expect(within(overview as HTMLElement).getAllByText('Web access').length).toBeGreaterThan(0)
     } finally {
@@ -480,7 +480,6 @@ describe('GatewaySettings', () => {
           ? Response.json({ accounts: [], portalBaseUrl: '', self: { machineId: null } })
           : new Response('', { status: 200 })
       )
-
       vi.stubGlobal('fetch', fetchMock)
       expect(installBrowserDesktopBridge()).toBe(true)
 
@@ -515,11 +514,9 @@ describe('GatewaySettings', () => {
         fireEvent.click(signOut)
 
         await waitFor(() => expect(toLogin).toHaveBeenCalledTimes(1))
-
         const logout = (fetchMock.mock.calls as unknown as [URL, RequestInit][]).find(
           ([url]) => url.pathname === '/auth/logout'
         )
-
         expect(logout?.[1].method).toBe('POST')
       }
     )
@@ -707,7 +704,6 @@ describe('GatewaySettings', () => {
 
     it('disconnects an active saved Cloud machine, switches back to local, and never calls cloud.logout', async () => {
       const cloudLogout = vi.fn()
-
       const remove = vi.fn().mockResolvedValue({
         ok: true,
         registry: {

@@ -20,7 +20,8 @@ import {
   type CloudTokenRoute,
   createCloudTokenRouter,
   createGatewayCloudMachines,
-  type LocalGatewayRequest
+  type LocalGatewayRequest,
+  ROUTE_MISSING_RETRY_MS
 } from './cloud-gateway-machines'
 import { normalizeRemoteBaseUrl } from './connection-config'
 import { createNativeAccessTokenCoordinator } from './native-access-token'
@@ -61,17 +62,17 @@ function harness(
 ) {
   const clock = { ms: 1_000_000 }
   const calls: Array<{ path: string; request: LocalGatewayRequest }> = []
-
   const listing = {
     machines: options.machines ?? [machine()],
     state: options.listingMeta?.state ?? 'ready',
     error: options.listingMeta?.error ?? null
   }
-
   const rows = new Map(Object.entries(options.rows ?? { [URL_A]: ROW_A }))
   const portalExchanges: string[] = []
   let gatewayUp = options.gateway ?? true
   const background = { value: false }
+  /** Which local gateway runs (a restart or an update makes it another one). */
+  const gatewayInstance = { value: 'gateway-1' }
   let minted = 0
 
   const call = async (path: string, request: LocalGatewayRequest) => {
@@ -114,6 +115,7 @@ function harness(
 
   const machines = createGatewayCloudMachines({
     localGateway: () => (gatewayUp ? call : null),
+    localGatewayInstance: async () => gatewayInstance.value,
     ...(options.startable && { startLocalGateway: () => ((gatewayUp = true), call) }),
     rowIdsFor: url => rows.get(normalizeRemoteBaseUrl(url)) ?? null,
     normalizeBaseUrl: normalizeRemoteBaseUrl,
@@ -164,6 +166,7 @@ function harness(
     listings,
     portalExchanges,
     background,
+    gatewayInstance,
     rows,
     setGateway: (up: boolean) => void (gatewayUp = up)
   }
@@ -277,7 +280,6 @@ test('a synthetic missing row echoed from connections.json does not confirm or m
 
 test('a non-HTTPS remote dashboardUrl in the listing does not confirm or mint a pass', async () => {
   const plainUrl = 'http://m1.cloud.example.test'
-
   const h = harness({
     machines: [machine({ dashboardUrl: plainUrl })],
     rows: { [plainUrl]: ROW_A }
@@ -293,7 +295,6 @@ test.each([
   ['unknown_account', 404]
 ])('a local gateway %s (%i) token refusal is lost access and clears the stale bearer', async (code, status) => {
   let failNext = false
-
   const h = harness({
     tokenError: () =>
       failNext ? httpStatusError(status, JSON.stringify({ detail: { code, message: `refused: ${code}` } })) : null
@@ -321,7 +322,6 @@ test.each([
   'a local gateway %s (%i) token refusal surfaces as cloud_signin_required and clears the bearer',
   async (code, status) => {
     let failNext = false
-
     const h = harness({
       tokenError: () =>
         failNext ? httpStatusError(status, JSON.stringify({ detail: { code, message: `refused: ${code}` } })) : null
@@ -330,7 +330,6 @@ test.each([
     await expect(h.coordinator.ensure(URL_A)).resolves.toBe('PASS-1')
 
     failNext = true
-
     const error = await h.coordinator
       .ensure(URL_A, { forceRefresh: true, rejectedAccessToken: 'PASS-1' })
       .catch((e: unknown) => e)
@@ -362,11 +361,9 @@ test('a local gateway slow_down (429) token refusal stays transient with the gat
 
 test('the roster defers when the gateway listing is errored or stale after a failed re-list, while user confirmation still works', async () => {
   let failListing = false
-
   const h = harness({
     listingError: () => (failListing ? new Error('local gateway busy') : null)
   })
-
   const row = { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' }
 
   await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(false)
@@ -395,7 +392,6 @@ test('the roster defers when the gateway listing is errored or stale after a fai
 // again, and a good mint lifts the park.
 test('a refused login is not re-asked by background polls until a request the user made asks', async () => {
   let refuse = true
-
   const h = harness({
     tokenError: () =>
       refuse
@@ -407,11 +403,9 @@ test('a refused login is not re-asked by background polls until a request the us
   expect(h.tokenCalls()).toHaveLength(1)
 
   h.background.value = true
-
   for (let poll = 0; poll < 5; poll++) {
     await expect(h.coordinator.ensure(URL_A)).rejects.toSatisfy(isCloudLoginRequired)
   }
-
   expect(h.tokenCalls()).toHaveLength(1)
 
   refuse = false
@@ -458,4 +452,105 @@ test('a Cloud primary with no running local gateway mints through the gateway it
     idle.machines.shouldDeferRoster({ cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' })
   ).resolves.toBe(true)
   expect(idle.listings()).toBe(0)
+})
+
+/** Five minutes of the Bot Mode roster poll (every 5 s) and a reconnect redial (every 10 s). */
+async function pollFiveMinutes(h: ReturnType<typeof harness>, row: { cloudAccountId: string; cloudMachineId: string }) {
+  for (let second = 0; second < 300; second += 5) {
+    h.clock.ms += 5_000
+    await h.machines.shouldDeferRoster(row)
+
+    if (second % 10 === 0) {
+      await h.machines.confirmedMachineId(URL_A).catch(() => null)
+    }
+  }
+}
+
+test('a local gateway without the listing route is asked once, and again only once another gateway runs', async () => {
+  let routeMissing = true
+  const h = harness({ listingError: () => (routeMissing ? httpStatusError(404, '{"detail":"Not Found"}') : null) })
+  const row = { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' }
+
+  await pollFiveMinutes(h, row)
+
+  expect(h.listings()).toBe(1)
+  await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(true)
+
+  // Updated and restarted: the new gateway has the route.
+  routeMissing = false
+  h.gatewayInstance.value = 'gateway-2'
+  h.clock.ms += 5_000
+
+  await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(false)
+  await expect(h.machines.confirmedMachineId(URL_A)).resolves.toBe('m1')
+  expect(h.listings()).toBe(2)
+})
+
+test('a 404 answered while the gateway was replaced does not block the replacement', async () => {
+  const replaced = { onListing: () => {} }
+  let routeMissing = true
+  const h = harness({
+    listingError: () => {
+      replaced.onListing()
+      return routeMissing ? httpStatusError(404, '{"detail":"Not Found"}') : null
+    }
+  })
+  const row = { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' }
+
+  // The old gateway's 404 is still in flight when an updated one replaces it.
+  replaced.onListing = () => {
+    h.gatewayInstance.value = 'gateway-2'
+    replaced.onListing = () => {}
+  }
+  await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(true)
+
+  routeMissing = false
+  h.clock.ms += 61_000
+
+  await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(false)
+  expect(h.listings()).toBe(2)
+})
+
+test('two overlapping checks after a restart both list the new gateway', async () => {
+  let routeMissing = true
+  const h = harness({ listingError: () => (routeMissing ? httpStatusError(404, '{"detail":"Not Found"}') : null) })
+  const row = { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' }
+
+  await pollFiveMinutes(h, row)
+
+  routeMissing = false
+  h.gatewayInstance.value = 'gateway-2'
+  h.clock.ms += 61_000
+
+  await expect(Promise.all([h.machines.shouldDeferRoster(row), h.machines.shouldDeferRoster(row)])).resolves.toEqual([
+    false,
+    false
+  ])
+})
+
+test('a 404 is asked again after ten minutes when the gateway restarted unseen', async () => {
+  let routeMissing = true
+  const h = harness({ listingError: () => (routeMissing ? httpStatusError(404, '{"detail":"Not Found"}') : null) })
+  const row = { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' }
+
+  await pollFiveMinutes(h, row)
+  expect(h.listings()).toBe(1)
+
+  // Updated and restarted outside Desktop: the cached descriptor still names the old instance.
+  routeMissing = false
+  h.clock.ms += ROUTE_MISSING_RETRY_MS
+
+  await expect(h.machines.shouldDeferRoster(row)).resolves.toBe(false)
+  expect(h.listings()).toBe(2)
+})
+
+test.each([
+  ['a 503', () => httpStatusError(503, 'busy')],
+  ['a timeout', () => new Error('timeout')]
+])('a listing that failed with %s is still retried', async (_label, failure) => {
+  const h = harness({ listingError: failure })
+
+  await pollFiveMinutes(h, { cloudAccountId: ROW_A.accountId, cloudMachineId: 'm1' })
+
+  expect(h.listings()).toBeGreaterThan(5)
 })

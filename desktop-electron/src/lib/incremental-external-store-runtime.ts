@@ -280,5 +280,20 @@ export function useIncrementalExternalStoreRuntime<T extends ThreadMessage>(
     return runtime.registerModelContextProvider(modelContext)
   }, [modelContext, runtime])
 
-  return useMemo(() => new AssistantRuntimeImpl(runtime), [runtime])
+  return useMemo(() => createChatRuntime(runtime), [runtime])
+}
+
+export function createChatRuntime(core: IncrementalExternalStoreRuntimeCore): AssistantRuntime {
+  const runtime = new AssistantRuntimeImpl(core)
+  // The SDK allocates a thread-list snapshot on each read before subscription.
+  // Keep that public snapshot stable across the first workspace mount, without
+  // retaining a subscription or hiding later changes to any list field.
+  const read = runtime.threads.getState
+  let previous: ReturnType<typeof read> | undefined
+  runtime.threads.getState = () => {
+    const next = read()
+    if (!previous || !shallowEqual(previous, next)) previous = next
+    return previous
+  }
+  return runtime
 }

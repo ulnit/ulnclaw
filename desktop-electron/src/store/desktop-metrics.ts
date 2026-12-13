@@ -135,6 +135,9 @@ export type DesktopFeatureArea =
   | 'settings_providers'
   | 'settings_sessions'
   | 'settings_vault'
+  | 'sidebar_messaging_eligible'
+  | 'sidebar_messaging_hidden'
+  | 'sidebar_messaging_tooltip_shown'
   | 'simplified_sidebar'
   | 'skins'
   | 'starmap'
@@ -850,7 +853,6 @@ function migrateLegacy(collector: DesktopFrameMetrics): void {
   }
 
   const stored = readJson<MetaSource>(metaKey())
-
   const migrated = sanitizeMeta({
     areas: legacy.areas,
     caps: legacy.caps,
@@ -978,7 +980,6 @@ function persistBufferedMetrics(sync = false): Promise<void> | undefined {
 function persistDirtyBufferedMetrics(): Promise<void> | undefined {
   return buffer?.dirty ? persistBufferedMetrics() : undefined
 }
-
 function schedulePersist(): void {
   if (persistTimer !== null) {
     return
@@ -1032,7 +1033,6 @@ function withMetaState<T = void>(
 
   const owner = scope
   const current = collector
-
   const currentOwner = () =>
     scope === owner && frameMetrics === current && current.isCurrent() && desktopMetricsEnabled()
 
@@ -1454,7 +1454,6 @@ function flushFrameDays(owner: string, requester: SharedMetricsRequester, collec
   }
 
   const frames = collector
-
   const current = () =>
     frameMetrics === frames && scope === owner && request === requester && $desktopMetricsGate.get() === 'on'
 
@@ -1523,7 +1522,6 @@ async function flushPendingDays(): Promise<void> {
     await collector.ready
 
     await persistDirtyBufferedMetrics()
-
     if (scope !== owner || request !== requester || frameMetrics !== collector) {
       return
     }
@@ -1875,7 +1873,6 @@ $apiRequestScope.listen((next, previous) => {
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => void persistBufferedMetrics(true))
 }
-
 /** Profile deletion also revokes sleeping windows before their next frame checkpoint. */
 export function dropDesktopMetricsForProfile(profile: string, connectionId = 'local'): void {
   for (const connection of connectionId === 'local' ? ['', 'local'] : [connectionId]) {
@@ -1930,7 +1927,6 @@ export function tickDesktopMetrics(): void {
     void flushConnectionDays(request, scope)
   }
 }
-
 /** Test-only: write buffered counters locally without draining the outbox. */
 export function persistDesktopMetricsForTests(): void {
   void persistBufferedMetrics(true)
@@ -1947,12 +1943,10 @@ export function resetDesktopMetricsForTests(): void {
   botCount = 0
   lastInteractionAt = 0
   buffer = null
-
   if (persistTimer !== null) {
     clearTimeout(persistTimer)
     persistTimer = null
   }
-
   frameMetrics?.stop()
   frameMetrics = null
   visibleMaxSpanMs = 0

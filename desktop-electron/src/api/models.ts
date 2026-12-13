@@ -9,7 +9,7 @@ import type {
   ModelInfoResponse
 } from '@/types/ulnclaw'
 
-import { capabilityScoped, type ProfileScope, profileScoped, STARTUP_REQUEST_TIMEOUT_MS, ulnclawApi } from './client'
+import { capabilityScoped, ulnclawApi, type ProfileScope, profileScoped, STARTUP_REQUEST_TIMEOUT_MS } from './client'
 
 // /api/model/info resolves the live context window, which probes the configured
 // provider's /models endpoint. An unreachable provider must not hold the Model
@@ -35,6 +35,7 @@ export function getUsageAnalytics(days = 30, profile?: ProfileScope): Promise<An
 export function getGlobalModelOptions(
   opts?: {
     refresh?: boolean
+    pickerUsage?: boolean
     includeUnconfigured?: boolean
     explicitOnly?: boolean
   },
@@ -44,6 +45,10 @@ export function getGlobalModelOptions(
 
   if (opts?.refresh) {
     params.set('refresh', '1')
+  }
+
+  if (opts?.pickerUsage) {
+    params.set('picker_usage', '1')
   }
 
   if (opts?.includeUnconfigured) {

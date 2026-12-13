@@ -12,6 +12,7 @@ import type { GroupReasonMessages } from './group-reason-locales'
 import { groupReasonText } from './group-reason-text'
 import { type RoomHandoff, roomHandoffs, type RoomLogEvent } from './group-room-status'
 import { fill, ROOM_AVATAR_SIZE, RoomActivityRow, RoomMessage, RoomNoticeRow } from './group-room-ui'
+import { botsText } from './i18n'
 
 const MessageTextContent = typeof sdk === 'undefined' ? undefined : sdk.MessageTextContent
 // Feature-detected like the renderer above: an embedding without the shared tool rows keeps today's history.
@@ -64,7 +65,7 @@ interface CanonicalGroupHistoryProps {
   /** Hover Reply on a member's message: address the composer to that member. */
   onReply?: (member: CanonicalRoomMember | undefined, text: string, thread: string | undefined, author: string) => void
   /** A member's face; the workspace passes the Bot Mode avatar. */
-  avatarFor?: (name: string, size: number) => ReactNode
+  avatarFor?: (name: string, size: number, member?: CanonicalRoomMember) => ReactNode
   /** Continue/Stop for a paused discussion; absent `maxContinues` (older runtime) keeps the plain limit notice. */
   pause?: Pick<CanonicalGroupPausedRowProps, 'busy' | 'stopping' | 'onContinue' | 'onStop'> & { maxContinues?: number }
 }
@@ -102,7 +103,6 @@ function EventBody({ decorateText, event, labels, notice }: {
 }) {
   if (notice) {
     const reason = event.payload.error || event.payload.reason || event.payload.reason_code
-
     const detail = reason === 'member_unavailable' ? labels.turnNoAnswer : groupReasonText(event.payload.error, labels) ||
       groupReasonText(event.payload.reason, labels) || groupReasonText(event.payload.reason_code, labels)
 
@@ -207,22 +207,20 @@ function ImagePreview({ binding, eventId, attachment, disabled }: {
 
 export function CanonicalGroupHistory({ avatarFor, binding, events, members = [], disabled = false, downloads = true, onReply, pause }: CanonicalGroupHistoryProps) {
   const labels = useCanonicalGroupLabels()
-
+  const b = botsText()
   const historical = events.flatMap(event => event.kind === 'room.members_changed' && Array.isArray(event.payload.previous_members)
     ? event.payload.previous_members as CanonicalRoomMember[] : [])
 
   const roster = new Map([...historical, ...members].map(member => [member.member_id, member]))
   const attributedMembers = [...roster.values()]
-
   const mentionText = useMemo(() => {
     if (!members.length) {return undefined}
 
     return groupMentionText(
       members.map(member => ({ name: member.handle || member.profile || member.member_id })),
-      { mentionBot: 'Bot', mentionEveryone: 'Everyone', mentionUser: labels.you }
+      { mentionBot: b.group.mentionBot, mentionEveryone: b.group.mentionEveryone, mentionUser: labels.you }
     )
-  }, [labels.you, members])
-
+  }, [b.group.mentionBot, b.group.mentionEveryone, labels.you, members])
   const maxContinues = pause?.maxContinues
   const pauses = useMemo(() => typeof maxContinues === 'number' ? pausedDiscussions(events, maxContinues) : undefined, [events, maxContinues])
   const toolRecords = useMemo(() => ToolRecordRows ? toolRecordsByMessage(events) : undefined, [events])
@@ -307,7 +305,7 @@ function HistoryRow({ avatarFor, binding, decorateText, disabled, event, notices
   const member = roster.get(memberId ?? '')
 
   if (notice) {
-    return <RoomNoticeRow avatar={member && avatarFor?.(member.profile || member.handle, 16)} kind={event.kind}>
+    return <RoomNoticeRow avatar={member && avatarFor?.(member.profile || member.handle, 16, member)} kind={event.kind}>
       {author && <span className="shrink-0 font-medium text-(--ui-text-secondary)">{author}</span>}
       <EventBody event={event} labels={labels} notice={notice} />
     </RoomNoticeRow>
@@ -325,7 +323,7 @@ function MessageRow({ author, avatarFor, binding, decorateText, disabled, event,
   const isUser = event.actor?.kind !== 'member'
   const text = event.payload.text || event.payload.content || ''
   const canReply = !!onReply && !!text && (!!member || typeof event.payload.thread_id === 'string')
-  const face = isUser ? undefined : avatarFor?.(member?.profile || member?.handle || memberId || author || 'bot', ROOM_AVATAR_SIZE)
+  const face = isUser ? undefined : avatarFor?.(member?.profile || member?.handle || memberId || author || 'bot', ROOM_AVATAR_SIZE, member)
 
   const badge = isScheduledPost(event)
     ? <span className="shrink-0 rounded bg-(--ui-surface-2) px-1 text-[length:calc(0.625rem*var(--conversation-meta-scale,1))] text-(--ui-text-secondary)">{labels.scheduledPost}</span>

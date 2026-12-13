@@ -20,8 +20,7 @@ import { $rightRailActiveTabId, setFileBrowserOpen } from '@/store/layout'
 import { OVERVIEW_PANE_ID } from '@/store/overview-pane'
 import { $visiblePreviewTabs, browserTabFor, newBrowserTab, openBrowserTab } from '@/store/preview'
 import { PREVIEW_TILE_PREFIX } from '@/store/preview-explicit'
-import { openReview } from '@/store/review'
-import { $focusedWorkspaceCwd } from '@/store/session-states'
+import { focusedReviewOrigin, openReview } from '@/store/review'
 
 import { $widthClass } from './breakpoints'
 import { prepareDeveloperToolPanel, toggleDeveloperToolPanel } from './developer-tool-panel'
@@ -268,11 +267,9 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
   const browserTab = browserTabFor(previewTabs, activeTabId)
   const browserPaneId = browserTab ? `${PREVIEW_TILE_PREFIX}:${browserTab.id}` : null
   const browserOpen = useStore($paneVisible(browserPaneId ?? ''))
-
   const browserPanes = new Set(
     previewTabs.filter(tab => tab.target.kind === 'url').map(tab => `${PREVIEW_TILE_PREFIX}:${tab.id}`)
   )
-
   const panelHasBrowser = shownPanes.some(id => browserPanes.has(id))
 
   const openOrFocus = (paneId: string, alreadyOpen: boolean, openFn: () => void) => {
@@ -317,7 +314,12 @@ export function PortalPanelAddToolMenu({ groupId, shownPanes }: { groupId: strin
       id: 'review',
       label: t.sidebar.review,
       open: reviewOpen,
-      onSelect: () => openOrFocus('review', reviewOpen, () => openReview($focusedWorkspaceCwd.get() ?? undefined))
+      onSelect: () =>
+        openOrFocus('review', reviewOpen, () => {
+          const origin = focusedReviewOrigin()
+
+          openReview(origin.cwd, origin.target)
+        })
     }
   ]
 

@@ -37,7 +37,8 @@ const PHASE: Partial<Record<MemberStatus['kind'], string>> = { working: 'working
 const statusOf = (statuses: Map<string, MemberStatus>, member: CanonicalRoomMember): MemberStatus =>
   statuses.get(member.member_id) ?? { kind: 'idle' }
 
-export function CanonicalGroupRoster({ members = [], label, labels, statuses, peerBadges }: {
+export function CanonicalGroupRoster({ connectionId, members = [], label, labels, statuses, peerBadges }: {
+  connectionId?: string
   members?: CanonicalRoomMember[]; label: string; labels: RoomStatusLabels & { lead: string }; statuses: Map<string, MemberStatus>
   peerBadges?: ReadonlyMap<string, string | undefined>
 }) {
@@ -47,7 +48,7 @@ export function CanonicalGroupRoster({ members = [], label, labels, statuses, pe
     {members.map(member => {
       const status = statusOf(statuses, member)
 
-      return <MemberStatusChip avatar={<RoomBotAvatar name={avatarName(member)} size={18} />}
+      return <MemberStatusChip avatar={<RoomBotAvatar connectionId={connectionId} member={member} name={avatarName(member)} size={18} />}
         badge={[(member as { lead?: unknown }).lead && labels.lead, peerBadges?.get(member.member_id)].filter(Boolean).join(' · ') || undefined} key={member.member_id}
         labels={labels} name={canonicalMemberName(member)} phase={PHASE[status.kind] ?? 'idle'} status={status} />
     })}
@@ -55,14 +56,15 @@ export function CanonicalGroupRoster({ members = [], label, labels, statuses, pe
 }
 
 /** A typing-style row per working member at the end of the transcript. */
-export function CanonicalGroupTyping({ members = [], labels, statuses }: {
+export function CanonicalGroupTyping({ connectionId, members = [], labels, statuses }: {
+  connectionId?: string
   members?: CanonicalRoomMember[]; labels: RoomStatusLabels; statuses: Map<string, MemberStatus>
 }) {
   return <>{members.map(member => {
     const status = statusOf(statuses, member)
 
     return isBusyStatus(status)
-      ? <RoomTypingRow avatar={<RoomBotAvatar name={avatarName(member)} size={ROOM_AVATAR_SIZE} />} key={member.member_id} labels={labels}
+      ? <RoomTypingRow avatar={<RoomBotAvatar connectionId={connectionId} member={member} name={avatarName(member)} size={ROOM_AVATAR_SIZE} />} key={member.member_id} labels={labels}
         name={canonicalMemberName(member)} status={status} />
       : null
   })}</>
@@ -112,7 +114,6 @@ export function useCanonicalRoomLive(events: CanonicalGroupEvent[], driver: Cano
   const log = events as RoomLogEvent[]
   const focus = useMemo(() => focusThread(log, replyThread), [log, replyThread])
   const outcomes = useMemo(() => memberOutcomes(log), [log])
-
   const stopConfirmed = !!driver?.counts && driver.working === false && activity?.length === 0 &&
     driver.pending_actions?.length === 0 && Object.entries(driver.counts).every(([status, count]) =>
       count === 0 || ['settled', 'cancelled', 'failed'].includes(status))

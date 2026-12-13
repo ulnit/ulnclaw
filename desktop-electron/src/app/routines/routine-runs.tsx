@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { type CronJob, getCronJobRuns, type SessionInfo } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { $changeEventsAvailable, $cronChangeTick } from '@/store/live-sync'
-import { type CronJob, getCronJobRuns, type SessionInfo } from '@/ulnclaw'
 
 import { isCronRunRow, openCronRun, reconcileCronRunVerdicts } from '../cron/open-cron-run'
 import { PageCard, PageSection } from '../redesign/page-section'
@@ -98,7 +98,7 @@ export function RoutineRuns({ job, live, onOpenSession, source }: RoutineRunsPro
           <p className="routines-runs-empty">{copy.noRuns}</p>
         </PageCard>
       ) : (
-        <PageCard className="routines-runs-table-card">
+        <PageCard className="routines-runs-table-card" data-card="table">
           <table className="routines-runs-table">
             <thead>
               <tr>
@@ -188,7 +188,6 @@ function RunRow({ job, onOpenSession, run }: RunRowProps) {
   const when = capitalized(formatMoment((run.started_at || run.last_active) * 1000, locale), locale)
   const opens = isCronRunRow(run) && Boolean(onOpenSession)
   const failed = chip === 'failed' || chip === 'delivery' || chip === 'missed'
-
   // A run with no chat behind it says what went wrong in place.
   const reason =
     failed && !opens

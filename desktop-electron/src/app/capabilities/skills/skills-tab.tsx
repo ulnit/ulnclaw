@@ -4,6 +4,7 @@ import { ArchiveSkillConfirmDialog } from '@/app/learning/archive-skill-confirm-
 import { CodeEditor, type CodeEditorApi } from '@/components/chat/code-editor'
 import { Button } from '@/components/ui/button'
 import { Loader } from '@/components/ui/loader'
+import { editLearningNode, getLearningNode, type ProfileScope, profileScopeKey, setSkillEnabled } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { Lock } from '@/lib/icons'
 import { queryClient } from '@/lib/query-client'
@@ -12,7 +13,6 @@ import { notify, notifyError } from '@/store/notifications'
 import { $paneHeightOverride, setPaneHeightOverride } from '@/store/panes'
 import { usePortalShell } from '@/store/shell-variant'
 import type { SkillInfo } from '@/types/ulnclaw'
-import { editLearningNode, getLearningNode, type ProfileScope, profileScopeKey, setSkillEnabled } from '@/ulnclaw'
 
 import { DetailPane, ListStripMenu, type ListStripMenuToggle } from '../../master-detail'
 import { CatalogAlert } from '../catalog/catalog-alert'
@@ -299,30 +299,33 @@ function ScopedSkillsTab({
     <>
       <SkillCatalog
         actions={
-          <>
-            <UpdateSkillsButton profile={profile} />
-            {agentControls && (
-              <ListStripMenu
-                items={[
-                  {
-                    disabled: controlsDisabled || !skills.some(skill => skill.enabled && usageOf(skill) === 0),
-                    label: t.skills.disableUnused,
-                    onSelect: () =>
-                      void applyEnabled(
-                        skills.filter(skill => skill.enabled && usageOf(skill) === 0),
-                        false,
-                        true
-                      )
-                  }
-                ]}
-                label={t.skills.tabSkills}
-                toggle={bulkSwitch}
-              />
-            )}
-          </>
+          !redesign || agentControls ? (
+            <>
+              {!redesign && <UpdateSkillsButton profile={profile} />}
+              {agentControls && (
+                <ListStripMenu
+                  items={[
+                    {
+                      disabled: controlsDisabled || !skills.some(skill => skill.enabled && usageOf(skill) === 0),
+                      label: t.skills.disableUnused,
+                      onSelect: () =>
+                        void applyEnabled(
+                          skills.filter(skill => skill.enabled && usageOf(skill) === 0),
+                          false,
+                          true
+                        )
+                    }
+                  ]}
+                  label={t.skills.tabSkills}
+                  toggle={bulkSwitch}
+                />
+              )}
+            </>
+          ) : undefined
         }
         agentLayout={agentLayout}
         drilldownActive={drilldownActive}
+        headerActions={redesign ? <UpdateSkillsButton profile={profile} /> : undefined}
         installedPending={installedPending || Boolean(installedError)}
         notice={notice}
         onDetailEscape={() => {
@@ -505,13 +508,11 @@ function SkillEditor({
 }: SkillEditorProps) {
   const { t } = useI18n()
   const title = `${name}/SKILL.md`
-
   const saveButton = (
     <Button disabled={saving} onClick={onSave} size="xs">
       {saving ? t.common.saving : t.common.save}
     </Button>
   )
-
   const editor = (
     <CodeEditor
       apiRef={apiRef}

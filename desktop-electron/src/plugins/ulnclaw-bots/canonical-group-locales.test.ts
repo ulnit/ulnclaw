@@ -54,7 +54,6 @@ it.each(['peerJoinUnconfirmed', 'disbandMemberHomeUnknown', 'peerStartWithoutRet
     expect(text).toContain('Sie')
   }
 )
-
 const bannedTerms = {
   en: /\brooms?\b|gateway[- ]groups?|group driver|canonical|hosted room|RoomLink/iu,
   ja: /ルーム|部屋|ゲートウェイ(?:の)?グループ|グループの実行機能|正規の(?:グループ|チャット)|ホスト型/iu,
@@ -137,4 +136,9 @@ it.each([
   for (const key of ['createGroupSize', 'createOtherConnection', 'createDuplicateMember', 'legacyRoomElsewhere', 'legacyRoomBlocked'] as const) {
     expect(CANONICAL_GROUP_LOCALES[locale][key], key).toMatch(qualifier)
   }
+})
+
+it.each(Object.entries(CANONICAL_GROUP_LOCALES))('keeps the room Stop’s visible word inside its accessible name (%s)', (_locale, text) => {
+  // Speech control selects a button by what it shows; the header's Stop shows `stopShort` and is named `stopGroup`.
+  expect(text.stopGroup.toLocaleLowerCase()).toContain(text.stopShort.toLocaleLowerCase())
 })

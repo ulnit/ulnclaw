@@ -1,141 +1,107 @@
-# Build the "ulnclaw desktop" Electron installers (Windows NSIS exe, macOS
-# dmg, Linux AppImage) and attach them to the release for the pushed tag.
-#
-# The installers are self-contained: the core `ulnclaw` gateway binary is
-# built first (statically linked on Windows/musl) and staged into
-# desktop-electron/resources/binaries/ so the packaged app can spawn the
-# gateway without a local Rust/Python toolchain (fixes the Windows
-# "CONNECTING / gateway won't start" freeze on clean installs).
-
-name: release-desktop
+name: Verify desktop packages
 
 on:
   push:
-    tags: ["v*"]
+    branches: ['verify-desktop/**']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Tag to build (e.g. v0.7.0)"
-        required: true
 
 permissions:
-  contents: write
-
-env:
-  CARGO_TERM_COLOR: always
+  contents: read
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  verify:
+    if: github.ref_type == 'branch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            exe: .exe
+          - os: macos-15
+            target: aarch64-apple-darwin
+            exe: ''
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            exe: ''
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     env:
-      # Static CRT: the bundled gateway must not depend on VCRUNTIME140.dll
-      # being present on a clean Windows install.
-      RUSTFLAGS: "-C target-feature=+crt-static"
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      TARGET: ${{ matrix.target }}
+      EXE: ${{ matrix.exe }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-      - uses: dtolnay/rust-toolchain@stable
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - uses: Swatinem/rust-cache@v2
-      - name: Build core binary (static)
-        run: cargo build --release
-      - name: Stage gateway binary
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force desktop-electron/resources/binaries | Out-Null
-          Copy-Item target\release\ulnclaw.exe desktop-electron\resources\binaries\ulnclaw.exe
-      - name: Install desktop deps
-        working-directory: desktop-electron
-        run: npm ci
-      - name: Package NSIS installer
-        working-directory: desktop-electron
-        run: npm run dist:win:nsis
-      - uses: softprops/action-gh-release@v2
+          node-version: '26'
+      - uses: pnpm/action-setup@v4
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
-            desktop-electron/release/*.exe
-            desktop-electron/release/*.blockmap
-            desktop-electron/release/latest.yml
-
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          version: 10.33.0
+          package_json_file: desktop-electron/package.json
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-apple-darwin,aarch64-apple-darwin
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
-      - name: Build core binary (universal)
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and stage the gateway
         run: |
-          cargo build --release --target x86_64-apple-darwin
-          cargo build --release --target aarch64-apple-darwin
-          mkdir -p target/universal/release
-          lipo -create -output target/universal/release/ulnclaw \
-            target/x86_64-apple-darwin/release/ulnclaw \
-            target/aarch64-apple-darwin/release/ulnclaw
-      - name: Stage gateway binary
-        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then export RUSTFLAGS='-C target-feature=+crt-static'; fi
+          cargo build --locked --release --bin ulnclaw --target "$TARGET"
           mkdir -p desktop-electron/resources/binaries
-          cp target/universal/release/ulnclaw desktop-electron/resources/binaries/ulnclaw
-          chmod +x desktop-electron/resources/binaries/ulnclaw
-      - name: Install desktop deps
+          cp "target/$TARGET/release/ulnclaw$EXE" desktop-electron/resources/binaries/
+          "desktop-electron/resources/binaries/ulnclaw$EXE" --version
+      - name: Install locked desktop dependencies
         working-directory: desktop-electron
-        run: npm ci
-      - name: Package dmg + zip (zip is the electron-updater transport on macOS)
+        run: pnpm install --frozen-lockfile
+      - name: Build renderer and Electron main
         working-directory: desktop-electron
-        run: npm run build && npm run builder -- --mac dmg zip --x64 --arm64
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
-            desktop-electron/release/*.dmg
-            desktop-electron/release/*.zip
-            desktop-electron/release/*.blockmap
-            desktop-electron/release/latest-mac.yml
-
-  build-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-musl
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: Swatinem/rust-cache@v2
-      - name: Build core binary (musl static)
+        run: pnpm run build
+      - name: Package Windows NSIS (worker-owned standalone packager)
+        if: runner.os == 'Windows'
+        working-directory: desktop-electron
+        run: node scripts/package-windows-nsis.mjs
+      - name: Package unsigned macOS or Linux verification build
+        if: runner.os != 'Windows'
+        working-directory: desktop-electron
         run: |
-          sudo apt-get update && sudo apt-get install -y musl-tools
-          cargo build --release --target x86_64-unknown-linux-musl
-      - name: Stage gateway binary
+          # The vendored release wrapper expects an upstream apps/desktop workspace.
+          # Package only the standalone build (native dependencies are already in dist).
+          app="$RUNNER_TEMP/verify-desktop"
+          mkdir -p "$app"
+          cp -R dist product-identity.cjs update-feed.cjs "$app/"
+          node - "$app" <<'NODE'
+          const fs = require('node:fs'), path = require('node:path');
+          const {name, version, description, author, type, main, devDependencies} = require('./package.json');
+          const write = (file, data) => fs.writeFileSync(path.join(process.argv[2], file), JSON.stringify(data));
+          write('package.json', {name, version, description, author, type, main});
+          write('verify.json', {
+            appId: 'com.nousresearch.ulnclaw', productName: 'ulnclaw desktop', electronVersion: devDependencies.electron,
+            directories: {output: path.resolve('release')}, files: ['dist/**', '*.cjs', 'package.json'],
+            asar: {unpack: ['dist/**']}, publish: null,
+            extraResources: ['resources/binaries', 'build/install-stamp.json', 'assets/icon.ico'].map(from => ({from: path.resolve(from), to: path.basename(from)})),
+            mac: {identity: null, icon: path.resolve('assets/icon.icns')}, linux: {icon: path.resolve('assets/icon.png'), category: 'Utility'}
+          });
+          NODE
+          if [[ "$RUNNER_OS" == macOS ]]; then args=(--mac dmg zip --arm64); else args=(--linux AppImage --x64); fi
+          pnpm exec electron-builder --projectDir "$app" --config "$app/verify.json" "${args[@]}" --publish never
+      - name: Require installers and compare the packaged gateway
+        working-directory: desktop-electron
         run: |
-          mkdir -p desktop-electron/resources/binaries
-          cp target/x86_64-unknown-linux-musl/release/ulnclaw desktop-electron/resources/binaries/ulnclaw
-          chmod +x desktop-electron/resources/binaries/ulnclaw
-      - name: Install desktop deps
-        working-directory: desktop-electron
-        run: npm ci
-      - name: Package AppImage
-        working-directory: desktop-electron
-        run: npm run dist:linux
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
-            desktop-electron/release/*.AppImage
-            desktop-electron/release/*.deb
-            desktop-electron/release/*.rpm
-            desktop-electron/release/*.blockmap
-            desktop-electron/release/latest-linux.yml
+          shopt -s nullglob
+          case "$RUNNER_OS" in
+            Windows) outputs=(release/*.exe); engines=(release/win*-unpacked/resources/binaries/ulnclaw.exe) ;;
+            macOS)   dmg=(release/*.dmg); zip=(release/*.zip); test ${#dmg[@]} -eq 1 && test ${#zip[@]} -eq 1 || exit 1
+                     outputs=("${dmg[@]}" "${zip[@]}"); engines=(release/mac*/*.app/Contents/Resources/binaries/ulnclaw) ;;
+            Linux)   outputs=(release/*.AppImage); engines=(release/linux*-unpacked/resources/binaries/ulnclaw) ;;
+          esac
+          test ${#outputs[@]} -gt 0
+          for output in "${outputs[@]}"; do test -s "$output"; done
+          test ${#engines[@]} -eq 1
+          cmp "resources/binaries/ulnclaw$EXE" "${engines[0]}"
+          "${engines[0]}" --version

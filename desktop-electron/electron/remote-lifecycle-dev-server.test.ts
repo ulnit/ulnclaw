@@ -158,7 +158,6 @@ for (const [label, recorded, current, reused] of [
       pickLocalPort: async () => 50001,
       waitForulnclaw: async () => {},
       probeReuseProof: async () => 'authenticated-ok',
-      adoptServedToken: async (_baseUrl: string, token: string) => token,
       readyTimeoutMs: 2000
     })
 

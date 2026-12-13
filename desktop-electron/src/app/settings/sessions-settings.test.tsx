@@ -3,10 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { setSessionArchived } from '@/ulnclaw'
 import { en } from '@/i18n/en'
 import { $messagingSessions, $sessions, setMessagingSessions, setSessions } from '@/store/session'
 import type { SessionInfo } from '@/types/ulnclaw'
-import { setSessionArchived } from '@/ulnclaw'
 
 import { SessionsSettings } from './sessions-settings'
 import { settingsPagesCopy } from './settings-pages-copy'
@@ -140,6 +140,45 @@ describe('SessionsSettings unarchive', () => {
     )
     expect(screen.queryByText('Remote archived copy')).toBeNull()
     expect(screen.getByText('Local archived copy')).toBeTruthy()
+  })
+})
+
+describe('SessionsSettings archive load', () => {
+  it('reads the archive only when View archive opens it, and keeps the page up meanwhile', async () => {
+    let resolveRows: (rows: SessionInfo[]) => void = () => undefined
+    listEveryArchivedSession.mockReset().mockReturnValue(new Promise(resolve => (resolveRows = resolve)))
+    const copy = settingsPagesCopy('en').archiveChats
+
+    render(<SessionsSettings />)
+    const view = await screen.findByRole('button', { name: copy.view })
+
+    expect(listEveryArchivedSession).not.toHaveBeenCalled()
+
+    fireEvent.click(view)
+
+    expect(listEveryArchivedSession).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: copy.hide })).toBeTruthy()
+
+    await act(async () => resolveRows([archivedMatrixSession]))
+
+    expect(await screen.findByText('archived room')).toBeTruthy()
+    expect(listEveryArchivedSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a read that Hide interrupted, so the next View shows its rows without reading again', async () => {
+    let resolveRows: (rows: SessionInfo[]) => void = () => undefined
+    listEveryArchivedSession.mockReset().mockReturnValue(new Promise(resolve => (resolveRows = resolve)))
+    const copy = settingsPagesCopy('en').archiveChats
+
+    render(<SessionsSettings />)
+    fireEvent.click(await screen.findByRole('button', { name: copy.view }))
+    fireEvent.click(screen.getByRole('button', { name: copy.hide }))
+
+    await act(async () => resolveRows([archivedMatrixSession]))
+    fireEvent.click(screen.getByRole('button', { name: copy.view }))
+
+    expect(await screen.findByText('archived room')).toBeTruthy()
+    expect(listEveryArchivedSession).toHaveBeenCalledTimes(1)
   })
 })
 

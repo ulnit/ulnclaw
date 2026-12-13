@@ -20,6 +20,7 @@ import {
   renameDesktopPath,
   selectDesktopPaths,
   setDesktopFsRemotePicker,
+  shouldOfferLocalReveal,
   watchCurrentRemoteFsRenameSupport
 } from './desktop-fs'
 import { isBrowserHostedDesktop } from './platform'
@@ -440,7 +441,6 @@ describe('desktop filesystem facade', () => {
 
   it('gates remote rename per connection/profile via /api/status and fails closed on older gateways', async () => {
     const { probeRemoteFsRenameSupport } = await import('./remote-fs-rename')
-
     const probeCurrent = () => {
       const connection = $connection.get()
 
@@ -507,9 +507,7 @@ describe('desktop filesystem facade', () => {
       probeRemoteFsRenameSupport,
       REMOTE_FS_RENAME_FALSE_TTL_MS
     } = await import('./remote-fs-rename')
-
     const { $workspaceChangeTick } = await import('@/store/workspace-events')
-
     const probeCurrent = () => {
       const connection = $connection.get()
 
@@ -554,7 +552,6 @@ describe('desktop filesystem facade', () => {
     const originalApiImpl = api.getMockImplementation()
     vi.useFakeTimers()
     vi.setSystemTime(1_000_000)
-
     try {
       // Failing watcher stays bounded to 1 + 3 retries even across rapid workspace ticks.
       let failCalls = 0
@@ -577,11 +574,9 @@ describe('desktop filesystem facade', () => {
       let upgradeCalls = 0
       api.mockImplementation(async () => {
         upgradeCalls += 1
-
         if (upgradeCalls === 1) {
           return { fs_rename: false }
         }
-
         if (upgradeCalls === 2) {
           return { fs_rename: false, fs_rename_pending: true }
         }
@@ -619,7 +614,6 @@ describe('desktop filesystem facade', () => {
       let expiredFailCalls = 0
       api.mockImplementation(async () => {
         expiredFailCalls += 1
-
         if (expiredFailCalls === 1) {
           return { fs_rename: false }
         }
@@ -643,11 +637,9 @@ describe('desktop filesystem facade', () => {
       let recoverFalseCalls = 0
       api.mockImplementation(async () => {
         recoverFalseCalls += 1
-
         if (recoverFalseCalls <= 3) {
           throw new Error('booting')
         }
-
         if (recoverFalseCalls === 4) {
           return { fs_rename: false }
         }
@@ -667,10 +659,33 @@ describe('desktop filesystem facade', () => {
       stopRetry3False()
     } finally {
       vi.useRealTimers()
-
       if (originalApiImpl) {
         api.mockImplementation(originalApiImpl)
       }
+    }
+  })
+})
+
+describe('shouldOfferLocalReveal', () => {
+  // The OS file manager can only show what is on this computer (#115167): the
+  // focused row's backend decides; the primary's mode only when it is untagged.
+  it.each([
+    ['', false, true],
+    ['', true, false],
+    ['local', true, true],
+    ['mini', false, false],
+    [undefined, true, false]
+  ])('connection %s with primaryRemote=%s -> %s', (connectionId, primaryRemote, expected) => {
+    expect(shouldOfferLocalReveal(connectionId, primaryRemote)).toBe(expected)
+  })
+
+  it('never offers it in a Webapp tab, whose `local` is the gateway serving the page', () => {
+    window.document.documentElement.dataset.ulnclawDesktopHost = 'browser'
+
+    try {
+      expect(shouldOfferLocalReveal('local', true)).toBe(false)
+    } finally {
+      delete window.document.documentElement.dataset.ulnclawDesktopHost
     }
   })
 })

@@ -1,4 +1,6 @@
-import { getApiRequestConnection, sessionFileOwnerScope, ulnclawApi } from '@/api/client'
+import { LOCAL_CONNECTION_ID } from '@ulnclaw/shared'
+
+import { getApiRequestConnection, ulnclawApi, sessionFileOwnerScope } from '@/api/client'
 import type {
   ulnclawConnection,
   ulnclawReadDirResult,
@@ -56,6 +58,20 @@ export function isDesktopFsRemoteMode() {
   return $connection.get()?.mode === 'remote' || !hostHas('nativeHostFiles')
 }
 
+/** Whether "Open containing folder" can work for a session's workspace: only
+ *  when that session's backend is this computer. A row tagged with a Connections
+ *  gateway other than `local` runs there; an untagged row runs on the window's
+ *  primary, remote or not (the rule the sidebar menus already apply). In a
+ *  Webapp tab `local` is the gateway serving the page, not this computer. */
+export function shouldOfferLocalReveal(
+  connectionId: null | string | undefined,
+  primaryRemote = isDesktopFsRemoteMode()
+): boolean {
+  const tagged = String(connectionId || '').trim()
+
+  return tagged ? tagged === LOCAL_CONNECTION_ID && hostHas('nativeHostFiles') : !primaryRemote
+}
+
 // Active profile for FS/git REST calls. Without it the Electron api bridge
 // hits the primary (local) backend even when the user switched to a remote profile.
 export function desktopFsProfile(): string | undefined {
@@ -103,9 +119,7 @@ export function desktopFsRequestRouteKey(options?: {
   const routeOwner = options?.operationScope
     ? { connectionId: options.operationScope.connectionId, profile: options.operationScope.profile }
     : fsRoute(options?.sessionScope).owner
-
   const effectiveProfile = (routeOwner.profile ?? '').trim() || 'default'
-
   const effectiveConnectionId =
     routeOwner.connectionId?.trim() || getApiRequestConnection()?.trim() || connection?.connectionId?.trim() || ''
 

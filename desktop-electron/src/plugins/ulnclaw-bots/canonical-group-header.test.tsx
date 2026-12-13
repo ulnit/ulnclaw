@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 // @vitest-environment jsdom
 import type * as ulnclawSdk from '@ulnclaw/plugin-sdk'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $shellChoice } from '@/store/shell-variant'
@@ -155,6 +155,15 @@ describe('CanonicalGroupHeader (Portal Figma 3170:10891)', () => {
     expect(stopBtn).not.toBeNull()
     fireEvent.click(stopBtn)
     expect(props.onStop).toHaveBeenCalledOnce()
+  })
+
+  it('labels the running room’s Stop with visible text, not only an icon (#166715)', () => {
+    const statuses = new Map<string, MemberStatus>([['ma', { kind: 'working', startedAt: 100 }]])
+    const { container } = renderHeader({ statuses, working: true })
+
+    const stopBtn = container.querySelector<HTMLButtonElement>('[data-group-header-stop]')!
+    expect(stopBtn.textContent?.trim()).toBe('Stop')
+    expect(stopBtn.getAttribute('aria-label')).toBe('Stop the group')
   })
 
   it('reports queued, offline, and needs re-join statuses and omits the pill when everyone is idle', () => {

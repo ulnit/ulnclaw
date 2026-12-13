@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $pluginDecisions, $pluginRecords, dropPlugin, publishPlugin } from '@/contrib/plugins-store'
@@ -16,6 +16,7 @@ import {
 import { $confirmRequest, settleConfirm } from '@/store/confirm'
 
 import { bulkDelta, type CollectionItem, MemoryCollection, PluginsCollection, SwitchCollection } from './collection-page'
+import { AgentSettingsEditor } from './settings-editor'
 
 const { request } = vi.hoisted(() => ({
   request: vi.fn(async (_method: string, _params?: Record<string, unknown>): Promise<unknown> => ({ plugins: [] }))
@@ -36,7 +37,6 @@ const owner = { connectionId: 'homelab', profile: 'workbot' }
 /** The params of the first `plugins.manage` call with this action, if any. */
 const manageCall = (action: string) =>
   request.mock.calls.find(([method, params]) => method === 'plugins.manage' && params?.action === action)?.[1]
-
 const setToolsetEnabled = vi.fn(async (..._args: unknown[]) => ({ enabled: true, name: 'kanban', ok: true }))
 const uninstallDiskPlugin = vi.fn(async (_id: string) => ({ ok: true }))
 
@@ -156,7 +156,6 @@ describe('collection page states', () => {
 
   it('gives a needs-setup row its reason under the name and Set up in place of the switch, no badge', () => {
     const onSetup = vi.fn()
-
     const view = render(
       <SwitchCollection
         bulkNoun="Items"
@@ -235,6 +234,54 @@ describe('PluginsCollection', () => {
 
     return screen.findByRole('menuitem', { name: 'Uninstall' })
   }
+
+  it('says when the agent has another version of a package than the app runs, and switches only on request', async () => {
+    const adoptDesktopHalf = vi.fn(async () => ({ published: ['/home/u/desktop-plugins/xpanel'], refused: [] }))
+    vi.stubGlobal('ulnclawDesktop', { ...window.ulnclawDesktop, adoptDesktopHalf })
+    $agentPlugins.set([
+      {
+        description: '',
+        has_desktop_half: true,
+        install_dir: '/home/u/profiles/workbot/plugins/xpanel',
+        key: 'xpanel',
+        name: 'xpanel',
+        source: 'git',
+        status: 'enabled',
+        version: '2.0.0'
+      }
+    ])
+    $pluginRecords.set({
+      xpanel: {
+        file: '/home/u/desktop-plugins/xpanel/plugin.js',
+        id: 'xpanel',
+        kind: 'disk',
+        name: 'XPanel',
+        packageName: 'xpanel',
+        packageVersion: '1.0.0',
+        status: 'loaded'
+      }
+    })
+
+    try {
+      renderPlugins()
+
+      expect(screen.getByText('workbot has v2.0.0 · the app is running v1.0.0')).toBeTruthy()
+      expect(adoptDesktopHalf).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Use v2.0.0 in the app' }))
+
+      await waitFor(() => expect(adoptDesktopHalf).toHaveBeenCalledWith({ name: 'xpanel', profile: 'workbot' }))
+      await waitFor(() => expect(discoverRuntimePlugins).toHaveBeenCalled())
+
+      // The same version on both sides is not a mismatch.
+      cleanup()
+      $pluginRecords.set({ xpanel: { ...$pluginRecords.get().xpanel, packageVersion: '2.0.0' } })
+      renderPlugins()
+      expect(screen.queryByText(/the app is running/)).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   it('lists bundled and user-installed desktop plugins under Runs in the app', async () => {
     $agentPlugins.set([
@@ -437,7 +484,6 @@ describe('PluginsCollection', () => {
     request.mockImplementation(async (_method, params) =>
       params?.action === 'remove' ? new Promise(resolve => (finishRemove = resolve)) : { plugins: [] }
     )
-
     const page = render(
       <MemoryRouter>
         <PluginsCollection owner={{ connectionId: 'local', profile: 'workbot' }} />
@@ -452,12 +498,79 @@ describe('PluginsCollection', () => {
       vi.fn(async () => ({ plugins: [user('exa', 'Exa')] })),
       { ownerKey: '["homelab","research"]' }
     ) as unknown as GatewayRequest
-
     await loadAgentPlugins(research, 'research')
     finishRemove({ ok: true })
 
     await waitFor(() => expect(discoverRuntimePlugins).toHaveBeenCalledTimes(1))
     expect(manageCall('list')).toBeUndefined()
     expect($agentPlugins.get().map(row => row.key)).toEqual(['exa'])
+  })
+
+  it('opens an agent plugin settings form via ?agent=<key> without stacking CapabilitiesView above it (HADESK-622)', async () => {
+    let currentSearch = ''
+    function LocationProbe() {
+      currentSearch = useLocation().search
+
+      return null
+    }
+
+    const configurable: AgentPluginRow = {
+      description: 'Writes review summaries',
+      key: 'review-notes',
+      name: 'Review Notes',
+      settings_schema: [
+        {
+          description: '',
+          key: 'destination',
+          label: 'Destination',
+          required: false,
+          type: 'string',
+          value: '#reviews'
+        }
+      ],
+      source: 'user',
+      status: 'enabled',
+      version: '1.0.0'
+    }
+
+    await loadWorkbot([configurable])
+
+    const listView = render(
+      <MemoryRouter initialEntries={['/settings?agentProfile=workbot&connection=homelab&panel=capabilities&tab=plugins']}>
+        <LocationProbe />
+        <PluginsCollection owner={owner} />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings: Review Notes' }))
+
+    const params = new URLSearchParams(currentSearch)
+    expect(params.get('tab')).toBe('plugins')
+    expect(params.get('agent')).toBe('review-notes')
+    expect(params.get('plugin')).toBeNull()
+    expect(params.get('agentProfile')).toBe('workbot')
+    expect(params.get('connection')).toBe('homelab')
+    listView.unmount()
+
+    // Navigating to that exact URL renders the plugin's schema form directly, with no CapabilitiesView above it.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/settings${currentSearch}`]}>
+          <AgentSettingsEditor
+            chrome={false}
+            onClose={vi.fn()}
+            onConfigSaved={vi.fn()}
+            onMainModelChanged={vi.fn()}
+            onProfileRenamed={vi.fn()}
+            owner={owner}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    const input = await screen.findByLabelText('Destination')
+    expect((input as HTMLInputElement).value).toBe('#reviews')
+    expect(container.querySelector('.agent-settings-capabilities')).toBeNull()
   })
 })

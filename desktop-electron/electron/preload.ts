@@ -58,8 +58,10 @@ contextBridge.exposeInMainWorld('ulnclawDesktop', {
   getEmbedHostOrigin: () => ipcRenderer.invoke('ulnclaw:embed-host:origin'),
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
   getConnectionFor: payload => ipcRenderer.invoke('ulnclaw:connection:for', payload).then(unwrapCloudSignInIpc),
-  getProfileRoutes: profiles => ipcRenderer.invoke('ulnclaw:plugin-profile-routes', profiles),
-  revalidateConnection: () => ipcRenderer.invoke('ulnclaw:connection:revalidate'),
+  getProfileRoutes: (profiles, connectionId) =>
+    ipcRenderer.invoke('ulnclaw:plugin-profile-routes', profiles, connectionId),
+  revalidateConnection: (opts?: { connectionId?: null | string; force?: boolean; primary?: boolean }) =>
+    ipcRenderer.invoke('ulnclaw:connection:revalidate', opts),
   getGatewayWsUrl: (profile, options) =>
     ipcRenderer
       .invoke('ulnclaw:gateway:ws-url', profile, options?.wake ? { wake: true } : undefined)
@@ -538,6 +540,7 @@ contextBridge.exposeInMainWorld('ulnclawDesktop', {
   desktopPluginsRoot: () => ipcRenderer.invoke('ulnclaw:fs:desktopPluginsRoot'),
   reconcileDesktopPlugins: async () => (await ipcRenderer.invoke('ulnclaw:fs:reconcileDesktopPlugins')).published,
   reconcileDesktopPluginsReport: () => ipcRenderer.invoke('ulnclaw:fs:reconcileDesktopPlugins'),
+  adoptDesktopHalf: payload => ipcRenderer.invoke('ulnclaw:fs:adoptDesktopHalf', payload),
   logsRoot: (profile?: string) => ipcRenderer.invoke('ulnclaw:fs:logsRoot', profile),
   renamePath: (targetPath, newName) => ipcRenderer.invoke('ulnclaw:fs:rename', targetPath, newName),
   writeTextFile: (filePath, content) => ipcRenderer.invoke('ulnclaw:fs:writeText', filePath, content),
@@ -606,12 +609,13 @@ contextBridge.exposeInMainWorld('ulnclawDesktop', {
   },
   userDevice: {
     state: () => ipcRenderer.invoke('ulnclaw:user-device:state'),
-    setMode: mode => ipcRenderer.invoke('ulnclaw:user-device:set-mode', mode),
-    authorize: params => ipcRenderer.invoke('ulnclaw:user-device:authorize', params),
-    grant: (sessionId, scope) => ipcRenderer.invoke('ulnclaw:user-device:grant', sessionId, scope),
-    exec: params => ipcRenderer.invoke('ulnclaw:user-device:exec', params),
-    cancel: params => ipcRenderer.invoke('ulnclaw:user-device:cancel', params),
-    release: params => ipcRenderer.invoke('ulnclaw:user-device:release', params),
+    setMode: (agent, mode) => ipcRenderer.invoke('ulnclaw:user-device:set-mode', agent, mode),
+    forgetAgent: (agent, renamedTo) => ipcRenderer.invoke('ulnclaw:user-device:forget-agent', agent, renamedTo),
+    authorize: (params, agent) => ipcRenderer.invoke('ulnclaw:user-device:authorize', params, agent),
+    grant: (agent, sessionId, scope) => ipcRenderer.invoke('ulnclaw:user-device:grant', agent, sessionId, scope),
+    exec: (params, agent) => ipcRenderer.invoke('ulnclaw:user-device:exec', params, agent),
+    cancel: (params, agent) => ipcRenderer.invoke('ulnclaw:user-device:cancel', params, agent),
+    release: (params, agent) => ipcRenderer.invoke('ulnclaw:user-device:release', params, agent),
     onChanged: callback => {
       const listener = (_event, payload) => callback(payload)
       ipcRenderer.on('ulnclaw:user-device:changed', listener)

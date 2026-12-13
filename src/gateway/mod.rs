@@ -13023,8 +13023,8 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/cron/jobs/:id/pause", post(pause_job))
         .route("/api/cron/jobs/:id/resume", post(resume_job))
         .route("/api/cron/jobs/:id/trigger", post(run_job_now))
-        .route("/api/cron/jobs/:id/runs", get(job_runs))
-        .route("/api/cron/jobs", get(list_jobs))
+        .route("/api/cron/jobs/:id/runs", get(job_runs::<true>))
+        .route("/api/cron/jobs", get(list_desktop_cron_jobs))
         .route("/api/sessions/search", get(search_sessions))
         .route("/api/sessions/prune", post(prune_sessions))
         .route("/api/sessions/archive", post(archive_sessions))
@@ -13248,7 +13248,7 @@ pub fn router(state: Arc<GatewayState>) -> Router {
         .route("/api/jobs/:id/pause", post(pause_job))
         .route("/api/jobs/:id/resume", post(resume_job))
         .route("/api/jobs/:id/run", post(run_job_now))
-        .route("/api/jobs/:id/runs", get(job_runs))
+        .route("/api/jobs/:id/runs", get(job_runs::<false>))
         .route("/v1/skills", get(skills_list))
         .route("/v1/toolsets", get(toolsets_list))
         .route("/v1/delegations", get(list_delegations_http))
@@ -20063,18 +20063,37 @@ struct JobsQuery {
     include_disabled: Option<String>,
 }
 
+async fn list_desktop_cron_jobs(
+    State(state): State<Arc<GatewayState>>,
+    Query(query): Query<JobsQuery>,
+) -> Response {
+    // Hermes Desktop lists paused routines too, so they can be resumed.
+    match job_rows(&state, query, true) {
+        Ok(jobs) => Json(jobs).into_response(),
+        Err(response) => response,
+    }
+}
+
 async fn list_jobs(
     State(state): State<Arc<GatewayState>>,
     Query(query): Query<JobsQuery>,
 ) -> Response {
-    let store = match cron_store(&state) {
-        Ok(store) => store,
-        Err(response) => return response,
-    };
+    match job_rows(&state, query, false) {
+        Ok(jobs) => Json(json!({"jobs": jobs})).into_response(),
+        Err(response) => response,
+    }
+}
+
+fn job_rows(
+    state: &GatewayState,
+    query: JobsQuery,
+    default_include_disabled: bool,
+) -> std::result::Result<Vec<Value>, Response> {
+    let store = cron_store(state)?;
     let include_disabled = query
         .include_disabled
         .map(|v| matches!(v.to_lowercase().as_str(), "true" | "1"))
-        .unwrap_or(false);
+        .unwrap_or(default_include_disabled);
     match store.list() {
         Ok(jobs) => {
             let jobs: Vec<Value> = jobs
@@ -20082,9 +20101,9 @@ async fn list_jobs(
                 .filter(|job| include_disabled || job.enabled)
                 .map(|job| job_value(&job))
                 .collect();
-            Json(json!({"jobs": jobs})).into_response()
+            Ok(jobs)
         }
-        Err(e) => server_error(&e.to_string()),
+        Err(e) => Err(server_error(&e.to_string())),
     }
 }
 
@@ -20437,8 +20456,8 @@ async fn resume_job(State(state): State<Arc<GatewayState>>, Path(id): Path<Strin
 
 /// `GET /api/jobs/:id/runs` — tracked-run history of one cron job
 /// (P674 — hermes `GET /api/cron/jobs/:id/runs` parity over the live
-/// run registry). Newest first, `?limit=N` (default 20, max 200).
-async fn job_runs(
+/// run registry). Newest first, default 20, max 100 on Desktop or 200 on legacy.
+async fn job_runs<const DESKTOP: bool>(
     State(state): State<Arc<GatewayState>>,
     Path(id): Path<String>,
     Query(params): Query<std::collections::HashMap<String, String>>,
@@ -20447,7 +20466,7 @@ async fn job_runs(
         .get("limit")
         .and_then(|raw| raw.parse::<usize>().ok())
         .unwrap_or(20)
-        .clamp(1, 200);
+        .clamp(1, if DESKTOP { 100 } else { 200 });
     let runs = state.runs.lock().await;
     let mut matches: Vec<&RunState> = runs
         .values()
@@ -20459,6 +20478,32 @@ async fn job_runs(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     matches.truncate(limit);
+    if DESKTOP {
+        // A tracked run is its own execution. Never infer a verdict from
+        // another run of the same job, or infer delivery from completion.
+        let rows: Vec<_> = matches
+            .into_iter()
+            .map(|run| {
+                let mut row = json!(run);
+                row["cron_execution_id"] = json!(run.run_id);
+                row["started_at"] = json!(run.created_at);
+                row["ended_at"] = json!(run.finished_at);
+                row["last_active"] = json!(run.finished_at.unwrap_or(run.created_at));
+                if let Some(id) = &run.session_id {
+                    row["id"] = json!(id);
+                    row["source"] = json!("cron");
+                }
+                if matches!(
+                    run.status.as_str(),
+                    "completed" | "failed" | "cancelled" | "missed"
+                ) {
+                    row["execution_outcome"] = json!({"status": run.status});
+                }
+                row
+            })
+            .collect();
+        return Json(json!({ "runs": rows, "limit": limit })).into_response();
+    }
     Json(json!({ "runs": matches })).into_response()
 }
 
@@ -29659,6 +29704,19 @@ mod tests {
         let (_, body) = get_json(app.clone(), "/api/jobs?include_disabled=true", Some(token)).await;
         assert_eq!(body["jobs"].as_array().unwrap().len(), 1);
 
+        let (status, rows) = get_json(app.clone(), "/api/cron/jobs", Some(token)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["id"], job_id);
+        assert_eq!(rows[0]["enabled"], false);
+        let (_, rows) = get_json(
+            app.clone(),
+            "/api/cron/jobs?include_disabled=false",
+            Some(token),
+        )
+        .await;
+        assert_eq!(rows, json!([]));
+
         // Resume recomputes next_run.
         let (status, body) = send_json(
             app.clone(),
@@ -29922,7 +29980,7 @@ mod tests {
                 RunState {
                     run_id: "run-new".into(),
                     status: "failed".into(),
-                    session_id: None,
+                    session_id: Some("session-new".into()),
                     message: "second".into(),
                     created_at: 2000.0,
                     finished_at: Some(2005.0),
@@ -29966,6 +30024,24 @@ mod tests {
         assert_eq!(rows[0]["status"], "failed", "{body}");
         assert_eq!(rows[0]["error"], "boom", "{body}");
         assert_eq!(rows[1]["run_id"], "run-old", "{body}");
+        assert!(rows[0].get("execution_outcome").is_none());
+        let (status, desktop) = get_json(
+            app.clone(),
+            &format!("/api/cron/jobs/{job_id}/runs?limit=201"),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(desktop["limit"], 100);
+        assert_eq!(desktop["runs"][0]["cron_execution_id"], "run-new");
+        assert_eq!(desktop["runs"][0]["id"], "session-new");
+        assert_eq!(desktop["runs"][0]["source"], "cron");
+        assert_eq!(desktop["runs"][0]["ended_at"], 2005.0);
+        assert_eq!(
+            desktop["runs"][0]["execution_outcome"],
+            json!({"status":"failed"})
+        );
+        assert_eq!(desktop["runs"][1]["execution_outcome"]["status"], "completed");
 
         // limit=1 keeps only the newest.
         let (_, body) = get_json(

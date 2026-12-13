@@ -22,7 +22,6 @@ test('a plugin dial carries the grant header once and never in its URL', () => {
   expect(dials.headers({ ...details, webContentsId: 8 })).toBeNull()
   // A different path carrying the same nonce gets nothing.
   expect(dials.headers({ ...details, url: url.replace('/kanban/events', '/other/events') })).toBeNull()
-
   // The same nonce and path aimed at another server, scheme or port gets nothing.
   for (const elsewhere of ['ws://evil.example:9', 'wss://127.0.0.1:9', 'ws://127.0.0.1:10', 'ws://localhost:9']) {
     expect(dials.headers({ ...details, url: url.replace('ws://127.0.0.1:9', elsewhere) })).toBeNull()
@@ -76,7 +75,7 @@ test('mints a native-http grant for a local gateway and null elsewhere', async (
     prepare
   })
 
-  await expect(handler({ path: '/events', pluginId: 'kanban', profile: 'default' }, 3)).resolves.toBe('http://127.0.0.1:9|/api/plugins/kanban/events|grant-2|3')
+  await expect(handler({ path: '/events', pluginId: 'kanban', profile: 'default' }, 3)).resolves.toBe('http://127.0.0.1:9|/api/plugins/kanban/events?profile=default|grant-2|3')
   expect(mint).toHaveBeenCalledWith(expect.objectContaining({ profile_id: '/home/u/.ulnclaw' }), 'native-http')
   await expect(handler({ connectionId: 'homelab', path: '/events', pluginId: 'kanban' }, 3)).resolves.toBeNull()
   await expect(handler({ path: '/../ws', pluginId: 'kanban' }, 3)).rejects.toThrow('Invalid plugin socket path')

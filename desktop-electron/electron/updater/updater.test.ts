@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { buildStampPayload } from '../../upstream-scripts/write-build-stamp.mjs'
+import { buildStampPayload } from '../../scripts/write-build-stamp.mjs'
 
 import { buildManualUpdateCommand } from './checkout'
 

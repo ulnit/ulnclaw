@@ -3,6 +3,7 @@
 export type { ClearProfileBackendInput, SetProfileBackendInput } from './profile-backend'
 
 export type {
+  ulnclawPlugin,
   PetMessageTone,
   PetSayOptions,
   PluginAppActionId,
@@ -18,12 +19,14 @@ export type {
   PluginOs,
   PluginPet,
   PluginPreview,
+  PluginRequest,
+  PluginRequestDeclined,
+  PluginRequestHandler,
   PluginRestOptions,
   PluginRunActionResult,
   PluginSettingsPage,
   PluginSettingsSubpage,
-  PluginStorage,
-  ulnclawPlugin
+  PluginStorage
 } from '@/contrib/plugin'
 
 export type { PluginWorkspaceOptions } from '@/contrib/types'

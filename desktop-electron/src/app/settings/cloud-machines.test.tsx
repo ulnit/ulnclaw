@@ -14,6 +14,7 @@ import { cloudMachinesCopy } from './cloud-machines-copy'
 import { actionErrorMessage } from './cloud-machines-state'
 import { CloudModePanel } from './cloud-mode-panel'
 import { ConnectionsRegistrySection } from './connections-registry'
+import { SettingsPageHeaderActionsHost, SettingsPageHeaderSlot } from './page-header-slot'
 
 const copy = cloudMachinesCopy('en')
 
@@ -280,14 +281,12 @@ describe('ulnclaw Cloud on the Machines page', () => {
 
   it('shows the machine serving this window as This device, never as a saved copy to use', async () => {
     const selfRow: DesktopRegistryConnection = { ...alphaRow, id: 'conn-self', label: 'Me', url: 'https://me.example/' }
-
     const handRow: DesktopRegistryConnection = {
       ...alphaRow,
       id: 'conn-hand',
       label: 'Lab box',
       url: 'https://lab.example'
     }
-
     install(
       snap(
         [
@@ -307,7 +306,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
 
       return node as HTMLElement
     })
-
     expect(within(selfNode).getByText(copy.page.thisDevice)).toBeTruthy()
     expect(within(selfNode).queryByRole('button', { name: copy.page.useMachine })).toBeNull()
 
@@ -362,14 +360,11 @@ describe('ulnclaw Cloud on the Machines page', () => {
       label: 'Beta',
       url: 'https://beta.example'
     }
-
     const cloudLogout = vi.fn()
-
     const remove = vi.fn().mockResolvedValue({
       ok: true,
       registry: { ...registry, connections: [registry.connections[0], betaRow] }
     })
-
     install(
       snap([
         account('u1:org-a', 'Alpha', [
@@ -384,7 +379,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
     })
 
     const { container } = renderPanel([alphaRow, betaRow])
-
     const row1 = await waitFor(() => {
       const node = container.querySelector('[data-machine="m1"]')
       expect(node).toBeTruthy()
@@ -412,7 +406,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
     })
 
     const { container } = renderPanel([alphaRow])
-
     const row1 = await waitFor(() => {
       const node = container.querySelector('[data-machine="m1"]')
       expect(node).toBeTruthy()
@@ -434,7 +427,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
       tokenSet: false,
       url: 'https://hand.example'
     }
-
     install(snap([]))
     // Keep snapshot pending so snapshot is null and handSavedCloudRows includes both rows.
     gateway.snapshot.mockReturnValue(new Promise(() => undefined))
@@ -457,7 +449,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
     )
 
     const { container } = renderPanel([alphaRow])
-
     const row1 = await waitFor(() => {
       const node = container.querySelector('[data-machine="m1"]')
       expect(node).toBeTruthy()
@@ -476,21 +467,18 @@ describe('ulnclaw Cloud on the Machines page', () => {
         machine({ connectionId: null, dashboardUrl: 'https://beta.example', disconnected: true, id: 'm2', name: 'ulnclaw 2' })
       ])
     ])
-
     const afterM1Snap = snap([
       account('u1:org-a', 'Alpha', [
         machine({ connectionId: 'conn-alpha', dashboardUrl: 'https://alpha.example', disconnected: false, id: 'm1', name: 'ulnclaw 1' }),
         machine({ connectionId: null, dashboardUrl: 'https://beta.example', disconnected: true, id: 'm2', name: 'ulnclaw 2' })
       ])
     ])
-
     const afterBothSnap = snap([
       account('u1:org-a', 'Alpha', [
         machine({ connectionId: 'conn-alpha', dashboardUrl: 'https://alpha.example', disconnected: false, id: 'm1', name: 'ulnclaw 1' }),
         machine({ connectionId: 'conn-beta', dashboardUrl: 'https://beta.example', disconnected: false, id: 'm2', name: 'ulnclaw 2' })
       ])
     ])
-
     let releaseFirstList!: () => void
     let listCalls = 0
     install(initialSnap)
@@ -501,7 +489,6 @@ describe('ulnclaw Cloud on the Machines page', () => {
           () =>
             new Promise(resolve => {
               listCalls += 1
-
               if (listCalls === 1) {
                 releaseFirstList = () => resolve(registry)
               } else {
@@ -514,14 +501,12 @@ describe('ulnclaw Cloud on the Machines page', () => {
     gateway.connect.mockResolvedValueOnce(afterM1Snap).mockResolvedValueOnce(afterBothSnap)
 
     const { container } = renderPanel([])
-
     const row1 = await waitFor(() => {
       const node = container.querySelector('[data-machine="m1"]')
       expect(node).toBeTruthy()
 
       return node as HTMLElement
     })
-
     const row2 = container.querySelector('[data-machine="m2"]') as HTMLElement
 
     fireEvent.click(within(row1).getByRole('button', { name: 'Reconnect' }))
@@ -556,18 +541,15 @@ describe('ulnclaw Cloud on the Machines page', () => {
         })
       ])
     ])
-
     const reconnectedSnap = snap([
       account('u1:org-a', 'Alpha', [
         machine({ connectionId: 'conn-alpha', dashboardUrl: 'https://alpha.example', id: 'm1', name: 'ulnclaw 1' })
       ])
     ])
-
     install(disconnectedSnap)
     gateway.connect.mockResolvedValue(reconnectedSnap)
 
     const { container } = renderPanel([])
-
     const row1 = await waitFor(() => {
       const node = container.querySelector('[data-machine="m1"]')
       expect(node).toBeTruthy()
@@ -596,7 +578,10 @@ describe('ulnclaw Cloud in Saved connections', () => {
   const renderRegistry = () =>
     render(
       <StrictMode>
-        <ConnectionsRegistrySection />
+        <SettingsPageHeaderActionsHost>
+          <SettingsPageHeaderSlot />
+          <ConnectionsRegistrySection />
+        </SettingsPageHeaderActionsHost>
       </StrictMode>
     )
 

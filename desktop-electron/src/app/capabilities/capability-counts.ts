@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { $pluginRecords } from '@/contrib/plugins-store'
+import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/ulnclaw'
 import { getServers, serverEnabled } from '@/lib/mcp-servers'
 import {
   $agentPlugins,
@@ -13,13 +14,13 @@ import {
 } from '@/store/agent-plugins'
 import { $platformsChangeTick } from '@/store/live-sync'
 import { $gatewayState } from '@/store/session'
-import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/ulnclaw'
 
 import { useUlnclawConfigRecord } from '../hooks/use-config-record'
 import { useSettingsOwner } from '../settings/profile-scope'
 import { useSettingsGatewayRequest } from '../settings/settings-owner-request'
 
 import { joinLocalServers } from './connectors/data/join'
+import { useProviderApps } from './connectors/data/provider-apps'
 import { useConnectorsListQuery, usePluginServers } from './connectors/data/queries'
 import { deriveCards } from './connectors/derive'
 import { isConnectedCard } from './connectors/redesign/taxonomy'
@@ -37,22 +38,25 @@ export interface CapabilityCount {
 }
 
 /** Connectors listed under Connected for this agent — derived from the same `deriveCards` +
- *  `isConnectedCard` predicate as the Connections page so badge and list never drift. */
-export function useConnectorsCount(scope: ProfileScope, enabled = true): CapabilityCount {
+ *  `isConnectedCard` predicate as the Connections page so badge and list never drift. `providerApps`:
+ *  the page also lists model provider apps (ChatGPT), so a signed-in one counts. */
+export function useConnectorsCount(scope: ProfileScope, enabled = true, providerApps = false): CapabilityCount {
   const list = useConnectorsListQuery(scope, enabled)
+  const providers = useProviderApps(scope, enabled && providerApps)
   const config = useUlnclawConfigRecord(scope ?? undefined, enabled)
   const pluginServers = usePluginServers(scope, enabled)
 
   const retry = () => {
     void list.refetch()
     void config.refetch()
+    providers.refetch()
   }
 
-  if ((!list.data && list.isError) || (!config.data && config.isError)) {
+  if ((!list.data && list.isError) || (!config.data && config.isError) || providers.failed) {
     return { failed: true, retry }
   }
 
-  if (!config.data || (!list.data && list.failureCount === 0)) {
+  if (!config.data || (!list.data && list.failureCount === 0) || providers.pending) {
     return { failed: false, retry }
   }
 
@@ -77,7 +81,7 @@ export function useConnectorsCount(scope: ProfileScope, enabled = true): Capabil
     status: localStatus
   })
 
-  const cards = deriveCards({ hosted, local: [...configServers, ...pluginServers] })
+  const cards = [...deriveCards({ hosted, local: [...configServers, ...pluginServers] }), ...providers.cards]
 
   return { value: cards.filter(isConnectedCard).length, failed: false, retry }
 }

@@ -13,6 +13,7 @@ import {
 } from '@/store/layout'
 import { $sessions } from '@/store/session'
 import type { SessionDotState } from '@/store/session-dot-state'
+import { resetSidebarMessagingStateForTests } from '@/store/sidebar-messaging'
 import { stubMenuDomApis } from '@/test/jsdom'
 import { makeSessionInfo } from '@/test/session-info'
 
@@ -22,11 +23,13 @@ import { filterPortalSessions, sortPortalSessions } from './portal-session-filte
 beforeEach(() => {
   stubMenuDomApis()
   $sessions.set([])
+  resetSidebarMessagingStateForTests()
   resetPortalSidebarFilters()
 })
 
 afterEach(() => {
   cleanup()
+  resetSidebarMessagingStateForTests()
   resetPortalSidebarFilters()
 })
 
@@ -46,7 +49,6 @@ describe('portal-session-filter (HADESK-247)', () => {
     output_tokens: 50,
     started_at: 100
   })
-
   const s2 = makeSessionInfo({
     actual_cost_usd: 0.5,
     id: 's2',
@@ -55,7 +57,6 @@ describe('portal-session-filter (HADESK-247)', () => {
     output_tokens: 1000,
     started_at: 250
   })
-
   const s3 = makeSessionInfo({
     actual_cost_usd: 0.01,
     id: 's3',
@@ -64,7 +65,6 @@ describe('portal-session-filter (HADESK-247)', () => {
     output_tokens: 5,
     started_at: 50
   })
-
   const dots: Record<string, SessionDotState> = { s1: 'idle', s2: 'unread', s3: 'working' }
 
   it('filters sessions by selected status buckets (folding background/stalled into working)', () => {

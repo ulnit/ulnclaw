@@ -15,22 +15,36 @@ import {
   bindPaneVisibility,
   bindToolPaneCollapse,
   dismissTreePane,
+  displayedPaneInGroup,
   isPaneVisible,
   moveTreePane,
   registerPaneCloser,
+  registerPaneOpener,
   revealTreePane,
   setTreePaneHidden
 } from '@/components/pane-shell/tree/store'
+import {
+  $workspaceMode,
+  $workspaceOwnerKey,
+  forgetActivePane,
+  rememberActivePane,
+  workspaceScopeKey
+} from '@/components/pane-shell/workspace-scope'
 import { registry } from '@/contrib/registry'
 import { $modeShadowed, setInterfaceMode } from '@/store/interface-mode'
 import { $fileBrowserOpen, setFileBrowserOpen } from '@/store/layout'
 import { closeOverviewPane } from '@/store/overview-pane'
 import { $paneStates, clearAllPaneSizeOverrides, clearPaneWidthOverride, setPaneWidthOverride } from '@/store/panes'
 import { closeRightRail } from '@/store/preview'
+import { $selectedStoredSessionId } from '@/store/session'
 import { $shellChoice } from '@/store/shell-variant'
+import { registerToolOpenState } from '@/store/tool-panel-panes'
+
+import { $terminalTakeover } from '../right-sidebar/store'
 
 import {
   $developerToolPanelWidth,
+  $developerToolShown,
   evacuateToolsFromSessions,
   hideDeveloperToolPanel,
   installDeveloperToolPanelWidth,
@@ -281,7 +295,6 @@ it('never takes a zone of Browser tabs for the panel', () => {
 it('opens Overview from the panel toggle in Simple mode, without surfacing Files or writing a preference', () => {
   $shellChoice.set(true)
   setInterfaceMode('simple')
-
   const stop = registry.register({
     id: 'portal-overview',
     area: 'panes',
@@ -308,14 +321,12 @@ it('opens Overview from the panel toggle in Simple mode, without surfacing Files
 
 it('defaults to Overview when no Browser is open in Advanced mode', () => {
   $shellChoice.set(true)
-
   const stop = registry.register({
     id: 'portal-overview',
     area: 'panes',
     data: { placement: 'right', uncloseable: true },
     render: () => null
   })
-
   $layoutTree.set(split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files'])]))
   setTreePaneHidden('portal-overview', true)
   setTreePaneHidden('files', true)
@@ -327,14 +338,12 @@ it('defaults to Overview when no Browser is open in Advanced mode', () => {
 it('docks tool-panel plugin panes (e.g. Bot Screen) into the right-hand tool panel in Portal and main workspace in Classic', async () => {
   const { openPluginWorkspace } = await import('@/sdk/open-workspace')
   $shellChoice.set(true)
-
   const stopOverview = registry.register({
     id: 'portal-overview',
     area: 'panes',
     data: { placement: 'right', uncloseable: true },
     render: () => null
   })
-
   $layoutTree.set(split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files'])]))
 
   const closePortal = openPluginWorkspace('ulnclaw-bots:screen:ops', {
@@ -349,13 +358,11 @@ it('docks tool-panel plugin panes (e.g. Bot Screen) into the right-hand tool pan
   closePortal()
 
   $shellChoice.set(false)
-
   const closeClassic = openPluginWorkspace('ulnclaw-bots:screen:ops', {
     render: () => null,
     surface: 'tool-panel',
     title: 'Ops · Screen'
   })
-
   const registeredClassic = registry.getArea('panes').find(p => p.id === 'plugin-workspace:ulnclaw-bots:screen:ops')
   expect((registeredClassic?.data as { placement?: string })?.placement).toBe('main')
   expect((registeredClassic?.data as { dock?: { pane: string } })?.dock?.pane).toBe('workspace')
@@ -377,18 +384,15 @@ it('leaves the classic tree alone', () => {
 it('restores a tool-panel plugin pane (Bot Screen) when the side is hidden and shown again', async () => {
   const { openPluginWorkspace } = await import('@/sdk/open-workspace')
   $shellChoice.set(true)
-
   const stopOverview = registry.register({
     id: 'portal-overview',
     area: 'panes',
     data: { placement: 'right', uncloseable: true },
     render: () => null
   })
-
   $layoutTree.set(split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files'])]))
 
   const paneId = 'plugin-workspace:ulnclaw-bots:screen:a'
-
   const close = openPluginWorkspace('ulnclaw-bots:screen:a', {
     render: () => null,
     surface: 'tool-panel',
@@ -414,23 +418,318 @@ it('restores a tool-panel plugin pane (Bot Screen) when the side is hidden and s
   stopOverview()
 })
 
+it('shows the panel again as the toggle hid it, with the same tab in front', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  // Files in front of the panel, Review standing in a zone of its own beside it. Terminal is a closed tab
+  // in the panel; its store says so, as the controller registers it. Files gets its own opener and
+  // closer here, so Show's restore through the opener does not lean on what an earlier test bound.
+  registerToolOpenState('terminal', () => $terminalTakeover.get())
+  registerPaneOpener('files', () => setFileBrowserOpen(true))
+  registerPaneCloser('files', () => setFileBrowserOpen(false))
+  setFileBrowserOpen(true)
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['portal-overview', 'files', 'terminal'], { active: 'files' }),
+      group(['review'])
+    ])
+  )
+  expect(isPaneVisible('files')).toBe(true)
+  expect(isPaneVisible('review')).toBe(true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(isPaneVisible('files')).toBe(false)
+  expect(isPaneVisible('review')).toBe(false)
+
+  // Both come back into the one panel, Files in front again rather than Overview or Review.
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  const panel = findGroupOfPane($layoutTree.get()!, 'files')!
+  expect(panel.active).toBe('files')
+  expect(isPaneVisible('files')).toBe(true)
+  expect(panel.panes).toContain('review')
+  expect($hiddenTreePanes.get().has('review')).toBe(false)
+  registerPaneCloser('files')
+  setFileBrowserOpen(false)
+  stopOverview()
+})
+
+// Visiting another chat that shows its own tools must not cost the first chat its hidden panel.
+it('keeps a chat’s hidden panel while another chat shows its tools', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files', 'review'], { active: 'review' })])
+  )
+  $selectedStoredSessionId.set('chat-a')
+  expect(toggleDeveloperToolPanel()).toBe(true)
+
+  // Chat B shows Overview, then chat A comes back with nothing on screen.
+  $selectedStoredSessionId.set('chat-b')
+  revealTreePane('portal-overview')
+  expect($developerToolShown.get()).toBe(true)
+  setTreePaneHidden('portal-overview', true)
+  $selectedStoredSessionId.set('chat-a')
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(isPaneVisible('review')).toBe(true)
+
+  $selectedStoredSessionId.set(null)
+  stopOverview()
+})
+
+it('does not bring one chat’s hidden panel back in another chat', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files', 'review'], { active: 'review' })])
+  )
+  $selectedStoredSessionId.set('chat-a')
+  expect(toggleDeveloperToolPanel()).toBe(true)
+
+  $selectedStoredSessionId.set('chat-b')
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(isPaneVisible('portal-overview')).toBe(true)
+  expect(isPaneVisible('review')).toBe(false)
+
+  $selectedStoredSessionId.set(null)
+  stopOverview()
+})
+
+// A chat with no folder hides Files. With Files in front the strip paints Overview in its place, and
+// the toggle read the panel as empty, so its first press only re-showed it.
+it('hides a panel whose front tab is hidden while the strip paints another one', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files'], { active: 'files' })])
+  )
+  setTreePaneHidden('files', true)
+  expect(isPaneVisible('portal-overview')).toBe(false)
+  expect($developerToolShown.get()).toBe(true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('portal-overview')).toBe(true)
+  expect($developerToolShown.get()).toBe(false)
+  stopOverview()
+})
+
+it('brings Overview back in front when it was, with the tabs behind it restored', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['portal-overview', 'review'], { active: 'portal-overview' })
+    ])
+  )
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('review')).toBe(true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('review')).toBe(false)
+  expect(findGroupOfPane($layoutTree.get()!, 'review')?.active).toBe('portal-overview')
+  stopOverview()
+})
+
+// Hide closes every tool in each zone it hides, not only the side panel's.
+// The panel's Files is hidden (no folder), so its strip paints Overview; a Terminal zone stands before
+// it in the tree. Overview, the tab on screen, is what Show must bring back in front.
+it('records the tab the panel paints as its front, not the first tool in the tree', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  const stopTerminal = registry.register({ id: 'terminal', area: 'panes', data: { placement: 'right' }, render: () => null })
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['terminal']),
+      group(['portal-overview', 'review'], { active: 'review' })
+    ])
+  )
+  setTreePaneHidden('review', true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(isPaneVisible('terminal')).toBe(false)
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(displayedPaneInGroup(findGroupOfPane($layoutTree.get()!, 'portal-overview')!)).toBe('portal-overview')
+  stopTerminal()
+  stopOverview()
+})
+
+// Two zones each paint a stand-in for a hidden active tab, so each needs its own painted tab: Hide must
+// take Terminal (Review's stand-in) along with the panel, not read Overview for both zones.
+it('hides every zone that paints a stand-in, each with its own painted tab', () => {
+  $shellChoice.set(true)
+  const stops = ['portal-overview', 'review', 'terminal'].map(id =>
+    registry.register({ id, area: 'panes', data: { placement: 'right' }, render: () => null })
+  )
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['portal-overview', 'files'], { active: 'files' }),
+      group(['review', 'terminal'], { active: 'review' })
+    ])
+  )
+  setTreePaneHidden('files', true)
+  setTreePaneHidden('review', true)
+  const zone = () => findGroupOfPane($layoutTree.get()!, 'terminal')
+  expect(displayedPaneInGroup(zone()!)).toBe('terminal')
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  const after = zone()
+  expect(after ? displayedPaneInGroup(after) : '').not.toBe('terminal')
+  stops.forEach(stop => stop())
+})
+
+it('brings back a tab behind the front one in another zone too', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      // The side panel is the first zone (the most built-in tools, first on a tie); Review waits behind
+      // Terminal in the other. (Not Files: an earlier test's Files opener outlives it.)
+      split('column', [
+        group(['portal-overview', 'files'], { active: 'portal-overview' }),
+        group(['terminal', 'review'], { active: 'terminal' })
+      ])
+    ])
+  )
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('review')).toBe(true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('review')).toBe(false)
+  stopOverview()
+})
+
+// An unregistered active tab (a plugin not loaded) is skipped by the strip just like a hidden one.
+it('hides a panel whose front tab is an unregistered plugin while the strip paints Overview', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['plugin:gone', 'portal-overview'], { active: 'plugin:gone' })
+    ])
+  )
+  expect($developerToolShown.get()).toBe(true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect($hiddenTreePanes.get().has('portal-overview')).toBe(true)
+  stopOverview()
+})
+
+// The strip stands the workspace's remembered tab in for a hidden front one, not always the first.
+it('records the tab the strip paints in place of a hidden front one', () => {
+  $shellChoice.set(true)
+  const stops = ['portal-overview', 'review'].map(id =>
+    registry.register({ id, area: 'panes', data: { placement: 'right', uncloseable: true }, render: () => null })
+  )
+  $layoutTree.set(
+    split('row', [
+      group(['sessions']),
+      group(['workspace']),
+      group(['portal-overview', 'review', 'files'], { active: 'files' })
+    ])
+  )
+  setTreePaneHidden('files', true)
+  rememberActivePane(workspaceScopeKey($workspaceMode.get(), $workspaceOwnerKey.get()), 'review')
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(findGroupOfPane($layoutTree.get()!, 'review')?.active).toBe('review')
+
+  forgetActivePane(workspaceScopeKey($workspaceMode.get(), $workspaceOwnerKey.get()))
+  stops.forEach(stop => stop())
+})
+
+it('forgets what the toggle hid once a tool is shown another way', () => {
+  $shellChoice.set(true)
+  const stopOverview = registry.register({
+    id: 'portal-overview',
+    area: 'panes',
+    data: { placement: 'right', uncloseable: true },
+    render: () => null
+  })
+  $layoutTree.set(
+    split('row', [group(['sessions']), group(['workspace']), group(['portal-overview', 'files', 'review'], { active: 'review' })])
+  )
+  expect(toggleDeveloperToolPanel()).toBe(true)
+
+  // The rail shows Files, then its closer hides it again: the hidden Review is no longer the last panel.
+  revealTreePane('files')
+  expect(isPaneVisible('files')).toBe(true)
+  setTreePaneHidden('files', true)
+
+  expect(toggleDeveloperToolPanel()).toBe(true)
+  expect(isPaneVisible('portal-overview')).toBe(true)
+  expect(isPaneVisible('review')).toBe(false)
+  stopOverview()
+})
+
 it('evacuates tools trapped in the left sessions group to the right of workspace without uncollapsing left', () => {
   $shellChoice.set(true)
-
   const stopOverview = registry.register({
     id: 'portal-overview',
     area: 'panes',
     data: { dock: { pane: 'workspace', pos: 'right' }, placement: 'right', uncloseable: true },
     render: () => null
   })
-
   const stopSessions = registry.register({
     id: 'sessions',
     area: 'panes',
     data: { placement: 'left' },
     render: () => null
   })
-
   const stopWorkspace = registry.register({
     id: 'workspace',
     area: 'panes',
@@ -482,7 +781,6 @@ it('evacuates tools trapped in the left sessions group to the right of workspace
 
 it('re-docks a standalone tool panel standing left of workspace onto the right of workspace', () => {
   $shellChoice.set(true)
-
   const stopOverview = registry.register({
     id: 'portal-overview',
     area: 'panes',

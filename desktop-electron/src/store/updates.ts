@@ -19,6 +19,7 @@ import type {
   DesktopVersionInfo,
   ulnclawConnection
 } from '@/global'
+import { checkUlnclawUpdate, getActionStatus, setulnclawUpdateChannel, updateulnclaw } from '@/ulnclaw'
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
 import {
@@ -51,8 +52,9 @@ import { reconnectGateway } from '@/store/gateway-reconnect'
 import { recordIaAction } from '@/store/ia-metrics'
 import { $notifications, dismissNotification, notify } from '@/store/notifications'
 import { $connection } from '@/store/session'
+import { createUpdateCheckLane, mapBackendCheck } from '@/store/updates-backend-check'
+import type { SourceUpdateChannel } from '@/store/updates-channel'
 import type { BackendUpdateCheckResponse, UpdateReceiptSummary } from '@/types/ulnclaw'
-import { checkUlnclawUpdate, getActionStatus, updateulnclaw } from '@/ulnclaw'
 
 /** Keyed per retired-channel revision: a new retirement (or a revision bump on
  *  the same channel) re-shows the notice, a plain re-check never does. */
@@ -179,7 +181,6 @@ export const resetUpdateApplyState = (target?: UpdateTarget) => {
   if (target !== 'backend') {
     $updateApply.set(IDLE)
   }
-
   if (target !== 'client' && (!target || !backendUpdateInFlight)) {
     invalidateBackendInstallIntent()
     pendingEverythingAfterBackend = false
@@ -539,11 +540,9 @@ async function startWithBackendPreflight(
 ): Promise<void> {
   const preflight = await refreshBackendUpdatePreflight(owner, ownerMode)
   const canProceed = preflight.status === 'unsupported' || (preflight.status === 'ok' && preflight.items.length === 0)
-
   if (!isCurrentBackendInstallIntent(intentGen) || !canProceed || !$updateOverlayOpen.get() || $updateOverlayTarget.get() !== 'backend' || backendUpdateInFlight) {
     return
   }
-
   if (runEverything) {
     pendingEverythingAfterBackend = false
     void applyEverythingUpdate({ owner, ownerMode })
@@ -556,19 +555,15 @@ export function retryBackendUpdatePreflight(): void {
   const wait = $backendUpdateWait.get()
   const owner = wait.preflightOwner ?? resolveOwnerNow()
   const ownerMode = wait.preflightOwnerMode ?? $connection.get()?.mode ?? null
-
   if (wait.preflightInstallPending && !backendUpdateInFlight) {
     void startWithBackendPreflight(owner, ownerMode, nextBackendInstallIntent(), pendingEverythingAfterBackend)
-
     return
   }
-
   void refreshBackendUpdatePreflight(owner, ownerMode)
 }
 
 const backendKnownCurrent = (): boolean => {
   const status = $backendUpdateStatus.get()
-
   return status !== null && !$backendUpdateChecking.get() && $backendUpdateStatusScope.get() === backendStatusScopeKey() && !status.error && !status.updateAvailable && status.behind === 0
 }
 
@@ -710,48 +705,6 @@ function isRemoteMode(): boolean {
   return $connection.get()?.mode === 'remote'
 }
 
-export function mapBackendCheck(res: BackendUpdateCheckResponse): DesktopUpdateStatus {
-  // The producer's contract (web_routers/actions.py): behind is 0 = up to
-  // date, -1 = update available but the count is unknown (shallow clone
-  // without a merge-base, unusable GitHub compare), null = the check could
-  // not run at all. DesktopUpdateStatus types "unknown count" as null —
-  // "never render it as a literal number" — so pass that through instead of
-  // clamping the sentinel to a byte-identical copy of "up to date".
-  const behind = res.behind === undefined ? 0 : res.behind
-
-  // `behind: null` from a supported (git) backend is the endpoint's "the check
-  // could not run" answer (GitHub unreachable, rate limited, offline) and
-  // carries the explanation in `message`. Folding it to 0 made the overlay
-  // report "the backend is on the latest version" whenever the check failed,
-  // and hid that message. Surface the failure state the local check path
-  // already uses so the overlay shows the reason and a retry; only a check
-  // that actually ran may claim there is nothing to update. Backends that
-  // cannot self-update also answer `behind: null`, but `can_apply: false`
-  // renders the unsupported copy first — those must not become failures.
-  const checkFailed = res.can_apply && res.behind === null
-
-  const sourceVersion = res.rollback_to || res.source_version || undefined
-
-  return {
-    supported: res.can_apply,
-    error: checkFailed ? 'check-failed' : undefined,
-    message: res.message ?? undefined,
-    updateAvailable: res.update_available,
-    rollback: Boolean(res.rollback_to),
-    held: res.held ?? undefined,
-    sourceVersion,
-    aheadOfRelease: typeof res.ahead_of_release === 'boolean' ? res.ahead_of_release : undefined,
-    behind: behind === null || behind < 0 ? null : behind,
-    currentVersion: res.current_version,
-    channel: res.channel?.trim() || undefined,
-    branch: res.branch?.trim() || undefined,
-    latestTag: res.update_available && res.source_version && !res.rollback_to ? `v${res.source_version}` : undefined,
-    targetSha: res.update_available ? `backend:${res.current_version}` : undefined,
-    commits: res.commits,
-    fetchedAt: Date.now()
-  }
-}
-
 /** Only explicit user checks and post-update refreshes bypass the caches. */
 export interface UpdateCheckOptions {
   force?: boolean
@@ -761,16 +714,31 @@ export interface UpdateCheckOptions {
 // (if any) clears — set when a check is requested while another is already
 // running for a different target, so that target isn't silently dropped.
 let backendCheckPendingKey: string | undefined
+const backendCheckLane = createUpdateCheckLane()
+const clientCheckLane = createUpdateCheckLane()
 
-export async function checkBackendUpdates({
+function drainPendingBackendCheck(requestKey: string): void {
+  const pendingKey = backendCheckPendingKey
+
+  backendCheckPendingKey = undefined
+
+  // Someone asked for a check for a different (still-active) target while
+  // this one was in flight — run it now instead of leaving that target
+  // showing whatever this request happened to return.
+  if (pendingKey && pendingKey !== requestKey && pendingKey === backendStatusScopeKey()) {
+    void checkBackendUpdates()
+  }
+}
+
+export function checkBackendUpdates({
   force = false
 }: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
   if (cloudOwnsUpdates('backend')) {
-    return null
+    return Promise.resolve(null)
   }
 
   if (!isRemoteMode()) {
-    return $backendUpdateStatus.get()
+    return Promise.resolve($backendUpdateStatus.get())
   }
 
   // Bind this request to the full connection identity active when it started
@@ -780,153 +748,151 @@ export async function checkBackendUpdates({
   const requestKey = backendStatusScopeKey()
 
   if ($backendUpdateChecking.get()) {
+    const running = backendCheckLane.inFlight(requestKey)
+
+    if (running) {
+      return running.then(
+        res => res ?? (backendStatusScopeKey() === requestKey ? checkBackendUpdates({ force }) : $backendUpdateStatus.get())
+      )
+    }
     backendCheckPendingKey = requestKey
 
-    return $backendUpdateStatus.get()
+    return Promise.resolve($backendUpdateStatus.get())
   }
 
   $backendUpdateChecking.set(true)
 
-  try {
-    const status = mapBackendCheck(await checkUlnclawUpdate(force))
-
-    if (backendStatusScopeKey() === requestKey) {
+  return backendCheckLane.runCheck({
+    key: requestKey,
+    stillOnKey: () => backendStatusScopeKey() === requestKey,
+    execute: async () => mapBackendCheck(await checkUlnclawUpdate(force)),
+    commit: status => {
       $backendUpdateStatus.set(status)
       maybeNotifyUpdateAvailable(status, 'backend')
-    }
-
-    return status
-  } catch (error) {
-    const fallback: DesktopUpdateStatus = {
+    },
+    onError: error => ({
       supported: $backendUpdateStatus.get()?.supported ?? true,
       error: 'check-failed',
       message: error instanceof Error ? error.message : String(error),
       fetchedAt: Date.now()
-    }
-
-    if (backendStatusScopeKey() === requestKey) {
-      $backendUpdateStatus.set(fallback)
-    }
-
-    return fallback
-  } finally {
-    $backendUpdateChecking.set(false)
-
-    const pendingKey = backendCheckPendingKey
-
-    backendCheckPendingKey = undefined
-
-    // Someone asked for a check for a different (still-active) target while
-    // this one was in flight — run it now instead of leaving that target
-    // showing whatever this request happened to return.
-    if (pendingKey && pendingKey !== requestKey && pendingKey === backendStatusScopeKey()) {
-      void checkBackendUpdates()
-    }
-  }
+    }),
+    commitError: fallback => $backendUpdateStatus.set(fallback),
+    readCached: () => $backendUpdateStatus.get(),
+    onSettle: () => {
+      $backendUpdateChecking.set(false)
+      drainPendingBackendCheck(requestKey)
+    },
+    retry: () => checkBackendUpdates({ force })
+  })
 }
 
-export async function checkUpdates({ force = false }: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
+export function checkUpdates({ force = false }: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
   const bridge = window.ulnclawDesktop?.updates
 
-  if (!bridge || $updateChecking.get() || cloudOwnsUpdates('client')) {
-    return $updateStatus.get()
+  if (!bridge || cloudOwnsUpdates('client')) {
+    return Promise.resolve($updateStatus.get())
+  }
+  if ($updateChecking.get()) {
+    const running = clientCheckLane.inFlight('client')
+
+    return running ? running.then(res => res ?? checkUpdates({ force })) : Promise.resolve($updateStatus.get())
   }
 
   $updateChecking.set(true)
 
-  try {
-    const status = await bridge.check({ force })
-    $updateStatus.set(status)
+  return clientCheckLane.runCheck({
+    key: 'client',
+    stillOnKey: () => true,
+    execute: () => bridge.check({ force }),
+    commit: status => {
+      $updateStatus.set(status)
+      if (status.retirement) {
+        maybeNotifyDiscontinued(status.retirement)
+      }
+      maybeNotifyUpdateAvailable(status, 'client')
+      void refreshDesktopVersion()
+    },
+    onError: error => {
+      const previous = $updateStatus.get()
 
-    if (status.retirement) {
-      maybeNotifyDiscontinued(status.retirement)
-    }
-
-    maybeNotifyUpdateAvailable(status, 'client')
-    void refreshDesktopVersion()
-
-    return status
-  } catch (error) {
-    const previous = $updateStatus.get()
-
-    const fallback: DesktopUpdateStatus = {
-      supported: previous?.supported ?? true,
-      branch: previous?.branch,
-      error: 'check-failed',
-      message: error instanceof Error ? error.message : String(error),
-      fetchedAt: Date.now()
-    }
-
-    $updateStatus.set(fallback)
-
-    return fallback
-  } finally {
-    $updateChecking.set(false)
-  }
-}
-
-export type SourceUpdateChannel = 'main' | 'stable'
-
-/** What a source checkout follows, for display; null where a package owns the channel. */
-export type SourceUpdateTrack = { kind: 'stable' } | { kind: 'main' } | { kind: 'branch'; name: string }
-
-export function sourceUpdateTrack(status: DesktopUpdateStatus | null): SourceUpdateTrack | null {
-  if (!status?.supported || (status.mechanism !== 'posix-handoff' && status.mechanism !== 'windows-handoff')) {
-    return null
-  }
-
-  if (status.channel === 'stable') {
-    return { kind: 'stable' }
-  }
-
-  if (status.channel !== undefined || !status.branch) {
-    return null
-  }
-
-  return status.branch === 'main' ? { kind: 'main' } : { kind: 'branch', name: status.branch }
-}
-
-/**
- * The selectable channel of a source checkout, or null where the selector must not
- * appear: packages own their channel, runtimes older than the flag cannot save one,
- * and a custom branch is neither stable releases nor every commit on main.
- */
-export function sourceUpdateChannel(status: DesktopUpdateStatus | null): SourceUpdateChannel | null {
-  const source = status?.mechanism === 'posix-handoff' || status?.mechanism === 'windows-handoff'
-
-  if (!status?.supported || !source || !status.channelSelectable) {
-    return null
-  }
-
-  if (status.channel === 'stable') {
-    return 'stable'
-  }
-
-  return status.channel === undefined && status.branch === 'main' ? 'main' : null
+      return {
+        supported: previous?.supported ?? true,
+        branch: previous?.branch,
+        error: 'check-failed',
+        message: error instanceof Error ? error.message : String(error),
+        fetchedAt: Date.now()
+      }
+    },
+    commitError: fallback => $updateStatus.set(fallback),
+    readCached: () => $updateStatus.get(),
+    onSettle: () => $updateChecking.set(false),
+    retry: () => checkUpdates({ force })
+  })
 }
 
 /**
  * Persist the source checkout's channel; the reply is a fresh check against it.
  * An unreachable release still returns a status naming the saved channel.
  */
-export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<DesktopUpdateStatus> {
+export function setUpdateChannel(channel: SourceUpdateChannel): Promise<DesktopUpdateStatus> {
   const setChannel = window.ulnclawDesktop?.updates?.setChannel
 
   if (!setChannel) {
-    throw new Error('This installation cannot change its update channel.')
+    return Promise.reject(new Error('This installation cannot change its update channel.'))
   }
 
   $updateChecking.set(true)
 
-  try {
-    const status = await setChannel(channel)
-    $updateStatus.set(status)
-    maybeNotifyUpdateAvailable(status, 'client')
+  return clientCheckLane.runSave(
+    'client',
+    async isCurrent => {
+      const status = await setChannel(channel)
 
-    return status
-  } finally {
-    $updateChecking.set(false)
+      if (isCurrent()) {
+        $updateStatus.set(status)
+        maybeNotifyUpdateAvailable(status, 'client')
+      }
+
+      return status
+    },
+    () => $updateStatus.get(),
+    () => $updateChecking.set(false)
+  )
+}
+
+/**
+ * Persist the connected remote/Webapp source backend's channel via
+ * `POST /api/ulnclaw/update/channel`; the reply is a fresh forced check against it.
+ */
+export function setBackendUpdateChannel(
+  channel: SourceUpdateChannel,
+  owner?: ResolvedOwner
+): Promise<DesktopUpdateStatus> {
+  if (cloudOwnsUpdates('backend') || !isRemoteMode()) {
+    return Promise.reject(new Error('This machine cannot change its update channel.'))
   }
+
+  const requestKey = backendStatusScopeKey()
+  $backendUpdateChecking.set(true)
+
+  return backendCheckLane.runSave(
+    requestKey,
+    async isCurrent => {
+      const status = mapBackendCheck(await setulnclawUpdateChannel(channel, owner))
+
+      if (backendStatusScopeKey() === requestKey && isCurrent()) {
+        $backendUpdateStatus.set(status)
+        maybeNotifyUpdateAvailable(status, 'backend')
+      }
+
+      return status
+    },
+    () => $backendUpdateStatus.get(),
+    () => {
+      $backendUpdateChecking.set(false)
+      drainPendingBackendCheck(requestKey)
+    }
+  )
 }
 
 const CLOUD_OWNED: DesktopUpdateApplyResult = { ok: false, error: 'cloud-managed' }
@@ -1309,7 +1275,6 @@ function finishObservedBackendCancel(): DesktopUpdateApplyResult {
   $backendUpdateApply.set(IDLE)
   setUpdateOverlayOpen(false)
   void checkBackendUpdates({ force: true })
-
   return CANCELLED_RESULT
 }
 
@@ -1320,7 +1285,6 @@ const setBackendApplyStage = (stage: 'pull' | 'restart', key: 'updates.applyStat
 
 async function fetchBackendPoll(ctx: BackendFollowContext): Promise<BackendPollStatus | null> {
   const pinned = explicitOwner(ctx.owner)
-
   try {
     if (pinned) {
       return await getActionStatus(ctx.name, 2000, undefined, pinned, ctx.actionId)
@@ -1349,11 +1313,9 @@ async function followBackendUpdate(
 
   while (Date.now() < deadline) {
     await waitForBackendPollTick(BACKEND_ACTION_POLL_MS)
-
     if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
 
     const polled = await fetchBackendPoll(ctx)
-
     if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
 
     if (polled === null) {
@@ -1362,32 +1324,27 @@ async function followBackendUpdate(
         deadline = Date.now() + BACKEND_RETURN_MAX_MS
         setBackendApplyStage('restart', 'updates.applyStatus.restarting')
       }
-
       continue
     }
 
     if (isReplacedAction(ctx, polled)) {
       observedCancel = hasObservedBackendCancel(observedCancel, ctx.actionId, polled.cancelled, polled.lines)
       ingestBackendWaitStatus(polled)
-
       break
     }
 
     last = polled
-
     if (last.cancelling) { observedCancel = true }
     ingestBackendActionStatus(last)
     ingestBackendWaitStatus(last)
 
     if (last.running || last.cancelling) {
       if (last.waiting_for_idle) { deadline = actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS }
-
       if (reconnecting) {
         reconnecting = false
         deadline = actionDeadline
         setBackendApplyStage('pull', 'updates.applyStatus.pulling')
       }
-
       continue
     }
 
@@ -1396,16 +1353,12 @@ async function followBackendUpdate(
     }
 
     const outcome = await resolveFinishedBackendPoll(last, ctx, cancelGen)
-
     if (outcome === 'continue') { continue }
-
     if (outcome === 'break') { break }
-
     return outcome
   }
 
   if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
-
   if (hasObservedBackendCancel(observedCancel, ctx.actionId)) { return finishObservedBackendCancel() }
 
   return failBackendApply(
@@ -1585,7 +1538,6 @@ export async function forceBackendUpdate(): Promise<DesktopUpdateApplyResult> {
     const wait = $backendUpdateWait.get()
     const owner = backendUpdateOwner ?? wait.owner ?? undefined
     const actionId = wait.actionId ?? undefined
-
     const isStillCaptured = (): boolean =>
       backendUpdateInFlight === capturedRun && (!actionId || $backendUpdateWait.get().actionId === actionId)
 
@@ -1615,11 +1567,9 @@ export async function forceBackendUpdate(): Promise<DesktopUpdateApplyResult> {
   }
 
   const wait = $backendUpdateWait.get()
-
   if (wait.preflightLoading) {
     return { ok: false, error: 'preflight-loading' }
   }
-
   return applyBackendUpdate({ force: true, owner: wait.preflightOwner ?? undefined, ownerMode: wait.preflightOwnerMode })
 }
 
@@ -1798,13 +1748,29 @@ function resolveEverythingBackendTarget(options?: ApplyEverythingOptions): Apply
   const owner = options?.owner ?? (inFlight ? (backendUpdateOwner ?? resolveOwnerNow()) : resolveOwnerNow())
   const ownerMode = options?.ownerMode ?? inFlight?.ownerMode ?? $connection.get()?.mode ?? null
   const backendConnectionId = options?.backendConnectionId ?? inFlight?.connectionId ?? owner.connectionId ?? $connection.get()?.connectionId ?? null
-
   return { ...options, backendConnectionId, owner, ownerMode }
 }
 
+async function resolveEverythingClientStatus(
+  cachedClientStatus: DesktopUpdateStatus | null,
+  saveGenAtStart: number
+): Promise<DesktopUpdateStatus | null> {
+  const fresh = await checkUpdates({ force: true }).catch((): null => null)
+  const fallback =
+    clientCheckLane.isCacheCurrent() && clientCheckLane.saveGeneration() === saveGenAtStart
+      ? cachedClientStatus
+      : null
+
+  return fresh?.error ? fallback : (fresh ?? fallback)
+}
+
+const snapshotClientCache = (): DesktopUpdateStatus | null =>
+  clientCheckLane.isCacheCurrent() ? $updateStatus.get() : null
+
 async function runEverythingUpdate(options?: ApplyEverythingOptions): Promise<void> {
   $updateEverything.set({ running: true })
-  const cachedClientStatus = $updateStatus.get()
+  const cachedClientStatus = snapshotClientCache()
+  const saveGenAtStart = clientCheckLane.saveGeneration()
   const pinned = resolveEverythingBackendTarget(options)
 
   try {
@@ -1858,8 +1824,7 @@ async function runEverythingUpdate(options?: ApplyEverythingOptions): Promise<vo
     //    leave the app stale — the exact failure this flow exists to prevent.
     //    `checkUpdates()` resolves with an error-status rather than rejecting,
     //    so fall back to the pre-flow snapshot when the live check can't answer.
-    const freshClientStatus = await checkUpdates({ force: true }).catch((): null => null)
-    const clientStatus = freshClientStatus?.error ? cachedClientStatus : (freshClientStatus ?? cachedClientStatus)
+    const clientStatus = await resolveEverythingClientStatus(cachedClientStatus, saveGenAtStart)
 
     if ((clientStatus?.behind ?? 0) > 0 || clientStatus?.updateAvailable) {
       $updateOverlayTarget.set('client')

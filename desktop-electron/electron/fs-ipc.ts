@@ -13,6 +13,7 @@ import { PLUGIN_CATALOG_NAME_RE } from '../shared/src/desktop-plugin-files'
 import { realSaveTarget, writeTextFileSafe } from './atomic-text-write'
 import { platformDefaultUlnclawHome } from './data-paths'
 import {
+  adoptDesktopHalf,
   DESKTOP_PLUGINS_DIR,
   ensureDir,
   migrateProfileScopedDesktopPlugins,
@@ -165,6 +166,20 @@ export function registerFsIpc({
     const root = await ensureDir(path.join(ulnclawHome, DESKTOP_PLUGINS_DIR))
 
     return reconcileDesktopHalvesReport(ulnclawHome, root, isLaunchedProfile)
+  })
+
+  // "Use vX in the app": make the app's one copy of a package the desktop half from that agent's
+  // installed package. The user's explicit pick; later reconciles keep following it.
+  ipcMain.handle('ulnclaw:fs:adoptDesktopHalf', async (_event, payload) => {
+    const root = await ensureDir(path.join(ulnclawHome, DESKTOP_PLUGINS_DIR))
+
+    return adoptDesktopHalf(
+      ulnclawHome,
+      root,
+      String(payload?.profile ?? ''),
+      String(payload?.name ?? ''),
+      isLaunchedProfile
+    )
   })
 
   // The LOCAL logs root (`<ULNCLAW_HOME>/logs`, profile-aware) — the error

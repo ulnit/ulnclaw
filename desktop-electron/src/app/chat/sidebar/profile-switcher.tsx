@@ -18,8 +18,8 @@ import {
   useSortable
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useStore } from '@nanostores/react'
 import { LOCAL_CONNECTION_ID } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -46,6 +46,7 @@ import { ProfileGlyph } from '@/components/ui/profile-glyph'
 import { Tip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { $pluginRecords } from '@/contrib/plugins-store'
 import type { DesktopRegistryConnection } from '@/global'
+import { getProfileSoul, updateProfileSoul } from '@/ulnclaw'
 import { useResizeObserver } from '@/hooks/use-resize-observer'
 import { type Translations, useI18n } from '@/i18n'
 import { sortConnectionsForDisplay } from '@/lib/connection-display'
@@ -70,6 +71,7 @@ import {
   selectConnection
 } from '@/store/connections'
 import { $fleetRoster, refreshFleetRoster } from '@/store/fleet-roster'
+import { useMachineRowFactsOf } from '@/store/machine-status'
 import { notify, notifyError } from '@/store/notifications'
 import {
   $activeGatewayProfile,
@@ -98,7 +100,6 @@ import {
 import { runExportProfileFlow, runImportProfileFlow } from '@/store/profile-share'
 import { $profileSwitchFailure, $profileSwitchPending } from '@/store/profile-switch-state'
 import type { ProfileInfo } from '@/types/ulnclaw'
-import { getProfileSoul, updateProfileSoul } from '@/ulnclaw'
 
 import { CreateProfileDialog } from '../../profiles/create-profile-dialog'
 import { DeleteProfileDialog } from '../../profiles/delete-profile-dialog'
@@ -258,11 +259,14 @@ export function ProfileRail() {
   const unserved = useUnservedProfiles(profiles)
 
   const connections = registry?.connections
+  const rowFacts = useMachineRowFactsOf()
 
   const restGroups = useMemo(
     () =>
-      multipleConnections ? buildRestGroups({ activeConnectionId, connections: connections ?? [], order, roster }) : [],
-    [activeConnectionId, connections, multipleConnections, order, roster]
+      multipleConnections
+        ? buildRestGroups({ activeConnectionId, connections: connections ?? [], order, roster, rowFacts })
+        : [],
+    [activeConnectionId, connections, multipleConnections, order, roster, rowFacts]
   )
 
   // Fleet mode needs something to show beside the active gateway. Two

@@ -1,5 +1,6 @@
 import { atom, type WritableAtom } from 'nanostores'
 
+import type { SessionInfo } from '@/ulnclaw'
 import { Codecs, persistentAtom } from '@/lib/persisted'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
@@ -22,7 +23,6 @@ import {
   type SessionTombstoneGenerationSnapshot,
   tombstoneRowIds
 } from '@/store/session-removal'
-import type { SessionInfo } from '@/ulnclaw'
 
 export interface BackendProjectRecord {
   id: string
@@ -105,18 +105,15 @@ function sanitizePortalProject(value: unknown): PortalProject | null {
     ...(raw.archived === true ? { archived: true } : {})
   }
 }
-
 function parseAgentProjects(value: unknown): AgentPortalProjects | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null
   }
 
   const raw = value as Record<string, unknown>
-
   const projects = Array.isArray(raw.projects)
     ? raw.projects.map(sanitizePortalProject).filter((project): project is PortalProject => project !== null)
     : []
-
   const validIds = new Set(projects.map(project => project.id))
   const sessionProject: Record<string, string> = {}
 
@@ -397,7 +394,6 @@ export function legacyPortalProjectImportCandidates(
   const activeBackendIds = new Set(
     entry.projects.filter(project => project.backend && !project.archived).map(project => project.id)
   )
-
   const candidates: LegacyPortalImportCandidate[] = []
 
   for (const [sessionId, projectId] of Object.entries(entry.sessionProject)) {
@@ -528,7 +524,6 @@ function connectionIdFromPortalKey(key: string): null | string {
 
     if (ch === '\\') {
       end += 2
-
       continue
     }
 
@@ -604,7 +599,6 @@ function pruneConnectionEntries<T>(
     if (cid && !liveConnectionIds.has(cid)) {
       removedIds.add(cid)
       changed = true
-
       continue
     }
 
@@ -769,28 +763,22 @@ function mergePagedPortalProjectHead(
 ): PortalProjectBackendSessions {
   const removedNow = $removedSessionIds.get()
   const freshRows = input.freshRows.filter(row => !isCachedPortalRowRemoved(row, removedNow, input.removalSnapshot))
-
   const shelfSessions = input.shelfSessions.filter(
     row => !isCachedPortalRowRemoved(row, removedNow, input.removalSnapshot)
   )
-
   const freshIds = collectRowIdentityIds(freshRows)
   const prevRows = prev?.sessions ?? []
   const prevSnapshot = prev?.tailRemovalSnapshot
   const hadLoadedTail = prevRows.length > freshRows.length
-
   const survivingPrev = hadLoadedTail
     ? prevRows.filter(row => !isCachedPortalRowRemoved(row, removedNow, prevSnapshot))
     : []
-
   const locallyRemovedCount = hadLoadedTail ? prevRows.length - survivingPrev.length : 0
   const prevIds = new Set(survivingPrev.map(row => row.id))
   const overlapsPrev = freshRows.some(row => prevIds.has(row.id))
   const contiguous = !input.hasMore || overlapsPrev
-
   const unexpectedShrink =
     prev !== undefined && input.freshSessionCount < Math.max(0, prev.sessionCount - locallyRemovedCount)
-
   const freshShelfByIdentity = new Map<string, SessionInfo>()
 
   for (const row of shelfSessions) {
@@ -817,16 +805,13 @@ function mergePagedPortalProjectHead(
             return row
           })
       : []
-
   const keptOlderTail = olderTail.length > 0
   const mergedSessions = keptOlderTail ? dedupeSessionsById([...freshRows, ...olderTail]) : freshRows
   const hasMore = keptOlderTail ? Boolean(prev?.hasMore) : input.hasMore
   const nextCursor = keptOlderTail ? (prev?.nextCursor ?? null) : input.nextCursor
-
   const combinedIds = Array.from(
     new Set([...input.freshSessionIds, ...mergedSessions.map(row => row.id), ...shelfSessions.map(row => row.id)])
   )
-
   const tailRemovalSnapshot = keptOlderTail
     ? (prevSnapshot ?? input.removalSnapshot ?? captureSessionTombstoneGenerations())
     : (input.removalSnapshot ?? captureSessionTombstoneGenerations())
@@ -899,18 +884,15 @@ export function applyBackendProjectTreeCounts(
     const key = `${prefix}${node.id}`
     seenKeys.add(key)
     const sessionIds = Array.isArray(node.sessionIds) ? node.sessionIds.filter(Boolean) : []
-
     const sessionCount =
       typeof node.sessionCount === 'number' && Number.isFinite(node.sessionCount)
         ? Math.max(0, node.sessionCount)
         : sessionIds.length
-
     const prev = current[key]
 
     if (typeof node.hasMore === 'boolean') {
       changed = true
       next[key] = buildPagedPortalProjectEntry(owner, node, prev, sessionIds, sessionCount, removalSnapshot)
-
       continue
     }
 
@@ -1023,7 +1005,6 @@ export function setPortalProjectSessionsLoaded(
         shelfSessions: paging.shelfSessions ?? prev?.shelfSessions ?? []
       })
     })
-
     return
   }
 
@@ -1076,11 +1057,9 @@ export function appendPortalProjectSessionsPage(
   const survivingPrev = (prev?.sessions ?? []).filter(row => !isCachedPortalRowRemoved(row, removedNow, prevSnapshot))
   const survivingPage = pageRows.filter(row => !isCachedPortalRowRemoved(row, removedNow, meta.removalSnapshot))
   const merged = dedupeSessionsById([...survivingPrev, ...survivingPage])
-
   const shelfSessions = (prev?.shelfSessions ?? []).filter(
     row => !isCachedPortalRowRemoved(row, removedNow, prevSnapshot)
   )
-
   const combinedIds = Array.from(
     new Set([
       ...(prev?.sessionIds ?? []),
@@ -1186,7 +1165,6 @@ function computePagedPortalProjectCount(params: {
     projectId,
     visibleCount
   } = params
-
   const knownBackendRows = new Map<string, SessionInfo | undefined>()
 
   for (const id of backendEntry.sessionIds) {
@@ -1266,7 +1244,6 @@ function buildHydratedPortalProjectView(params: {
     mergedById,
     projectId
   } = params
-
   const extra: SessionInfo[] = []
   const backendRows = [...(backendEntry.sessions ?? []), ...(backendEntry.shelfSessions ?? [])]
 
@@ -1286,7 +1263,6 @@ function buildHydratedPortalProjectView(params: {
   extra.sort((a, b) => sessionTimestamp(b) - sessionTimestamp(a))
   const sessions = [...loadedProjectSessions.filter(row => mergedById.has(row.id)), ...extra]
   const hasMore = Boolean(backendEntry.hasMore)
-
   const count =
     (hasMore || Boolean(backendEntry.paged)) && !filtering
       ? computePagedPortalProjectCount({
@@ -1349,11 +1325,9 @@ export function mergePortalProjectView(params: {
     removedIds,
     searching
   } = params
-
   // An unsaved draft is never a project member: it has no session row and
   // settles no project count, so it must not inflate this view's totals.
   const projectSessions = loadedProjectSessions.filter(row => !row.provisional)
-
   if (searching || (project.backend && !backendEntry)) {
     return {
       count: projectSessions.length,
@@ -1435,7 +1409,6 @@ export function mergePortalProjectView(params: {
   }
 
   const loading = backendEntry?.loading ?? false
-
   const baseFlags = {
     failed: backendEntry?.failed ?? false,
     hasMore: Boolean(backendEntry?.hasMore),
@@ -1452,14 +1425,12 @@ export function mergePortalProjectView(params: {
   const candidateIds = project.backend
     ? (backendEntry?.sessionIds ?? [])
     : localFiledSessionIdsForProject(agentProjects.sessionProject, project.id)
-
   const counted = countUnhydratedPortalProjectIds({
     candidateIds,
     excludedByState,
     loadedIdentities: collectRowIdentityIds([...mergedById.values()]),
     mergedKeys: mergedById.keys()
   })
-
   const overflow =
     project.backend && backendEntry ? Math.max(0, backendEntry.sessionCount - backendEntry.sessionIds.length) : 0
 
@@ -1602,7 +1573,6 @@ export function projectInfoToPortalProject(project: BackendProjectRecord): Porta
   const folders = (project.folders ?? [])
     .map(folder => folder.path?.trim())
     .filter((folder): folder is string => Boolean(folder))
-
   const primary = project.primary_path?.trim() || folders[0] || null
 
   if (primary && !folders.includes(primary)) {
@@ -1685,7 +1655,6 @@ export function mergeBackendPortalProjects(
 
   updateAgentEntry(owner, next)
 }
-
 export function upsertPortalProject(
   owner: AgentSidebarOwner,
   project: PortalProject,
@@ -1694,11 +1663,9 @@ export function upsertPortalProject(
   const entry = agentPortalProjectsFor($portalAgentProjects.get(), owner)
   const previousProjectId = moveSessionId ? entry.sessionProject[moveSessionId] : undefined
   const exists = entry.projects.some(existing => existing.id === project.id)
-
   const projects = exists
     ? entry.projects.map(existing => (existing.id === project.id ? project : existing))
     : [...entry.projects, project]
-
   const sessionProject = moveSessionId ? { ...entry.sessionProject, [moveSessionId]: project.id } : entry.sessionProject
 
   updateAgentEntry(owner, { projects, sessionProject })
@@ -1728,7 +1695,6 @@ export function patchPortalProject(
 
   return true
 }
-
 function updateAgentEntry(owner: AgentSidebarOwner, next: AgentPortalProjects): void {
   const key = agentSidebarKey(owner)
   const current = $portalAgentProjects.get()
@@ -1766,7 +1732,6 @@ export function createPortalProject(
 
   const id = `pp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
   const trimmedFolder = folder?.trim() || null
-
   const project: PortalProject = {
     createdAt: Date.now(),
     ...(trimmedFolder ? { folders: [trimmedFolder], path: trimmedFolder } : {}),
@@ -1878,6 +1843,22 @@ export function setPortalProjectExpanded(projectId: string, open: boolean): void
   $portalProjectExpanded.set({ ...$portalProjectExpanded.get(), [projectId]: open })
 }
 
+/** The user just moved the chat on screen from folder `from` to `to`: open the project `to`
+ *  files it under in `owner`'s block, as a move through the project menu does. A collapsed
+ *  project renders none of its chats, so the moved chat would otherwise have no row. Only a
+ *  move into another project opens one: a folder change inside the same project, or a folder
+ *  restored at boot (which never runs this), leaves a project the user collapsed as it is.
+ *  Another agent's project on the same folder holds none of this chat's rows, so it stays. */
+export function openPortalProjectForFolderMove(owner: AgentSidebarOwner, from: string, to: string): void {
+  const projects = activePortalProjects(agentPortalProjectsFor($portalAgentProjects.get(), owner).projects)
+  const projectId = matchActiveFolderPortalProject(projects, [to])
+  const movedIn = projectId !== matchActiveFolderPortalProject(projects, [from])
+
+  if (projectId && movedIn && !$portalProjectExpanded.get()[projectId]) {
+    setPortalProjectExpanded(projectId, true)
+  }
+}
+
 /** Move one owner's `portalProjectCacheKey` entries to `toKey`, or drop them with no `toKey`. */
 function rekeyProjectCache<T>(store: WritableAtom<Record<string, T>>, fromKey: string, toKey?: string): void {
   const fromPrefix = `${fromKey}::`
@@ -1887,7 +1868,6 @@ function rekeyProjectCache<T>(store: WritableAtom<Record<string, T>>, fromKey: s
   for (const [key, value] of Object.entries(store.get())) {
     if (!key.startsWith(fromPrefix)) {
       next[key] = value
-
       continue
     }
 

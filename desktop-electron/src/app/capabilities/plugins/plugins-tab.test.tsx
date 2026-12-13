@@ -1449,7 +1449,7 @@ describe('PluginsTab catalog UX', () => {
     const p = TRANSLATIONS.en.skills.plugins
     renderPlugins({ profile: 'workbot' })
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: TRANSLATIONS.en.catalog.more }), {
+    fireEvent.pointerDown(screen.getByRole('button', { name: p.pluginOptions }), {
       button: 0,
       ctrlKey: false,
       pointerType: 'mouse'
@@ -1692,7 +1692,6 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
     ]) {
       cleanup()
       $shellChoice.set(true)
-
       const pluginRow = {
         description: 'Hot plugin',
         key: 'hot-plugin',
@@ -1701,7 +1700,6 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
         status: 'disabled' as const,
         version: '1.0.0'
       }
-
       $agentPlugins.set([pluginRow])
       requestGateway.mockImplementation(async (_method, params) =>
         params?.action === 'toggle'
@@ -1723,7 +1721,6 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
 
   it('clears stale pending-restart state after a gateway disconnect and reconnect', async () => {
     $shellChoice.set(true)
-
     const pluginRow = {
       description: 'Demo plugin',
       key: 'demo-plugin',
@@ -1732,7 +1729,6 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
       status: 'disabled' as const,
       version: '1.0.0'
     }
-
     $agentPlugins.set([pluginRow])
     let currentStatus: 'disabled' | 'enabled' = 'disabled'
     requestGateway.mockImplementation(async (_method, params) => {
@@ -1885,11 +1881,9 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
 
     // Reconnected, the same plugin was turned on again and marked; its toast was dismissed.
     clearAgentPluginRestartsForConnectionSwitch()
-
     const fresh = Object.assign(async () => ({ ok: true, restart_required: true, plugin: demoRow }), {
       ownerKey: undefined
     })
-
     await toggleAgentPlugin(fresh as unknown as GatewayRequest, 'demo-plugin', true, 'Failed', 'workbot')
 
     await act(async () => {
@@ -1904,7 +1898,6 @@ describe('PluginsTab restart-required state (HADESK-215)', () => {
   it('restarts an embedded agent’s own gateway, on its connection', async () => {
     const owner = { connectionId: 'homelab', profile: 'workbot' }
     const ownerKey = JSON.stringify([owner.connectionId, owner.profile])
-
     const ownerRequest = Object.assign(
       vi.fn(async () => ({ ok: true, restart_required: true, plugin: demoRow })),
       { ownerKey }

@@ -11,6 +11,7 @@ import {
   type SidebarProjectTree
 } from '@/app/chat/sidebar/projects/workspace-groups'
 import type { ulnclawGitBaseBranch, ulnclawGitBranch } from '@/global'
+import { getUlnclawConfig, ulnclawApi, type ulnclawGateway, type SessionInfo } from '@/ulnclaw'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd, isDesktopFsRemoteMode, selectDesktopPaths, writeDesktopFileText } from '@/lib/desktop-fs'
 import { desktopGit, desktopGitFor, type GitOwnerRoute, scanRemoteWorkspaceRepos } from '@/lib/desktop-git'
@@ -30,6 +31,7 @@ import { setGatewayProjectAppearance } from '@/store/gateway-project-looks'
 import { $sidebarShowAllSessions, setSidebarAgentsGrouped } from '@/store/layout'
 import { notify } from '@/store/notifications'
 import { scopedPinnedIdsForConnection } from '@/store/pinned-session-hints'
+import { evictRemovedPortalRows } from '@/store/portal-project-delta'
 import { ownerSupportsProjectMembership } from '@/store/portal-projects'
 import {
   $activeGatewayProfile,
@@ -56,10 +58,10 @@ import {
   captureSessionTombstoneGenerations,
   sessionRemovalIntersected,
   type SessionTombstoneGenerationSnapshot,
+  takeSessionRemovalOwners,
   tombstoneRowIds
 } from '@/store/session-removal'
 import type { ProjectInfo, ProjectsPayload } from '@/types/ulnclaw'
-import { getUlnclawConfig, type SessionInfo, ulnclawApi, type ulnclawGateway } from '@/ulnclaw'
 
 import { recordFeatureUse } from './desktop-metrics'
 
@@ -81,7 +83,6 @@ let projectTreeConnectionId: null | string = null
 export function getProjectTreeConnectionId(): null | string {
   return projectTreeConnectionId
 }
-
 export const $activeProjectId = atom<null | string>(null)
 
 // The authoritative project -> repo -> lane tree (overview), served by
@@ -577,6 +578,8 @@ function applyProjectTreePayload(
     const pending = new Set([...tombstones].filter(id => scoped.has(id) || inFlight.has(id)))
 
     if (pending.size !== tombstones.size) {
+      // Settled removals: drop the cached copies the tombstone hid BEFORE it goes, or they flash back.
+      evictRemovedPortalRows(takeSessionRemovalOwners([...tombstones].filter(id => !pending.has(id))))
       $removedSessionIds.set(pending)
     }
   }
@@ -593,7 +596,6 @@ async function refreshProjectTreeOn(context: ActiveProjectsContext): Promise<voi
   try {
     const paged = await gatewaySupportsProjectSessionsPaging(gateway)
     const pinnedIds = paged ? scopedPinnedIdsForConnection(context.connectionId) : []
-
     const requestParams = paged
       ? projectParams(
           {
@@ -603,7 +605,6 @@ async function refreshProjectTreeOn(context: ActiveProjectsContext): Promise<voi
           profile
         )
       : projectParams({ preview_limit: projectTreePreviewLimit() }, profile)
-
     let res: ProjectTreePayload
     let fetchStartedAt = nextDeltaFenceTick()
 
@@ -667,7 +668,6 @@ async function refreshProjectTreeAcrossProfiles(): Promise<void> {
 
   try {
     const fetchStartedAt = nextDeltaFenceTick()
-
     const res = await ulnclawApi<ProjectTreePayload>({
       path: `/api/profiles/projects/tree?preview_limit=${projectTreePreviewLimit()}`,
       timeoutMs: PROJECT_TREE_REQUEST_TIMEOUT_MS
@@ -749,7 +749,6 @@ export async function fetchProjectSessions(
     context = await activeProjectsContext()
     const paged = await gatewaySupportsProjectSessionsPaging(context.gateway)
     const pinnedIds = paged && !cursor ? scopedPinnedIdsForConnection(context.connectionId) : []
-
     const rpcParams = paged
       ? projectParams(
           {
@@ -928,7 +927,6 @@ export async function moveSessionToProject(
   })
 
   const moved = res.cwd || cwd
-
   const patchSessionRow = (extra?: { project_id?: string | null }) => {
     // After a switch, `$sessions` lists another machine's rows; a same-id copy there, or in another
     // profile on this machine, is not this chat.
@@ -950,14 +948,12 @@ export async function moveSessionToProject(
       )
     )
   }
-
   patchSessionRow()
 
   if (backendCapable) {
     const isExplicitProject = Boolean(
       node ? !node.isAuto && !node.isNoProject : $projects.get().some(project => project.id === projectId)
     )
-
     const membership = isExplicitProject
       ? ({ project_id: projectId, state: 'assigned' } as const)
       : ({ state: 'auto' } as const)
@@ -973,7 +969,6 @@ export async function moveSessionToProject(
         ...(owner.connectionId ? { connectionId: owner.connectionId } : {}),
         profile: ownerProfile
       })
-
       patchSessionRow({
         project_id: Object.hasOwn(updated, 'project_id')
           ? (updated.project_id ?? null)

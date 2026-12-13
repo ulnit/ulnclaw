@@ -2180,6 +2180,14 @@ PATCH、projects、orchestration GET/PUT（读写 `[kanban.*]` 配置）、dispa
 
 <a id="完成状态"></a>
 
+## v1.0.3 增量对齐（上游提交 0d1146454c1f，部分功能）
+
+对照 [Hermes v1.0.3 定时任务路由](https://github.com/NousResearch/hermes-agent/blob/v1.0.3/hermes_cli/web_routers/cron.py)：
+
+- 桌面 `GET /api/cron/jobs` 默认包含暂停任务，支持显式 `include_disabled=false`。旧 `/api/jobs` 保持默认隐藏暂停任务和 `jobs` 外层对象。
+- 桌面 `GET /api/cron/jobs/:id/runs` 返回生效的 `limit`（默认 20，上限 100）、执行 ID、时间和关联会话。终态 `execution_outcome.status` 来自该执行自身，不从同任务的最近一次执行推断。旧接口上限仍为 200。
+- 范围仅限 Rust 网关当前跟踪的运行记录；不声称跨重启历史合并、跨配置聚合或逐次投递结果已对齐。回归命令：`cargo test --locked --offline --lib test_job`。
+
 ## v1.0 对齐（2026-12-11，基线 v1.0.0 = c53eb4ed1981）
 
 > 对齐基线从 `canary.20261207T235023Z-v0.23.6` 推进到 **hermes-agent v1.0.0**（563 提交、

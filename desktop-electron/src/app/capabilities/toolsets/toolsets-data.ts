@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { getToolsets, type ProfileScope, profileScopeKey } from '@/ulnclaw'
 import { isDesktopToolsetVisible } from '@/lib/desktop-toolsets'
 import { normalize } from '@/lib/text'
 import type { EnvVarInfo, ToolsetInfo } from '@/types/ulnclaw'
-import { getToolsets, type ProfileScope, profileScopeKey } from '@/ulnclaw'
 
 import { includesQuery, toolNames, toolsetDisplayLabel } from '../../settings/helpers'
 import type { KeyGroup } from '../../settings/keys-settings'
@@ -19,11 +19,15 @@ export const TOOLSETS_QUERY_KEY = ['toolsets-list'] as const
  *  still match). */
 export const toolsetsQueryKey = (profile: ProfileScope) => [...TOOLSETS_QUERY_KEY, profileScopeKey(profile)]
 
+/** The rows a Desktop list may show: an older backend still sends the toolsets `desktop-toolsets.ts` hides. */
+const desktopVisibleToolsets = (toolsets: ToolsetInfo[]) => toolsets.filter(ts => isDesktopToolsetVisible(ts.name))
+
 export function useToolsetsQuery(profile: ProfileScope, enabled = true) {
   return useQuery({
     enabled,
     queryKey: toolsetsQueryKey(profile),
     queryFn: () => getToolsets(profile),
+    select: desktopVisibleToolsets,
     staleTime: 0
   })
 }

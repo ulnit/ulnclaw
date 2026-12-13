@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { SessionInfo } from '@/ulnclaw'
 import { agentSidebarKey } from '@/store/agent-sidebar-preferences'
 import { nextDeltaFenceTick, recordDeltaRefreshCommit } from '@/store/delta-refresh-watermarks'
 import { resetLiveSync } from '@/store/live-sync'
@@ -11,7 +12,6 @@ import {
   resolvePortalProjectForSession
 } from '@/store/portal-projects'
 import { $projectTree } from '@/store/projects'
-import type { SessionInfo } from '@/ulnclaw'
 
 type SidebarProjectTree = ReturnType<typeof $projectTree.get>[number]
 import { $cronSessions, $messagingSessions, $sessions, setCronSessions, setMessagingSessions, setSessions } from '@/store/session'
@@ -92,7 +92,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       repos: [],
       sessionCount: 0
     }
-
     const touchedProject: SidebarProjectTree = {
       id: 'proj-1',
       label: 'Main',
@@ -102,7 +101,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       repos: [],
       sessionCount: 2
     }
-
     $projectTree.set([touchedProject, untouchedProject])
 
     getSessionMock.mockResolvedValueOnce(
@@ -241,7 +239,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
 
   it('falls back to full refresh on transient fetch error or compression rotation', async () => {
     getSessionMock.mockRejectedValueOnce(new Error('503 backend restarting'))
-
     const errResult = await applySessionsChangeDelta(
       [
         {
@@ -255,14 +252,12 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     expect(errResult.fallbackToFullRefresh).toBe(true)
 
     getSessionMock.mockResolvedValueOnce({
       ...makeSession({ id: 's-rot', last_active: 2000, message_count: 10, title: 'Compressed' }),
       end_reason: 'compression'
     })
-
     const compResult = await applySessionsChangeDelta(
       [
         {
@@ -276,7 +271,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     expect(compResult.fallbackToFullRefresh).toBe(true)
   })
 
@@ -361,7 +355,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     await applySessionsChangeDelta(
       [
         {
@@ -393,7 +386,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     await applySessionsChangeDelta(
       [
         {
@@ -425,7 +417,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     tombstoneSessions(['s-aba'])
     setSessions($sessions.get().filter(r => r.id !== 's-aba'))
     untombstoneSessions(['s-aba'])
@@ -548,7 +539,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         sessionIds: ['s-top', 's-mid', 's-older']
       }
     ]
-
     $projectTree.set(tree)
 
     getSessionMock.mockResolvedValueOnce(
@@ -858,14 +848,12 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
   it('respects per-slice refresh watermarks when evicting old slices and non-explicit portal shelf rows', async () => {
     const ownerKey = agentSidebarKey({ connectionId: 'local', profile: 'default' })
     const cliRow = makeSession({ id: 's-guard', last_active: 1000, source: 'cli', title: 'Fresh recents row' })
-
     const unfencedShelfRow = makeSession({
       id: 's-unfenced',
       last_active: 1000,
       source: 'cli',
       title: 'Unfenced shelf row'
     })
-
     setSessions([cliRow])
     $portalNonExplicitShelfSessions.set({
       [ownerKey]: [
@@ -971,7 +959,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
     getSessionMock.mockResolvedValueOnce(
       makeSession({ id: 's-only', last_active: 2000, source: 'telegram', title: 'Moved to TG' })
     )
-
     const singleResult = await applySessionsChangeDelta(
       [
         {
@@ -1022,7 +1009,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
     getSessionMock.mockResolvedValueOnce(
       makeSession({ id: 's-m1', last_active: 2500, source: 'telegram', title: 'Multi 1 moved' })
     )
-
     const multiResult = await applySessionsChangeDelta(
       [
         {
@@ -1302,7 +1288,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
   it('preserves cached first-message preview on untitled project-only rows when a preview-less detail row arrives', async () => {
     const owner = { connectionId: 'local', profile: 'default' }
     const ownerKey = agentSidebarKey(owner)
-
     const cachedRow = makeSession({
       id: 's-proj-untitled',
       last_active: 1000,
@@ -1418,7 +1403,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         sessionProject: {}
       }
     })
-
     const truncatedEntry = {
       failed: false,
       hasMore: true,
@@ -1429,7 +1413,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       sessionIds: ['s-p1'],
       sessions: [page1Row]
     }
-
     $portalProjectSessions.set({
       [keyCafe]: truncatedEntry,
       [keyCanon]: truncatedEntry,
@@ -1466,14 +1449,12 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
     const loose = await runDelta(
       makeSession({ cwd: '/tmp/scratch', id: 's-loose', last_active: 2000, project_id: null, title: 'Loose' })
     )
-
     expect(loose.stalePortalProjects).toEqual([])
 
     // 2. Folder-inferred chat under /work/paged -> refreshes ONLY proj-paged (never proj-other / proj-parent / proj-folderless).
     const underPaged = await runDelta(
       makeSession({ cwd: '/work/paged/src', id: 's-paged-sub', last_active: 3000, project_id: null, title: 'Paged sub' })
     )
-
     expect(underPaged.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-paged' }
     ])
@@ -1489,7 +1470,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Worktree'
       })
     )
-
     expect(worktree.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-paged' }
     ])
@@ -1505,14 +1485,12 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Nested'
       })
     )
-
     expect(nested.stalePortalProjects).toEqual([])
 
     // 5. Explicitly detached chat (`project_id: ''`) inside a project folder -> refreshes zero Portal projects.
     const detached = await runDelta(
       makeSession({ cwd: '/work/paged/src', id: 's-detached', last_active: 6000, project_id: '', title: 'Detached' })
     )
-
     expect(detached.stalePortalProjects).toEqual([])
 
     // 6. Explicit active project_id pointing at a collapsed project -> does NOT fall back to folder owner proj-paged.
@@ -1525,7 +1503,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Collapsed owner'
       })
     )
-
     expect(explicitCollapsed.stalePortalProjects).toEqual([])
 
     // 7. Archived project_id falls through to active folder prefix -> refreshes ONLY proj-paged.
@@ -1538,7 +1515,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Archived owner fallback'
       })
     )
-
     expect(archivedFallback.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-paged' }
     ])
@@ -1555,7 +1531,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Equal depth tie'
       })
     )
-
     expect(equalDepthTie.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-wt' }
     ])
@@ -1570,7 +1545,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'NFD cwd'
       })
     )
-
     expect(unicodeNormalized.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-cafe' }
     ])
@@ -1585,7 +1559,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Drive root'
       })
     )
-
     expect(driveRoot.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-drive-root' }
     ])
@@ -1601,11 +1574,9 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Straße'
       })
     )
-
     expect(unicodeFold.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-strasse' }
     ])
-
     const capitalSharpS = await runDelta(
       makeSession({
         cwd: 'C:\\STRA\u1e9eE\\chat',
@@ -1615,11 +1586,9 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Capital Sharp S'
       })
     )
-
     expect(capitalSharpS.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-strasse' }
     ])
-
     const dotlessNonMatch = await runDelta(
       makeSession({
         cwd: 'C:\\i\\chat',
@@ -1629,7 +1598,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'ASCII i'
       })
     )
-
     expect(dotlessNonMatch.stalePortalProjects).toEqual([
       { connectionId: 'local', profile: 'default', projectId: 'proj-drive-root' }
     ])
@@ -1646,11 +1614,9 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
 
     // 13. Empty catalog does not fan out to truncated cached entries on a loose chat (A2).
     $portalAgentProjects.set({})
-
     const emptyCatalogLoose = await runDelta(
       makeSession({ cwd: '/tmp/scratch', id: 's-loose-empty', last_active: 11000, project_id: null, title: 'Loose 2' })
     )
-
     expect(emptyCatalogLoose.stalePortalProjects).toEqual([])
   })
 
@@ -1664,7 +1630,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       project_id: 'proj-tot',
       title: 'Chat 1'
     })
-
     const row2 = makeSession({
       estimated_cost_usd: 0.05,
       id: 's-tot-2',
@@ -1674,7 +1639,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       project_id: 'proj-tot',
       title: 'Chat 2'
     })
-
     $sessions.set([row1, row2])
     $projectTree.set([
       {
@@ -1781,7 +1745,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         title: 'Uncached reply'
       })
     )
-
     const replyRes = await applySessionsChangeDelta(
       [
         {
@@ -1795,7 +1758,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     expect(replyRes.needsProjectTreeRefresh).toBe(true)
 
     // Deleting an uncached row from a non-empty single-lane project -> cannot subtract unknown contribution -> requests tree refresh.
@@ -1812,7 +1774,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     expect(delOne.needsProjectTreeRefresh).toBe(true)
 
     // Deleting the last remaining row -> count reaches 0 -> zeroes totals cleanly without needing a refresh.
@@ -1838,7 +1799,6 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
         totalTokens: 500
       }
     ])
-
     const delLast = await applySessionsChangeDelta(
       [
         {
@@ -1852,9 +1812,110 @@ describe('applySessionsChangeDelta (HADESK-357)', () => {
       ],
       'local'
     )
-
     expect(delLast.needsProjectTreeRefresh).toBe(false)
     expect($projectTree.get()[0]?.totalTokens).toBe(0)
     expect($projectTree.get()[0]?.totalCostUsd).toBe(0)
+  })
+
+  it('keeps a reaped session at its real last activity instead of jumping it to ended_at', async () => {
+    const active = makeSession({ id: 's-live', last_active: 5000, title: 'Live chat' })
+    const idle = makeSession({ id: 's-idle', last_active: 1000, title: 'Idle chat', unread: false })
+    setSessions([active, idle])
+
+    // A background close (orphan reap / idle timeout) stamps ended_at = now
+    // without touching last_activity_at or any message timestamp.
+    getSessionMock.mockResolvedValueOnce(
+      makeSession({ ended_at: 9000, id: 's-idle', is_active: false, last_active: 1000, title: 'Idle chat', unread: false })
+    )
+
+    const result = await applySessionsChangeDelta(
+      [
+        {
+          connectionId: null,
+          deletedIds: new Set(),
+          fullRefresh: false,
+          profile: 'default',
+          sessionIds: new Set(['s-idle']),
+          treeChanged: false
+        }
+      ],
+      'local'
+    )
+
+    expect(result).toEqual({ fallbackToFullRefresh: false, needsProjectTreeRefresh: false, stalePortalProjects: [], touchedArchived: false })
+    const patched = $sessions.get().find(r => r.id === 's-idle')
+    expect(patched?.ended_at).toBe(9000)
+    expect(patched?.last_active).toBe(1000)
+    expect($sessions.get().map(r => r.id)).toEqual(['s-live', 's-idle'])
+  })
+
+  it('does not flip a read session back to unread when only ended_at moves past last_read_at', async () => {
+    const idle = makeSession({ id: 's-idle-read', last_active: 1000, message_count: 2, unread: false })
+    setSessions([idle])
+
+    // Legacy detail payload: no explicit `unread`, raw `last_read_at`, unchanged message_count.
+    getSessionMock.mockResolvedValueOnce({
+      ...makeSession({ ended_at: 9000, id: 's-idle-read', is_active: false, last_active: 1000, message_count: 2 }),
+      last_read_at: 1050,
+      unread: undefined
+    })
+
+    await applySessionsChangeDelta(
+      [
+        {
+          connectionId: null,
+          deletedIds: new Set(),
+          fullRefresh: false,
+          profile: 'default',
+          sessionIds: new Set(['s-idle-read']),
+          treeChanged: false
+        }
+      ],
+      'local'
+    )
+
+    const patched = $sessions.get().find(r => r.id === 's-idle-read')
+    expect(patched?.unread).toBe(false)
+    expect(patched?.last_active).toBe(1000)
+  })
+
+  it('does not bubble a reaped session ended_at into its project lastActive', async () => {
+    const top = makeSession({ id: 's-proj-top', last_active: 2000, title: 'Top' })
+    const idle = makeSession({ id: 's-proj-idle', last_active: 1000, title: 'Idle' })
+    setSessions([top, idle])
+    $projectTree.set([
+      {
+        id: 'proj-reap',
+        label: 'Reap Project',
+        lastActive: 2000,
+        path: '/repo/reap',
+        previewSessions: [top, idle],
+        repos: [],
+        sessionCount: 2,
+        sessionIds: ['s-proj-top', 's-proj-idle']
+      }
+    ])
+
+    getSessionMock.mockResolvedValueOnce(
+      makeSession({ ended_at: 9000, id: 's-proj-idle', is_active: false, last_active: 1000, title: 'Idle' })
+    )
+
+    await applySessionsChangeDelta(
+      [
+        {
+          connectionId: null,
+          deletedIds: new Set(),
+          fullRefresh: false,
+          profile: 'default',
+          sessionIds: new Set(['s-proj-idle']),
+          treeChanged: false
+        }
+      ],
+      'local'
+    )
+
+    const project = $projectTree.get()[0]
+    expect(project?.lastActive).toBe(2000)
+    expect(project?.previewSessions?.map(r => r.id)).toEqual(['s-proj-top', 's-proj-idle'])
   })
 })

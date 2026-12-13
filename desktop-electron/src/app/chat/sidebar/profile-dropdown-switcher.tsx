@@ -1,5 +1,5 @@
-import { useStore } from '@nanostores/react'
 import { LOCAL_CONNECTION_ID } from '@ulnclaw/shared'
+import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -28,6 +28,7 @@ import {
   selectConnection
 } from '@/store/connections'
 import { $fleetRoster } from '@/store/fleet-roster'
+import { useMachineRowFactsOf } from '@/store/machine-status'
 import { notifyError } from '@/store/notifications'
 import {
   $activeGatewayProfile,
@@ -109,11 +110,14 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
   }, [createRequest])
 
   const connections = registry?.connections
+  const rowFacts = useMachineRowFactsOf()
 
   const restGroups = useMemo(
     () =>
-      multipleConnections ? buildRestGroups({ activeConnectionId, connections: connections ?? [], order, roster }) : [],
-    [activeConnectionId, connections, multipleConnections, order, roster]
+      multipleConnections
+        ? buildRestGroups({ activeConnectionId, connections: connections ?? [], order, roster, rowFacts })
+        : [],
+    [activeConnectionId, connections, multipleConnections, order, roster, rowFacts]
   )
 
   // Launch actions name the route a pick would dial, as the rail's squares do:

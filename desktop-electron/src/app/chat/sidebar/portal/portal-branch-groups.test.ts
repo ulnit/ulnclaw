@@ -40,6 +40,33 @@ describe('groupPortalBranches', () => {
     ])
   })
 
+  it('nests a branch of a branch under its own parent, depth-first, never above it', () => {
+    const root = makeChat('root', { last_active: 10, title: 'Trip planner' })
+    const packing = makeBranch('packing', 'root', { last_active: 30, title: 'Packing list' })
+    const carryOn = makeBranch('carry-on', 'packing', { last_active: 90, title: 'Carry-on only' })
+    const budget = makeBranch('budget', 'root', { last_active: 60, title: 'Budget' })
+    // The same id under another profile, a branch of that profile's own chat.
+    const workRoot = makeChat('work-root', { last_active: 5, profile: 'work' })
+    const twin = makeBranch('carry-on', 'work-root', { last_active: 85, profile: 'work' })
+
+    // The caller lists rows freshest first, so the grandchild comes before its own parent.
+    const clusters = groupPortalBranches([carryOn, twin, budget, packing, root, workRoot])
+    const cluster = clusters.find(c => c.parent.id === 'root')!
+
+    expect(cluster.parent.id).toBe('root')
+    expect(cluster.branches.map(b => [b.id, cluster.nesting.get(b.id)?.depth, cluster.nesting.get(b.id)?.parent.id])).toEqual([
+      ['budget', 1, 'root'],
+      ['packing', 1, 'root'],
+      ['carry-on', 2, 'packing']
+    ])
+
+    // Collapsed to one row with the grandchild open, its own parent stays visible above it.
+    const shown = visibleBranchesForCluster(cluster.branches, false, row => row.id === 'carry-on', cluster.nesting, 1)
+
+    expect(shown.visible.map(b => b.id)).toEqual(['budget', 'packing', 'carry-on'])
+    expect(shown.hiddenCount).toBe(0)
+  })
+
   it('pulls the parent row in as search context when only a branch matches search', () => {
     const parent = makeChat('parent', { last_active: 100, title: 'Auth migration' })
     const branch = makeBranch('b1', 'parent', { last_active: 90, title: 'Check OAuth PKCE' })
@@ -116,7 +143,6 @@ describe('branchDisplayTitle', () => {
       { id: 'a1', parts: [{ text: 'Parent reply', type: 'text' }], role: 'assistant', timestamp: 110 },
       { id: 'u2', parts: [{ text: 'Switch to SQLite WAL mode', type: 'text' }], role: 'user', timestamp: 210 }
     ]
-
     const fromLive = makeBranch('b3', 'parent', {
       fork_message_count: 2,
       preview: 'Parent first prompt',
@@ -141,7 +167,6 @@ describe('branchDisplayTitle', () => {
       },
       { id: 'u2', parts: [{ text: 'First new prompt after tool parent', type: 'text' }], role: 'user', rowId: 15, timestamp: 302 }
     ]
-
     const seededAfterTools = makeBranch('b4', 'parent', {
       fork_after_row_id: 14,
       preview: 'Parent opening',

@@ -384,7 +384,7 @@ export function stageNodePtyInto(srcRoot, destRoot, { platform = process.platfor
         `running electron-rebuild (target arch: ${arch})...`
     )
     const rebuildArgs = [
-      join(dirname(workspaceTool(resolve(appRoot, '../..'), 'apps/desktop', '@electron/rebuild')), 'cli.js'),
+      join(dirname(workspaceTool(appRoot, '.', '@electron/rebuild')), 'cli.js'),
       '-f',
       '-w',
       'node-pty',
@@ -413,8 +413,8 @@ export function stageNodePtyInto(srcRoot, destRoot, { platform = process.platfor
   return destRoot
 }
 
-export function stageNodePty({ platform = process.platform, arch = process.arch, source = resolve(projectRoot, '../..'), out = join(source, 'apps/desktop/dist/node_modules') } = {}) {
-  const appRoot = join(source, 'apps/desktop')
+export function stageNodePty({ platform = process.platform, arch = process.arch, source = projectRoot, out = join(source, 'dist/node_modules') } = {}) {
+  const appRoot = join(source, '.')
   const srcRoot = resolveNodePtyRoot(appRoot)
   const destRoot = join(out, 'node-pty')
   return stageNodePtyInto(srcRoot, destRoot, { platform, arch, appRoot })
@@ -754,9 +754,9 @@ export function stageGetWindows(
   {
     platform = process.platform,
     arch = process.arch,
-    source = resolve(projectRoot, '../..'),
-    out = join(source, 'apps/desktop/dist/node_modules'),
-    resolveRoot = () => resolveGetWindowsRoot(join(source, 'apps/desktop')),
+    source = projectRoot,
+    out = join(source, 'dist/node_modules'),
+    resolveRoot = () => resolveGetWindowsRoot(join(source, '.')),
     findHalfInstalledDir = findHalfInstalledGetWindowsDir
   } = {}
 ) {
@@ -819,7 +819,7 @@ function readdirSafe(dir) {
  * @returns {Promise<{out: string}>}
  */
 export async function prepareDesktopNativeDependencies({ source, out, platform = process.platform, arch = process.arch, nativeToolchain }) {
-  ;({ source, out } = productOutput(source, out, ['node_modules', 'apps/desktop/node_modules', 'apps/desktop/src', 'apps/desktop/electron']))
+  ;({ source, out } = productOutput(source, out, ['node_modules', 'src', 'electron']))
   rmSync(`${out}.prepared.json`, { force: true })
   await withProduct(out, async product => {
     stageNodePty({ source, out: product, platform, arch })
@@ -836,9 +836,9 @@ export async function prepareDesktopNativeDependencies({ source, out, platform =
 
 if (isMain(import.meta.url)) {
   const { values } = parseArgs({ options: {
-    source: { type: 'string', default: resolve(projectRoot, '../..') },
+    source: { type: 'string', default: projectRoot },
     out: { type: 'string' }, platform: { type: 'string', default: process.platform }, arch: { type: 'string', default: process.arch },
     'native-toolchain': { type: 'string' },
   } })
-  await prepareDesktopNativeDependencies({ ...values, nativeToolchain: values['native-toolchain'], out: values.out || join(values.source, 'apps/desktop/build/native-deps') })
+  await prepareDesktopNativeDependencies({ ...values, nativeToolchain: values['native-toolchain'], out: values.out || join(values.source, 'build/native-deps') })
 }

@@ -1,8 +1,9 @@
+import { LOCAL_CONNECTION_ID } from '@ulnclaw/shared'
 import { useStore } from '@nanostores/react'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { runInTerminal } from '@/app/right-sidebar/store'
+import { runInTerminal, terminalReaches } from '@/app/right-sidebar/terminal/run-in-terminal'
 import {
   FEATURED_ID,
   FeaturedProviderRow,
@@ -18,18 +19,21 @@ import { Button } from '@/components/ui/button'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
+import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { Check, ChevronDown, ChevronRight, KeyRound, Loader2, Terminal, Trash2 } from '@/lib/icons'
+import { queryClient } from '@/lib/query-client'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { confirm } from '@/store/confirm'
+import { $connectionsRegistry } from '@/store/connection-registry-state'
+import { activeGatewayConnectionId } from '@/store/gateway'
 import { $localModelsEnabled } from '@/store/local-models-flag'
 import { notify, notifyError } from '@/store/notifications'
 import { $desktopOnboarding, startManualLocalEndpoint, startManualProviderOAuth } from '@/store/onboarding'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
 import type { EnvVarInfo, OAuthProvider } from '@/types/ulnclaw'
-import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/ulnclaw'
 
 import { isKeyVar, type KeyRowProps, ProviderKeyRows } from './credential-key-ui'
 import { CustomEndpointsSettings } from './custom-endpoints-settings'
@@ -37,7 +41,7 @@ import { SettingsCategoryHeading, useEnvCredentials } from './env-credentials'
 import { providerGroup, providerMeta, providerPriority } from './helpers'
 import { LocalModelsSettings } from './local-models-settings'
 import { SettingsContent, SettingsSkeleton } from './primitives'
-import { SettingsProfileScope, useSettingsRequestScope } from './profile-scope'
+import { SettingsProfileScope, settingsScopeProfile, useSettingsRequestScope } from './profile-scope'
 import {
   SettingsAddRow,
   SettingsCard,
@@ -52,9 +56,23 @@ import { useDeepLinkHighlight } from './use-deep-link-highlight'
 
 type RemoveMode = 'disconnect' | 'sign_out'
 
-// The embedded terminal (and thus the "run disconnect command" path) only
-// exists in the Electron desktop shell, not the web dashboard.
-const canRunInTerminal = () => typeof window !== 'undefined' && Boolean(window.ulnclawDesktop?.terminal)
+/** The machine whose providers this page edits: an embedded agent page's owner, else the active
+ *  gateway. A disconnect command runs in a terminal on that machine and nowhere else. */
+function useSettingsMachine(): { connectionId: string; profile: null | string | undefined } {
+  const scope = useSettingsRequestScope(useStore($settingsRequestProfile))
+  const owned = typeof scope === 'object' && scope ? scope.connectionId : undefined
+
+  return { connectionId: owned || activeGatewayConnectionId() || LOCAL_CONNECTION_ID, profile: settingsScopeProfile(scope) }
+}
+
+// The embedded terminal (and thus the "run disconnect command" path) exists only in the Electron
+// desktop shell, and only for a machine it can open a shell on.
+function useCanRunInTerminal(): boolean {
+  const machine = useSettingsMachine()
+  const registry = useStore($connectionsRegistry)
+
+  return typeof window !== 'undefined' && terminalReaches(machine.connectionId, machine.profile, registry)
+}
 
 // Parallel group headers ("Connected", "Other providers") so the expanded list
 // reads as its own section instead of bleeding into the connected group.
@@ -511,24 +529,22 @@ function ConnectedProviderRow({
   const { t } = useI18n()
   const copy = t.settings.providers
   const title = providerTitle(provider)
+  const canRunInTerminal = useCanRunInTerminal()
   const connectedEmail = connectedAccountEmail(provider)
   const Trail = provider.flow === 'external' ? Terminal : ChevronRight
   // ulnclaw can clear this provider's creds via the API.
   const canDisconnect = provider.disconnectable ?? provider.flow !== 'external'
   // External (CLI-managed) provider ulnclaw can't clear via the API, but ships a
   // command we can run in the embedded terminal (Electron shell only).
-  const terminalDisconnect = !canDisconnect && Boolean(provider.disconnect_command) && canRunInTerminal()
+  const terminalDisconnect = !canDisconnect && Boolean(provider.disconnect_command) && canRunInTerminal
   // An API-key-configured account is managed on the Keys page; an inherited
   // login belongs to the default profile and must never be deleted from here.
   const keyConfigured = provider.status?.source === 'env_var'
-
   // Only fall back to a static hint when the backend supplies none.
   const hint =
     provider.disconnect_hint?.trim() ||
     (provider.flow === 'external' ? copy.removeExternalGeneric(title) : copy.removeKeyManaged(title))
-
   const showHint = !canDisconnect && !terminalDisconnect
-
   const open = () => {
     if (terminalDisconnect) {
       onTerminalDisconnect(provider)
@@ -544,7 +560,6 @@ function ConnectedProviderRow({
 
     onSelect(provider)
   }
-
   const openLabel = keyConfigured ? `${t.settings.nav.providerApiKeys} ${title}` : `${copy.connectAccount} ${title}`
   // In the redesign the row is a row of the Accounts card: a full-bleed hover band on the card's
   // text edge, not a rounded, self-padded box inset inside the borderless card.
@@ -755,6 +770,7 @@ export function ProvidersSettings({
   const redesign = usePortalShell()
   const scopeProfile = useStore($settingsRequestProfile)
   const requestScope = useSettingsRequestScope(scopeProfile)
+  const settingsMachine = useSettingsMachine()
   const { rowProps, vars } = useEnvCredentials(scopeProfile)
   const [openProvider, setOpenProvider] = useState<null | string>(null)
   const [disconnecting, setDisconnecting] = useState<null | string>(null)
@@ -818,9 +834,13 @@ export function ProvidersSettings({
       return
     }
 
+    // A shell on the settings' own machine runs it, never the tab in front on another one.
+    if (!runInTerminal(command, settingsMachine.connectionId, settingsMachine.profile)) {
+      return
+    }
+
     // Leave the settings overlay so the terminal pane (chat-only) is visible.
     onClose()
-    runInTerminal(command)
     notify({
       kind: 'info',
       title: t.settings.providers.disconnect,
@@ -907,6 +927,8 @@ export function ProvidersSettings({
       }
 
       notifyAccountRemoved(provider, name, result)
+      // The model picker caches its catalog per agent: drop the signed-out provider's models now.
+      void queryClient.invalidateQueries({ queryKey: ['model-options'] })
       await refreshOAuthProviders().catch(() => undefined)
     } catch (err) {
       notifyError(err, copy.failedRemove(name))
@@ -925,7 +947,6 @@ export function ProvidersSettings({
   const showApiKeys = view === 'keys' || (!hasOauth && !OWN_PANE_VIEW[view])
 
   const keyGroups = buildProviderKeyGroups(vars)
-
   const viewTabs = redesign && showViewSwitcher ? (
     <SettingsSubviewTabs
       label={t.settings.nav.providers}

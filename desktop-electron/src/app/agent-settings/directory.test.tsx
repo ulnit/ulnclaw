@@ -19,7 +19,7 @@ import { $defaultProfileRoute } from '@/store/default-profile'
 import type * as FleetRosterStore from '@/store/fleet-roster'
 import { refreshFleetRoster } from '@/store/fleet-roster'
 import type * as ProfileStore from '@/store/profile'
-import { $profiles, refreshProfiles } from '@/store/profile'
+import { $profiles, $unfinishedProfileDeletes, refreshProfiles } from '@/store/profile'
 import { stubMenuDomApis } from '@/test/jsdom'
 
 import type * as SimplifiedAgents from '../chat/sidebar/use-simplified-agents'
@@ -210,6 +210,27 @@ it.each(['directory', 'navigation'])(
   }
 )
 
+it('keeps the unfinished-delete notice when the roster loads empty', async () => {
+  narrow = false
+  roster.agents = []
+  const message = "Deletion of profile 'worker' did not finish. Finish it with `ulnclaw profile delete worker`."
+  $unfinishedProfileDeletes.set([{ message, name: 'worker', path: '/home/user/.ulnclaw/profiles/worker' }])
+
+  try {
+    render(
+      <MemoryRouter>
+        <AgentDirectory onClose={vi.fn()} />
+      </MemoryRouter>,
+      { wrapper: withQueries }
+    )
+
+    expect(await screen.findByText(`worker · ${en.profiles.unfinishedDelete}`)).toBeTruthy()
+    expect(screen.getByText(message)).toBeTruthy()
+  } finally {
+    $unfinishedProfileDeletes.set([])
+  }
+})
+
 it.each(['local', null] as const)(
   'moves the DEFAULT badge and Agents landing target to the saved default agent (connectionId=%s)',
   connectionId => {
@@ -381,13 +402,10 @@ describe('Bot Mode roster sections on the Agents page', () => {
       toggleRosterSection: () => {},
       userSections: $botSections.get()
     })
-
     const view = render(<RootTooltipProvider>{renderUserSections(rows.map(bot => ({ bot })))}</RootTooltipProvider>)
-
     const blocks = [...view.container.querySelectorAll('[data-slot="bots-section"]')].map(block =>
       [...block.querySelectorAll('i')].map(row => row.textContent)
     )
-
     view.unmount()
 
     return blocks
@@ -603,7 +621,6 @@ describe('Bot Mode roster sections on the Agents page', () => {
 
 it('lays the Agents header out as title, description, then one wrapping actions group', () => {
   botMode = true
-
   const { container } = render(
     <MemoryRouter>
       <AgentDirectory onClose={vi.fn()} />

@@ -319,7 +319,7 @@ test('channel stamps verify the real checkout and retain source version and nati
           channelRequest: ChannelBuildRequest
         }
       ) => string
-    } = await import('../../../tests/install/e2e-assets/bundle-smoke-metadata.mjs')
+    } = await import('../../tests/install/e2e-assets/bundle-smoke-metadata.mjs')
 
     assert.equal(
       verifyBundleStamp(stable, { commit: receiver.commit, platform: 'darwin', channelRequest: receiver }),

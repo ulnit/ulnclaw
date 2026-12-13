@@ -12,6 +12,7 @@ import { type Translations, useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
+import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 import {
   Activity,
   Archive,
@@ -38,7 +39,6 @@ import {
 } from '@/lib/icons'
 import { isEditableTarget } from '@/lib/keybinds/combo'
 import { typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
-import { servedByUlnclawCloud } from '@/lib/ulnclaw-cloud-host'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
@@ -68,6 +68,7 @@ import { KeybindSettings } from './keybind-settings'
 import { KEYS_VIEWS, KeysSettings, type KeysView } from './keys-settings'
 import { movedSettingsTabRedirect } from './moved-tabs'
 import { NotificationsSettings } from './notifications-settings'
+import { SettingsPageHeaderActionsHost, SettingsPageHeaderSlot } from './page-header-slot'
 import {
   PAGE_SCOPED_PARAMS,
   PLUGINS_NAV_ICON,
@@ -823,6 +824,9 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
 
   return (
     <OverlayView
+      // The redesign trades classic's corner close for a Back arrow at the top-start corner: it
+      // returns to the page Settings was opened from (HADESK-717), as Escape does.
+      back={simplified}
       closeLabel={t.settings.closeSettings}
       edgeBadge={simplified ? undefined : <SettingsSearchPill />}
       hideClose={simplified}
@@ -842,19 +846,24 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
           <SettingsSurface home={showsHome}>
             <SettingsBreadcrumbContext.Provider value>
               <SystemStatusItemsContext.Provider value={statusItems}>
-                {headerGroup && (
-                  <SettingsSubpageHeader
-                    child={headerChild}
-                    description={pageDescription}
-                    group={headerGroup}
-                    groupNavigable={headerGroupNavigable}
-                  />
-                )}
-                {needsSubpageRedirect ? (
-                  <Navigate replace to={{ hash, pathname, search: `?${subpageSearch}` }} />
-                ) : (
-                  activeSettingsContent
-                )}
+                {/* The frame owns the H1; a page mounts its own actions into the header slot it
+                    renders here (HADESK-627). */}
+                <SettingsPageHeaderActionsHost>
+                  {headerGroup && (
+                    <SettingsSubpageHeader
+                      child={headerChild}
+                      description={pageDescription}
+                      group={headerGroup}
+                      groupNavigable={headerGroupNavigable}
+                      trailing={<SettingsPageHeaderSlot />}
+                    />
+                  )}
+                  {needsSubpageRedirect ? (
+                    <Navigate replace to={{ hash, pathname, search: `?${subpageSearch}` }} />
+                  ) : (
+                    activeSettingsContent
+                  )}
+                </SettingsPageHeaderActionsHost>
               </SystemStatusItemsContext.Provider>
             </SettingsBreadcrumbContext.Provider>
           </SettingsSurface>

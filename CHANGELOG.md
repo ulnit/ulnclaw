@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.6 — Windows x64 desktop and Rust gateway
+
+- 同步 Hermes Agent v1.0.3 桌面增量，保留 ulnclaw 品牌和 Rust 网关。
+- Windows x64 NSIS 包含本地引擎和终端原生模块；首次启动不需要安装 Python 后端。
+- 修复默认聊天首次发送及重启后恢复会话，增加会话控制、暂停任务列表和运行状态支持。
+- 本次提供未签名 Windows 安装包；不代表所有上游功能已移植。
+
 ## v0.7.5 — hermes v0.23.6+4251 parity sweep + desktop frontend sync
 
 ### 引擎（Rust）

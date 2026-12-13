@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorBanner, ErrorState } from '@/components/ui/error-state'
 import { GlyphSpinner } from '@/components/ui/glyph-spinner'
 import { Loader, LOADER_TYPES } from '@/components/ui/loader'
+import { PortalStatusGlyph } from '@/components/ui/portal-status-glyph'
 import { Progress } from '@/components/ui/progress'
 import { CountSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { StatusPulse } from '@/components/ui/status-pulse'
@@ -28,7 +29,6 @@ const ALERT_VARIANTS = everyOf<AlertVariant>()('default', 'warning', 'success', 
 const PROGRESS_SIZES = everyOf<NonNullable<ComponentProps<typeof Progress>['size']>>()('sm', 'default', 'lg')
 const ACTION_STATES = everyOf<ComponentProps<typeof ActionStatus>['state']>()('idle', 'saving', 'done')
 const STATUS_TONES = everyOf<StatusLabelTone>()('ok', 'error', 'warn', 'neutral')
-
 const STATUS_WORDS: Record<StatusLabelTone, string> = {
   ok: 'Connected',
   error: 'Failed',
@@ -168,6 +168,18 @@ export const FEEDBACK: readonly GalleryEntry[] = [
     use: 'Work in progress inside a line of text, matching the terminal spinner.',
     group: 'feedback',
     examples: [{ label: 'default', render: () => <GlyphSpinner ariaLabel="Working" /> }]
+  },
+  {
+    title: 'PortalStatusGlyph',
+    source: 'components/ui/portal-status-glyph.tsx',
+    use: 'Portal live-activity mark shared by the chat sidebar and the transcript wait row.',
+    group: 'feedback',
+    examples: [
+      { label: 'working', render: () => <PortalStatusGlyph state="working" /> },
+      { label: 'orbit', render: () => <PortalStatusGlyph state="delegating" /> },
+      { label: 'done', render: () => <PortalStatusGlyph state="done" /> },
+      { label: 'failed', render: () => <PortalStatusGlyph state="failed" /> }
+    ]
   },
   {
     title: 'StatusPulse',

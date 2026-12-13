@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { $activeGatewayProfile } from '@/store/profile'
 import type * as ulnclawModule from '@/ulnclaw'
+import { $activeGatewayProfile } from '@/store/profile'
 
 import { useStatusbarItems } from './use-statusbar-items'
 
@@ -101,7 +101,7 @@ describe('approval-mode chip on a remote-only profile', () => {
     ;(window as unknown as { ulnclawDesktop: unknown }).ulnclawDesktop = { getConnection, getConnectionFor }
 
     configureGatewayRegistry({ onActiveRouteChanged: profile => $activeGatewayProfile.set(profile), onEvent: vi.fn() })
-    setPrimaryGateway({ connectionState: 'open', request: vi.fn() } as never, 'default')
+    setPrimaryGateway({ connectionState: 'open', onState: () => () => {}, request: vi.fn() } as never, 'default')
     await expect(ensureGatewayForAgent('homelab', 'marina')).resolves.toBe(true)
     expect($activeGatewayProfile.get()).toBe('marina')
 
@@ -135,7 +135,7 @@ describe('approval-mode chip on a remote-only profile', () => {
     }
 
     configureGatewayRegistry({ onActiveRouteChanged: profile => $activeGatewayProfile.set(profile), onEvent: vi.fn() })
-    setPrimaryGateway({ connectionState: 'open', request: primaryRequest } as never, 'default')
+    setPrimaryGateway({ connectionState: 'open', onState: () => () => {}, request: primaryRequest } as never, 'default')
     const { rerender } = renderStatusbar()
     await waitFor(() =>
       expect(primaryRequest).toHaveBeenCalledWith('config.get', { key: 'approvals.mode', profile: 'default' })

@@ -8,6 +8,8 @@ import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { LogView } from '@/components/ui/log-view'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
+import { getLogs } from '@/ulnclaw'
+import type { SessionInfo, StatusResponse } from '@/ulnclaw'
 import { useI18n } from '@/i18n'
 import { platformStatusTone } from '@/lib/platform-status'
 import type { RuntimeReadinessResult } from '@/lib/runtime-readiness'
@@ -18,8 +20,6 @@ import { useMachineState } from '@/store/machine-status'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $gatewayState } from '@/store/session'
 import { runGatewayRestart } from '@/store/system-actions'
-import { getLogs } from '@/ulnclaw'
-import type { SessionInfo, StatusResponse } from '@/ulnclaw'
 
 import { useSimplifiedAgents, useSimplifiedOwner } from '../../chat/sidebar/use-simplified-agents'
 import { MaintenancePanel } from '../../command-center/maintenance'
@@ -100,7 +100,7 @@ function RecentActivity() {
   }, [connectionId, profile])
 
   return (
-    <section>
+    <section className="mt-3">
       <div className="mb-1.5 text-[length:var(--portal-type-caption-size)] font-medium uppercase tracking-[var(--portal-tracking-caption)] text-(--portal-text-brand)">
         {copy.recentActivity}
       </div>
@@ -128,7 +128,6 @@ function useSystemStatus(): SystemStatus {
   const profile = useStore($activeGatewayProfile)
   const connectionId = useStore($activeConnectionId)
   const gatewayState = useStore($gatewayState)
-
   const requestStatus = useCallback(
     <T,>(method: string, params: Record<string, unknown> = {}) =>
       requestGatewayForActiveRoute<T>(profile, method, params),
@@ -154,11 +153,9 @@ function SystemStatusSection() {
   const machineStatus = useMachineState(useStore($activeConnectionId))
   const gatewayOpen = gatewayState === 'open'
   const inferenceReady = gatewayOpen && inferenceStatus?.ready === true
-
   const platforms = Object.entries(statusSnapshot?.gateway_platforms ?? {}).sort(([left], [right]) =>
     left.localeCompare(right)
   )
-
   const restart = () => {
     setRestarting(true)
     void runGatewayRestart(undefined, { confirm: true }).finally(() => setRestarting(false))
@@ -169,13 +166,8 @@ function SystemStatusSection() {
       <SettingsCard>
         <div className="space-y-3 global-settings-card-body py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[length:var(--portal-type-micro-size)] uppercase tracking-[var(--portal-tracking-caption)] text-(--ui-text-tertiary)">
-                {cc.thisDevice}
-              </div>
-              <div className="mt-0.5 truncate text-[length:var(--conversation-text-font-size)] font-semibold text-foreground">
-                {machineName}
-              </div>
+            <div className="min-w-0 truncate text-[length:var(--conversation-text-font-size)] font-semibold text-foreground">
+              {machineName}
             </div>
             <Button disabled={restarting} onClick={restart} size="xs" type="button" variant="outline">
               {cc.restartGateway}
@@ -239,7 +231,14 @@ function SystemStatusSection() {
           )}
 
           <RecentActivity />
-          {statusItems && <div className="border-t border-(--portal-stroke-hairline) pt-3">{statusItems}</div>}
+          {statusItems && (
+            <div
+              className="system-status-rows border-t border-(--portal-stroke-hairline) pt-3"
+              data-slot="system-status-rows"
+            >
+              {statusItems}
+            </div>
+          )}
         </div>
       </SettingsCard>
     </SettingsGroup>

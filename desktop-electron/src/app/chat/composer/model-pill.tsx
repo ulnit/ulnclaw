@@ -73,6 +73,12 @@ export function ModelPill({
   const modelSource = useStore($currentModelSource)
   const runtimeId = useStore(view.$runtimeId)
   const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (disabled) {
+      setOpen(false)
+    }
+  }, [disabled])
   const restoreSelection = useRef<(() => void) | null>(null)
   const scope = useComposerScope()
   const hasLiveMenu = Boolean(model.modelMenuContent)
@@ -147,7 +153,6 @@ export function ModelPill({
   // (`data-caret-hidden`), never dropped from the DOM, so a narrow lane that folds Effort into
   // `…` can show it again.
   const hideCaret = portal && !compact && Boolean(model.reasoningMenuContent) && model.supportsReasoning !== false
-
   const label = (
     <ModelPillLabel
       compact={compact}

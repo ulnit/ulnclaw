@@ -31,11 +31,11 @@ function contains(parent, child) {
 
 const productMarker = '.ulnclaw-product'
 const productOwner = 'ulnclaw-frontend-product-v1\n'
-const developerOutputs = ['ui-tui/dist', 'ulnclaw_cli/web_dist', 'apps/desktop/dist', 'apps/desktop/dist-webapp', 'apps/desktop/build/native-deps']
+const developerOutputs = ['ui-tui/dist', 'ulnclaw_cli/web_dist', 'apps/desktop/dist', 'apps/desktop/dist-webapp', 'build/native-deps', 'dist']
 
 // `pnpm run builder --<platform> --<arch>` stages one native tree per target
 // (apps/desktop/scripts/run-electron-builder.mjs): build/native-deps-<platform>-<arch>.
-const nativeTargetOutput = /^apps[\\/]desktop[\\/]build[\\/]native-deps-(darwin|linux|win32)-(x64|arm64)$/
+const nativeTargetOutput = /^build[\\/]native-deps-(darwin|linux|win32)-(x64|arm64)$/
 
 function developerOutput(source, out) {
   if (!source) return false

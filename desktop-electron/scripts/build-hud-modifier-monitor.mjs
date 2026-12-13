@@ -24,8 +24,8 @@ export function hudModifierBinaryRelativePath(platform = process.platform, arch 
 }
 
 export function buildHudModifierMonitor({
-  source = resolve(root, '../..'),
-  distDir = resolve(source, 'apps/desktop/dist'),
+  source = root,
+  distDir = resolve(source, 'dist'),
   platform = process.platform,
   arch = process.arch,
   sysroot
@@ -43,7 +43,7 @@ export function buildHudModifierMonitor({
   // name in a private directory so rebuilding the same source yields the same bytes.
   const stagingDir = `${output}.${process.pid}.tmp`
   const staging = join(stagingDir, basename(output))
-  const nativeSource = name => resolve(source, 'apps/desktop/electron/native', name)
+  const nativeSource = name => resolve(source, 'electron/native', name)
   mkdirSync(stagingDir, { recursive: true })
   try {
     if (platform === 'darwin') {

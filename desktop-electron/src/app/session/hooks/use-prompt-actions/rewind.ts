@@ -12,8 +12,10 @@
 import type { AppendMessage, ThreadMessage } from '@assistant-ui/react'
 import { JsonRpcGatewayError, randomUuid } from '@ulnclaw/shared'
 
+import { agentOnlyNoteFor } from '@/app/chat/composer/contrib'
 import type { ClientSessionState, ImageAttachResponse } from '@/app/types'
 import { unquoteReferenceValue } from '@/components/assistant-ui/reference-kinds'
+import { PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } from '@/ulnclaw'
 import {
   branchGroupForUser,
   type ChatMessage,
@@ -27,11 +29,11 @@ import { readDesktopFileDataUrl } from '@/lib/desktop-fs'
 import type { ComposerAttachment } from '@/store/composer'
 import { serverOwnsComposerQueue } from '@/store/composer-queue'
 import type { ConfirmRequest } from '@/store/confirm'
-import { PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } from '@/ulnclaw'
 
 import { captureSubmissionDestination } from './submission-destination'
 import { uploadServerOwnedImage } from './upload-server-image'
 import {
+  agentOnlyTextParam,
   appendText,
   isAdmittedFailedTurn,
   isFailedUserTurn,
@@ -39,6 +41,7 @@ import {
   isSessionNotFoundError,
   isVisibleUserMessage,
   readImageForRemoteAttach,
+  submitWithAgentNoteFallback,
   visibleUserIndexAtOrdinal,
   visibleUserMessageIndices,
   visibleUserOrdinal,
@@ -315,7 +318,6 @@ async function uploadRetryImages(
   }
 
   const destination = captureSubmissionDestination(storedSessionId ?? sessionId, requestGateway)
-
   const owner =
     typeof destination.owner === 'object' && destination.owner
       ? {
@@ -325,7 +327,6 @@ async function uploadRetryImages(
       : typeof destination.owner === 'string'
         ? { profile: destination.owner }
         : undefined
-
   const attachments: { mime: string; path: string }[] = []
 
   for (const path of paths) {
@@ -542,6 +543,10 @@ export async function runRewindSubmit(
   // never ran). The retry drops it — and the canonical image fields with it.
   let submissionIdUnsupported = false
 
+  // The resent text is what the chat shows; agent-only context (Bot Mode's @-mention note) is
+  // resolved again, as the composer did on the first send.
+  const agentNote = await agentOnlyNoteFor(text)
+
   const submitTo = async (targetId: string) => {
     for (;;) {
       // Staging precedes admission, so a stale runtime id fails here first and
@@ -549,11 +554,11 @@ export async function runRewindSubmit(
       await stageImages(targetId)
 
       const textRefs = legacyWire ? allRefs : fileRefs
-
       const params = {
         session_id: targetId,
         ...(submissionId && !submissionIdUnsupported ? { submission_id: submissionId } : {}),
         text: retryWireText(text, textRefs, hasImages),
+        ...agentOnlyTextParam(retryWireText(text, textRefs, hasImages), { agentNote }),
         ...(imageAttachments.length && !legacyWire ? { attachments: imageAttachments } : {}),
         ...truncateSubmitParams(
           resolvedOrdinal,
@@ -574,7 +579,9 @@ export async function runRewindSubmit(
       }
 
       try {
-        return await requestGateway<PromptSubmitResult>('prompt.submit', params, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS)
+        return await submitWithAgentNoteFallback(params, sent =>
+          requestGateway<PromptSubmitResult>('prompt.submit', sent, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS)
+        )
       } catch (error) {
         // Desktop and backend can update independently. A 4000 naming one of
         // these fields is contract admission (the handler never ran), so the
@@ -584,19 +591,16 @@ export async function runRewindSubmit(
         if (rejected === 'submission_id') {
           submissionIdUnsupported = true
           legacyWire = true
-
           continue
         }
 
         if (rejected === 'attachments') {
           legacyWire = true
-
           continue
         }
 
         if (rejected === 'confirm_deep_truncate') {
           deepConfirmUnsupported = true
-
           continue
         }
 
@@ -820,7 +824,6 @@ export function planReload(messages: ChatMessage[], parentId: null | string): nu
   // Failed turn: the user msg never reached the gateway, so any truncation
   // address would mis-aim (#86573/#86623) — resubmit plainly instead.
   const isFailedTurn = isFailedUserTurn(messages, userIndex)
-
   // A stored prompt whose turn failed (free-plan refusal, rejected key, ...): the
   // retry is a new admission that replaces it, not another candidate answer.
   const replacesFailure =

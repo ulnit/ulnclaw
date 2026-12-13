@@ -8,7 +8,7 @@ import { $sidebarAgentsGrouped, setSidebarAgentsGrouped } from '@/store/layout'
 import { $activeGatewayProfile, $profiles, $profileScope, ALL_PROFILES, setShowAllProfiles } from '@/store/profile'
 import { $currentCwd, $selectedStoredSessionId, $sessions, applyConfiguredDefaultProjectDir } from '@/store/session'
 import { deferred } from '@/test/deferred'
-import type { ProjectInfo } from '@/types/ulnclaw'
+import type { ProjectInfo, SessionInfo } from '@/types/ulnclaw'
 
 import { $projectScope, ALL_PROJECTS, exitProjectScope } from './project-scope'
 import {
@@ -1112,17 +1112,13 @@ describe('repository discovery policy', () => {
     $projectTree.set([])
 
     const apiSpy = vi.fn()
-
     const { promise: pendingScan, resolve: resolveScan } = deferred<{
       home: string
       repos: { label: string; root: string }[]
       scan_enabled: boolean
     }>()
-
     apiSpy.mockReturnValueOnce(pendingScan)
-
     const originalDesktop = (window as { ulnclawDesktop?: unknown }).ulnclawDesktop
-
     ;(window as { ulnclawDesktop?: unknown }).ulnclawDesktop = { api: apiSpy }
 
     const request = vi.fn(async () => ({
@@ -1130,7 +1126,6 @@ describe('repository discovery policy', () => {
       projects: [{ id: '/srv/late', isAuto: true, label: 'late', path: '/srv/late', repos: [], sessionCount: 0 }],
       scoped_session_ids: []
     }))
-
     gatewayWith(request)
 
     try {
@@ -1161,7 +1156,6 @@ describe('repository discovery policy', () => {
       repos: [{ label: 'session-repo', last_active: 10, root: '/srv/session-repo', sessions: 1 }],
       scan_enabled: false
     })
-
     const request = vi.fn(async () => ({
       active_id: null,
       projects: [
@@ -1176,7 +1170,6 @@ describe('repository discovery policy', () => {
       ],
       scoped_session_ids: []
     }))
-
     gatewayWith(request)
 
     await scanAndRecordRepos(true)
@@ -1202,13 +1195,11 @@ describe('repository discovery policy', () => {
     type Repos = Array<{ label: string; root: string }>
     const older = deferred<Repos>()
     const newer = deferred<Repos>()
-
     const scanRepos = vi
       .fn()
       .mockReturnValueOnce(older.promise)
       .mockReturnValueOnce(newer.promise)
       .mockResolvedValue([])
-
     desktopGit.mockReturnValue({ scanRepos } as never)
 
     const olderRun = scanAndRecordRepos()
@@ -1542,6 +1533,49 @@ describe('tombstone pruning', () => {
     await refreshProjectTree()
 
     expect($removedSessionIds.get().has('sess-1')).toBe(false)
+  })
+
+  it('drops a removed chat from its own agent’s cached Portal pages when the tombstone is pruned, so it never flashes back (HADESK-744)', async () => {
+    const { $portalProjectSessions, portalProjectCacheKey } = await import('./portal-projects')
+    const key = portalProjectCacheKey({ connectionId: null, profile: 'default' }, 'p_atlas')
+    const twinKey = portalProjectCacheKey({ connectionId: 'lab', profile: 'default' }, 'p_lab')
+    const workKey = portalProjectCacheKey({ connectionId: null, profile: 'work' }, 'p_work')
+    const row = (id: string, connection_id?: string) =>
+      ({ connection_id, id, profile: 'default', started_at: 1, title: id }) as SessionInfo
+    const page = (rows: SessionInfo[]) => ({
+      failed: false,
+      loading: false,
+      sessionCount: rows.length,
+      sessionIds: rows.map(item => item.id),
+      sessions: rows
+    })
+
+    // An expanded project page cached the chat before the user archived it; another machine's agent
+    // holds a different chat under the same id.
+    $portalProjectSessions.set({
+      [key]: page([row('sess-1'), row('sess-2')]),
+      [workKey]: page([{ ...row('sess-3'), profile: 'work' }]),
+      [twinKey]: page([row('sess-1', 'lab')])
+    })
+    tombstoneSessions(['sess-1'], row('sess-1'))
+    // A tab archives a chat by bare id: the owner is the profile the archive was routed to.
+    tombstoneSessions(['sess-3'], 'work')
+    beginSessionMutation(['sess-1', 'sess-3'])
+    endSessionMutation(['sess-1', 'sess-3'])
+
+    // The backend already dropped it: this refresh prunes the tombstone that was hiding the cached copy.
+    openGatewayReturning([])
+    await refreshProjectTree()
+
+    const cache = $portalProjectSessions.get()
+
+    expect($removedSessionIds.get().has('sess-1')).toBe(false)
+    expect($removedSessionIds.get().has('sess-3')).toBe(false)
+    expect(cache[key]?.sessions?.map(session => session.id)).toEqual(['sess-2'])
+    expect(cache[key]?.sessionIds).toEqual(['sess-2'])
+    expect(cache[twinKey]?.sessions?.map(session => session.id)).toEqual(['sess-1'])
+    expect(cache[workKey]?.sessions).toEqual([])
+    $portalProjectSessions.set({})
   })
 
   it('records a projectTree refresh commit watermark so older in-flight delta GETs cannot revert a fresher tree title', async () => {

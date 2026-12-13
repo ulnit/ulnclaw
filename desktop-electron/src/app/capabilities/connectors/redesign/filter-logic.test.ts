@@ -191,6 +191,8 @@ describe('connections filter', () => {
       'data-analytics': 0,
       'design-content': 1,
       engineering: 0,
+      google: 0,
+      'model-providers': 0,
       money: 1,
       other: 1,
       reference: 0,
@@ -355,7 +357,6 @@ describe('tools grouping', () => {
   it('groups a filtered tool list', () => {
     const shared = tool('shared', { categories: ['notes', 'search'] })
     const write = tool('write', { categories: ['notes'], facet: 'write' })
-
     const filtered = filterConnectionTools([shared, write], {
       ...EMPTY_CONNECTION_TOOLS_FILTER,
       facets: ['read']

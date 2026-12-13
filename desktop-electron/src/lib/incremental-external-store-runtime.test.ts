@@ -2,7 +2,20 @@ import { fromThreadMessageLike, getAutoStatus, MessageRepository } from '@assist
 import type { ExportedMessageRepository, ThreadMessage } from '@assistant-ui/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { syncRepositoryIncrementally } from './incremental-external-store-runtime'
+import { createChatRuntime, IncrementalExternalStoreRuntimeCore, syncRepositoryIncrementally } from './incremental-external-store-runtime'
+
+it('reuses an unchanged thread list snapshot and exposes a changed list before subscription', () => {
+  const store = { messages: [], onNew: async () => {} }
+  const core = new IncrementalExternalStoreRuntimeCore(store)
+  const { threads } = createChatRuntime(core)
+  const first = threads.getState()
+  expect(threads.getState()).toBe(first)
+  core.setAdapter({ ...store, adapters: { threadList: { threadId: 'next' } } })
+  const updated = threads.getState()
+  expect(updated.mainThreadId).toBe('next')
+  expect(updated).not.toBe(first)
+  expect(threads.getState()).toBe(updated)
+})
 
 const STATUS = getAutoStatus(false, false, false, false, undefined)
 

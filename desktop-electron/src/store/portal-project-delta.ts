@@ -1,3 +1,7 @@
+/** In-place single-row delta patchers for `$portalProjectSessions` (HADESK-357),
+ *  kept out of `portal-projects.ts` so steady-state S5 deltas stay separate from
+ *  project CRUD and paging state. */
+import type { SessionInfo } from '@/ulnclaw'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import {
   $portalAgentProjects,
@@ -15,10 +19,6 @@ import {
 } from '@/store/portal-projects-carried'
 import { sessionMatchesStoredId } from '@/store/session'
 import { tombstoneRowIds } from '@/store/session-removal'
-/** In-place single-row delta patchers for `$portalProjectSessions` (HADESK-357),
- *  kept out of `portal-projects.ts` so steady-state S5 deltas stay separate from
- *  project CRUD and paging state. */
-import type { SessionInfo } from '@/ulnclaw'
 
 function recencyOf(row: SessionInfo): number {
   return Number(row.last_active || row.started_at || 0)
@@ -70,7 +70,6 @@ function patchPortalEntry(
 
   if (entry.sessions) {
     let foundInSessions = false
-
     const mapped = entry.sessions.map(row => {
       if (row.id !== updated.id && row._lineage_root_id !== updated.id) {
         return row
@@ -91,7 +90,6 @@ function patchPortalEntry(
   }
 
   let shelfChanged = false
-
   const shelfSessions = entry.shelfSessions?.length
     ? entry.shelfSessions.map(row => {
         if (row.id !== updated.id && row._lineage_root_id !== updated.id) {
@@ -142,7 +140,6 @@ function patchNonExplicitShelfRow(
   }
 
   let shelfChanged = false
-
   const nextShelf = ownerShelf.map(row => {
     if (row.id !== updated.id && row._lineage_root_id !== updated.id) {
       return row
@@ -184,7 +181,6 @@ function patchNoProjectPreviewRow(
   for (const row of rows) {
     if (row.id !== updated.id && row._lineage_root_id !== updated.id) {
       nextRows.push(row)
-
       continue
     }
 
@@ -219,7 +215,6 @@ function patchLocalProjectRows(owner: AgentSidebarOwner, updated: SessionInfo): 
     for (const item of entry.rows) {
       if (item.filedId !== updated.id && item.row.id !== updated.id && item.row._lineage_root_id !== updated.id) {
         nextRows.push(item)
-
         continue
       }
 
@@ -476,7 +471,6 @@ export function removePortalProjectSessionRow(
     }
 
     const evictedMemberIds = new Set<string>([sessionId])
-
     const keepRow = (row: SessionInfo) => {
       if (row.id !== sessionId && row._lineage_root_id !== sessionId) {
         return true
@@ -490,12 +484,10 @@ export function removePortalProjectSessionRow(
 
       return false
     }
-
     const sessions = entry.sessions ? entry.sessions.filter(keepRow) : entry.sessions
     const shelfSessions = entry.shelfSessions ? entry.shelfSessions.filter(keepRow) : entry.shelfSessions
     const sessionIds = entry.sessionIds.filter(id => !evictedMemberIds.has(id))
     const idRemoved = sessionIds.length !== entry.sessionIds.length
-
     const changed =
       (entry.sessions !== null && sessions?.length !== entry.sessions.length) ||
       (entry.shelfSessions !== undefined && shelfSessions?.length !== entry.shelfSessions.length) ||
@@ -523,4 +515,14 @@ export function removePortalProjectSessionRow(
   }
 
   return removeSupplementalPortalRows(owner, sessionId, isProjectCurrent) || removed
+}
+
+/** Drop settled removals from their own agent's Portal caches. A delete or archive tombstone only
+ *  HIDES the cached copies (a project page, a shelf, a preview); once projects.tree prunes it, a
+ *  copy still cached is back in the sidebar until the next refetch replaces it (HADESK-744). Only
+ *  the removing agent's copies go: another agent may hold a different chat with the same id. */
+export function evictRemovedPortalRows(removals: ReadonlyArray<readonly [string, AgentSidebarOwner]>): void {
+  for (const [sessionId, owner] of removals) {
+    removePortalProjectSessionRow(owner, sessionId)
+  }
 }

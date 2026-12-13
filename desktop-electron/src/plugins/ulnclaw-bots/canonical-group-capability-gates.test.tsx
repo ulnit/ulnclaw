@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type * as ulnclawSdk from '@ulnclaw/plugin-sdk'
 import { host } from '@ulnclaw/plugin-sdk'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { WritableAtom } from 'nanostores'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -58,7 +58,7 @@ vi.mock('@ulnclaw/plugin-sdk', async importOriginal => {
       state: {
         ...sdk.host.state,
         connectionId: sdk.atom<string | null>('local'),
-        profile: sdk.atom('default'),
+        gatewayProfile: sdk.atom('default'),
         gateway: sdk.atom('open')
       }
     },
@@ -83,7 +83,7 @@ vi.mock('./group-chat-parts', async importOriginal => ({
 
 const state = {
   connectionId: host.state.connectionId as WritableAtom<string | null>,
-  profile: host.state.profile as WritableAtom<string>,
+  gatewayProfile: host.state.gatewayProfile as WritableAtom<string>,
   gateway: host.state.gateway as WritableAtom<string>
 }
 
@@ -140,7 +140,7 @@ const refused = [
 beforeEach(() => {
   activation.epoch = 1
   state.connectionId.set('local')
-  state.profile.set('default')
+  state.gatewayProfile.set('default')
   state.gateway.set('open')
   $canonicalGroupBindings.set({})
   $groupChats.set({})
@@ -365,13 +365,11 @@ it('the redesign names the bots the authority will not seat instead of claiming 
 it('the redesign names the agents it leaves out beside the ones it offers, and a search finds them', async () => {
   // The redesign's Agents page hosts Bots: no pane. Only `default` is seated by this gateway here.
   $botsPaneHosted.set(false)
-
   const agents: RosterRow[] = [
     { name: 'default', connectionId: 'local' },
     { name: 'ops', connectionId: 'local' },
     { name: 'research', connectionId: 'local' }
   ]
-
   answer({ driver: true, persistent_process: true, seatable_profiles: ['default'] })
   render(<CreateGroupChatDialog onClose={vi.fn()} open roster={agents} />)
 
@@ -501,7 +499,7 @@ it.each(['profile', 'gateway', 'same-route-activation'] as const)(
 
 function moveSource(kind: 'profile' | 'gateway' | 'same-route-activation') {
   if (kind === 'profile') {
-    state.profile.set('other')
+    state.gatewayProfile.set('other')
   }
 
   if (kind === 'gateway') {
@@ -511,7 +509,7 @@ function moveSource(kind: 'profile' | 'gateway' | 'same-route-activation') {
   if (kind === 'same-route-activation') {
     activation.epoch++
     activation.listeners.forEach(listener => listener())
-    state.profile.set('default')
+    state.gatewayProfile.set('default')
   }
 }
 

@@ -22,7 +22,7 @@ export const FALLBACK_COMMIT = "0000000000000000000000000000000000000000"
 export const FALLBACK_BRANCH = "main"
 
 const DESKTOP_ROOT = resolve(import.meta.dirname, "..")
-const REPO_ROOT = resolve(DESKTOP_ROOT, "..", "..")
+const REPO_ROOT = resolve(DESKTOP_ROOT, "..")
 const OUT_DIR = join(DESKTOP_ROOT, "build")
 const OUT_FILE = join(OUT_DIR, "install-stamp.json")
 

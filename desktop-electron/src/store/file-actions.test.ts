@@ -12,7 +12,6 @@ import {
   cancelInlineRename,
   downloadRemoteFile,
   executeFileRename,
-  shouldOfferLocalReveal,
   shouldOfferRemoteFileDownload
 } from './file-actions'
 
@@ -22,20 +21,6 @@ describe('shouldOfferRemoteFileDownload', () => {
     expect(shouldOfferRemoteFileDownload(true, true)).toBe(false)
     expect(shouldOfferRemoteFileDownload(false, false)).toBe(false)
     expect(shouldOfferRemoteFileDownload(true, false)).toBe(false)
-  })
-})
-
-describe('shouldOfferLocalReveal', () => {
-  // The OS file manager can only show what is on this computer (#115167): the
-  // focused row's backend decides; the primary's mode only when it is untagged.
-  it.each([
-    ['', false, true],
-    ['', true, false],
-    ['local', true, true],
-    ['mini', false, false],
-    [undefined, true, false]
-  ])('connection %s with primaryRemote=%s -> %s', (connectionId, primaryRemote, expected) => {
-    expect(shouldOfferLocalReveal(connectionId, primaryRemote)).toBe(expected)
   })
 })
 
@@ -99,7 +84,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
       ok: true,
       path: body?.path === '/work/notes.txt' ? '/work/notes.md' : '/work/docs-v2'
     }))
-
     vi.stubGlobal('ulnclawDesktop', { api })
     $connection.set({ connectionId: 'gw-1', mode: 'remote', profile: 'default' } as never)
 
@@ -123,7 +107,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
     })
 
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000)
-
     try {
       const beforeTick = $workspaceChangeTick.get()
       await expect(executeFileRename('/work/notes.txt', 'notes.md')).resolves.toBe('/work/notes.md')
@@ -132,7 +115,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
     } finally {
       nowSpy.mockRestore()
     }
-
     const renamedFileTab = $previewTabs.get().find(tab => tab.target.path === '/work/notes.md')
     expect(renamedFileTab?.target).toMatchObject({
       label: 'notes.md',
@@ -161,7 +143,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
 
     const htmlDataUrl = `data:text/html;base64,${btoa('<!doctype html><html><body><h1>Hello</h1></body></html>')}`
     let failHtmlRead = false
-
     const api = vi.fn(async ({ body, path }: { body?: { name?: string; path?: string }; path?: string }) => {
       if (path?.startsWith('/api/fs/read-data-url')) {
         if (failHtmlRead) {
@@ -181,7 +162,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
               : '/work/docs-v2'
       }
     })
-
     vi.stubGlobal('ulnclawDesktop', { api })
 
     $sessions.set([
@@ -340,13 +320,11 @@ describe('executeFileRename and inline rename lifecycle', () => {
         }
       }
     ])
-
     const hashPending = retargetPreviewTabsForRename('/work/draft.txt', '/work/report#1.html', {
       connectionId: 'gw-a',
       profile: 'default',
       remote: true
     })
-
     expect(hashPending).toHaveLength(1)
     expect($previewTabs.get()[0]?.target).toMatchObject({
       label: 'report#1.html',
@@ -373,14 +351,12 @@ describe('executeFileRename and inline rename lifecycle', () => {
       }
     ])
     setPreviewDirty('file:///work/draft.txt', true)
-
     try {
       const pending = retargetPreviewTabsForRename('/work/draft.txt', '/work/draft.html', {
         connectionId: 'gw-a',
         profile: 'default',
         remote: true
       })
-
       expect(pending).toEqual([])
       expect($previewTabs.get()[0]?.target).toMatchObject({
         path: '/work/draft.html',
@@ -409,7 +385,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
     let resolveProfileRename!: (value: { ok: boolean; path: string }) => void
     let resolveConnectionRename!: (value: { ok: boolean; path: string }) => void
     let htmlReadCalls = 0
-
     const api = vi.fn(({ body, path }: { body?: { path?: string }; path?: string }) => {
       if (path?.startsWith('/api/fs/read-data-url')) {
         htmlReadCalls += 1
@@ -427,7 +402,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
         resolveConnectionRename = resolve
       })
     })
-
     vi.stubGlobal('ulnclawDesktop', { api })
 
     try {
@@ -467,7 +441,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
       ])
 
       const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000)
-
       try {
         const tickBefore = $workspaceChangeTick.get()
         resolveProfileRename({ ok: true, path: '/srv/report.html' })
@@ -539,7 +512,6 @@ describe('executeFileRename and inline rename lifecycle', () => {
       ])
 
       const nowSpy2 = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 40_000)
-
       try {
         const tickBefore = $workspaceChangeTick.get()
         resolveConnectionRename({ ok: true, path: '/srv/renamed.txt' })
@@ -830,13 +802,11 @@ describe('executeFileRename and inline rename lifecycle', () => {
       const { withFileSaveLock } = await import('./file-actions')
       let releaseBlockingSave!: () => void
       $connection.set({ connectionId: 'gw-a', mode: 'remote', profile: 'default' } as never)
-
       const saveHold = withFileSaveLock(desktopFsRequestRouteKey(), '/srv/queued.txt', () => {
         return new Promise<void>(resolve => {
           releaseBlockingSave = resolve
         })
       })
-
       const queuedRename = executeFileRename('/srv/queued.txt', 'queued-v2.txt')
       const callsBeforeSwitch = api.mock.calls.length
       $connection.set({ connectionId: 'gw-b', mode: 'remote', profile: 'default' } as never)

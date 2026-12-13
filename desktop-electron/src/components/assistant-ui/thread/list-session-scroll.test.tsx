@@ -48,7 +48,6 @@ vi.mock('use-stick-to-bottom', async importOriginal => {
 
           return original(...args)
         }
-
         wrappers.set(original, wrapped)
       }
 
@@ -341,9 +340,39 @@ describe('list session-scroll restore', () => {
     expect(root.getAttribute(SESSION_SWITCHING_ATTRIBUTE)).toBeNull()
 
     rerender(surface('b'))
+    const switchedViewport = viewportEl(container)
+    // The restore layout effect runs in the switch's own commit: the transcript
+    // is already parked at the bottom before the frame can paint, under the
+    // masking marker. No intermediate top-of-thread frame exists to see.
+    expect(switchedViewport.scrollTop).toBe(SCROLL_H - CLIENT_H)
     expect(root.getAttribute(SESSION_SWITCHING_ATTRIBUTE)).toBe('true')
 
     await settleScroll(10)
+    expect(root.getAttribute(SESSION_SWITCHING_ATTRIBUTE)).toBeNull()
+    expect(switchedViewport.scrollTop).toBe(SCROLL_H - CLIENT_H)
+  })
+
+  it('clears the switch mask promptly when the incoming chat is already streaming', async () => {
+    // A running bottom target never reports a stable height: streamed tokens
+    // grow scrollHeight every frame, so the restore's 16-frame cap used to hold
+    // the paint mask for ~270–500 ms over a visibly streaming chat (HADESK-620).
+    const surface = (key: string) => (
+      <div data-chat-surface="">
+        <ScrollHarness isRunning messages={sessionMessages(key, 3)} sessionKey={key} />
+      </div>
+    )
+
+    const { container, rerender } = render(surface('a'))
+    const root = container.querySelector<HTMLElement>('[data-chat-surface]')!
+
+    await settleScroll(10)
+    rerender(surface('b'))
+
+    for (let frame = 0; frame < 2; frame += 1) {
+      scrollHeightValue += 120
+      await settleScroll(1)
+    }
+
     expect(root.getAttribute(SESSION_SWITCHING_ATTRIBUTE)).toBeNull()
   })
 
@@ -783,7 +812,6 @@ describe('list session-scroll restore', () => {
       rerender(pane(true))
       await settleScroll(10)
       expect(vp.scrollTop).toBe(readingTop)
-
       // Returning to the latest message must replace the old reading target,
       // including late resizes after the jump cancelled offset restoration.
       // This test is about the restore target, not the jump animation, so pin
@@ -796,7 +824,6 @@ describe('list session-scroll restore', () => {
       } finally {
         window.document.documentElement.removeAttribute('data-renderer-animations-paused')
       }
-
       act(() => vp.dispatchEvent(new Event('scroll')))
 
       for (let round = 0; round < 3; round++) {
@@ -1192,11 +1219,9 @@ describe('list session-scroll restore', () => {
   describe('jump to latest animation', () => {
     it('smooth-scrolls an armed restore to the newest message and lands in under a second', async () => {
       saveThreadScrollPosition('smooth-armed', { fromBottom: 900, kind: 'offset' })
-
       const { container } = render(
         <ScrollHarness messages={sessionMessages('smooth-armed')} sessionKey="smooth-armed" />
       )
-
       await settleScroll(10)
 
       const vp = viewportEl(container)
@@ -1225,7 +1250,6 @@ describe('list session-scroll restore', () => {
     it('smooth-scrolls the plain click path with the same spring', async () => {
       saveThreadScrollPosition('smooth-plain', { fromBottom: 900, kind: 'offset' })
       const messages = sessionMessages('smooth-plain')
-
       const pane = (visible: boolean) => (
         <PaneVisibleContext.Provider value={visible}>
           <PaneLifecycleContext.Provider value={visible ? 'visible' : 'hot-hidden'}>
@@ -1284,11 +1308,9 @@ describe('list session-scroll restore', () => {
 
     it('does not start a jump while transcript text is selected', async () => {
       saveThreadScrollPosition('selected-jump', { fromBottom: 900, kind: 'offset' })
-
       const { container } = render(
         <ScrollHarness messages={sessionMessages('selected-jump')} sessionKey="selected-jump" />
       )
-
       await settleScroll(10)
 
       const vp = viewportEl(container)
@@ -1339,7 +1361,6 @@ describe('list session-scroll restore', () => {
 
     it('keeps the run-start snap instant when already near the bottom', async () => {
       const messages = sessionMessages('run-start')
-
       const pane = (isRunning: boolean) => (
         <ScrollHarness isRunning={isRunning} messages={messages} sessionKey="run-start" />
       )
@@ -1361,11 +1382,9 @@ describe('list session-scroll restore', () => {
 
       try {
         saveThreadScrollPosition('resize-during-jump', { fromBottom: 900, kind: 'offset' })
-
         const { container } = render(
           <ScrollHarness messages={sessionMessages('resize-during-jump')} sessionKey="resize-during-jump" />
         )
-
         await settleScroll(10)
         const vp = viewportEl(container)
         const readingTop = vp.scrollTop
@@ -1432,11 +1451,9 @@ describe('list session-scroll restore', () => {
 
       try {
         saveThreadScrollPosition('scroll-frames', { fromBottom: 900, kind: 'offset' })
-
         const { container } = render(
           <ScrollHarness messages={sessionMessages('scroll-frames')} sessionKey="scroll-frames" />
         )
-
         await settleScroll(10)
         const vp = viewportEl(container)
         const readingTop = vp.scrollTop
@@ -1499,7 +1516,6 @@ describe('list session-scroll restore', () => {
         const { container } = render(
           <ScrollHarness messages={sessionMessages('parked-follow')} sessionKey="parked-follow" />
         )
-
         const vp = viewportEl(container)
         await settleScroll(10)
         expect(vp.scrollTop).toBeGreaterThanOrEqual(SCROLL_H - CLIENT_H - 1)
@@ -1555,11 +1571,9 @@ describe('list session-scroll restore', () => {
     it('does not start a second spring when a mid-jump commit changes the transcript', async () => {
       const sessionKey = 'duplicate-spring'
       saveThreadScrollPosition(sessionKey, { fromBottom: 900, kind: 'offset' })
-
       const { container, rerender } = render(
         <ScrollHarness messages={sessionMessages(sessionKey)} sessionKey={sessionKey} />
       )
-
       await settleScroll(10)
       const vp = viewportEl(container)
 

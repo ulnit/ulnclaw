@@ -32,6 +32,8 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router'
 
 import App from './app'
+import { scheduleTerminalWorkspacePreload } from './app/right-sidebar/terminal/persistent'
+import { startTerminalFontPrewarm } from './app/right-sidebar/terminal/terminal-font'
 import { installTitlebarBandProperty } from './app/shell/use-touch-titlebar'
 import { RootErrorBoundary } from './components/error-boundary'
 import { HapticsProvider } from './components/haptics-provider'
@@ -72,7 +74,6 @@ startUiPreferencesSync(window.ulnclawDesktop?.uiPreferences)
 // <html data-shell> gates every redesign rule, including body-portalled surfaces;
 // set it before the first render and keep it in step with runtime toggles.
 installShellAttribute()
-
 // Paint the last sidebar page for this (machine, profile) as soon as the
 // window's descriptor lands, so a cold launch shows rows instead of a skeleton
 // while the first session list RPC is still in flight. Auxiliary renderers
@@ -81,7 +82,6 @@ installShellAttribute()
 if (!isAuxiliaryWindow()) {
   installSidebarSnapshotBoot()
 }
-
 // The redesign's boot installers (accent, density, artwork, scale, sheets, browser chrome) follow
 // the RESOLVED shell: `?shell=classic` AND a stored classic rollback both skip them on every
 // launch, so a broken redesign installer can never crash a classic boot. A session switched back
@@ -131,6 +131,8 @@ if (winParam === 'overlay') {
   // main window's visibility state to :root so decorative infinite
   // animations stop producing frames when nobody can see them.
   installRendererAnimationPauseState()
+  startTerminalFontPrewarm()
+  scheduleTerminalWorkspacePreload()
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
